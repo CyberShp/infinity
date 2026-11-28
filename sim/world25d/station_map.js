@@ -210,26 +210,27 @@
     addPartition(73, 27, 76, 32);
     addPartition(73, 40, 76, 45);
 
-    // Z-01B Central B1 Concourse — Authentic Real-World Asymmetric Subway Layout around spawn (41.5, 37.5)
-    addPillar(26, 25, 27, 25);
-    addPillar(55, 25, 56, 25);
-    addPillar(26, 51, 27, 51);
-    addPillar(55, 51, 56, 51);
+    // Z-01B Central B1 Concourse — 1:1 Aligned Collision Footprints for Unified Orthographic Master Diorama
+    // (All interior footprints use partition/pillar/cover masks so collision & A* are exact without Fog-of-War slicing!)
     addPillar(18, 13, 19, 13);
     addPillar(63, 13, 64, 13);
-    // NW Recessed TVM Wall Alcove & Beefy 2x2 East Ceramic-Tiled Subway Structural Pier
-    addWall(29, 27, 35, 27);
-    addPillar(46, 30, 47, 31);
-    addPillar(33, 45, 33, 45);
-    addPillar(48, 45, 48, 45);
-    // West Customer Service Center Booth, East Sunken B2 Escalator Shaft & Shuttered Convenience Store
-    addPartition(30, 35, 32, 39);
-    addPartition(49, 32, 52, 35);
-    addPartition(49, 37, 51, 40);
-    // Atrium Security X-Ray Scanner Bed beside Service Center + South Concourse Tactical Benches/Covers
-    addCover(33, 32, 34, 33);
-    addCover(30, 45, 32, 45);
-    addCover(50, 45, 52, 45);
+    addPillar(26, 54, 27, 54);
+    addPillar(55, 54, 56, 54);
+    // 1. West Customer Service Center Booth (aligned flush to painted counter & glass bay)
+    addPartition(28, 25, 34, 33);
+    // 2. X-Ray Baggage Scanner + Walk-Through Metal Detector Arch (clear of spilled briefcase aisle)
+    addCover(36, 30, 40, 32);
+    // 3. AFC Turnstile Bank — West 4 Gates + East 3 Gates (leaves sparking breach at x=47..48 100% walkable!)
+    addCover(41, 31, 46, 33);
+    addCover(49, 31, 54, 33);
+    // 4. 2x2 Glazed Ceramic-Tiled Subway Structural Pier + Sorting Trash Bin
+    addPillar(41, 41, 43, 42);
+    // 5. Sunken B2 Escalator Pit + Half-Shuttered Convenience Store + Glowing Cyan Vending Machine + East Cutaway
+    addPartition(43, 43, 56, 46);
+    addPartition(43, 47, 57, 52);
+    // 6. Foreground Weathered Wooden Subway Bench (bottom-left)
+    addCover(28, 38, 29, 41);
+    // Outer Concourse Tactical Covers (South Concourse & East Lounge)
     addCover(27, 62, 29, 62);
     addCover(53, 62, 55, 62);
     addCover(65, 33, 67, 33);

@@ -3672,12 +3672,15 @@
       projection: session._z01bMasterProj,
       masterAssetKey: 'z01b_master_diorama',
       yOffset: 0.032,
-      emissiveIntensity: 0.72,
+      emissiveIntensity: 0.90,
       sparkUV: { u: 0.574, v: 0.298 },
       occluders: [
-        { assetKey: 'z01b_occ_afc',   baseU: 0.500, baseV: 0.340 },
-        { assetKey: 'z01b_occ_pier',  baseU: 0.710, baseV: 0.655 },
-        { assetKey: 'z01b_occ_bench', baseU: 0.325, baseV: 0.915 }
+        // AFC West & East gates extruded strictly onto their true world Z=33.4 plane (leaves breach x=47..48 100% open!)
+        { assetKey: 'z01b_occ_afc_west', planeX: 44.0, planeZ: 33.4, planeNormal: { x: 0, z: 1 } },
+        { assetKey: 'z01b_occ_afc_east', planeX: 51.0, planeZ: 33.4, planeNormal: { x: 0, z: 1 } },
+        // 2x2 Ceramic Pier & Foreground Bench extruded onto their exact front-facing contact planes
+        { assetKey: 'z01b_occ_pier',     planeX: 41.7, planeZ: 42.3 },
+        { assetKey: 'z01b_occ_bench',    planeX: 29.2, planeZ: 39.8 }
       ]
     });
   }
@@ -3799,10 +3802,12 @@
     if (!masterTex) return false;
 
     var y0 = (stageSpec.floorY || 0.0) + (stageSpec.yOffset || 0.032);
-    var emInt = stageSpec.emissiveIntensity !== undefined ? stageSpec.emissiveIntensity : 0.72;
+    var emInt = stageSpec.emissiveIntensity !== undefined ? stageSpec.emissiveIntensity : 0.90;
     var c = proj.corners;
 
     // 1. Single unified whole-room master diorama painting projected pixel-for-pixel on y = y0
+    // fog: false + high emissive / low diffuse guarantees 0% brightness/fog mismatch with ray-extruded occluders
+    // while still catching subtle dynamic flashlight & sparking gate light!
     var baseGeo = buildOrthoQuadGeometry(
       THREE, session,
       { x: c.tl.x, y: y0, z: c.tl.z },
@@ -3815,9 +3820,10 @@
       emissiveMap: masterTex,
       emissive: 0xffffff,
       emissiveIntensity: emInt,
-      color: 0xdce4ee,
-      roughness: 0.82,
-      metalness: 0.06,
+      color: 0x303844,
+      roughness: 0.92,
+      metalness: 0.02,
+      fog: false,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -3831,13 +3837,11 @@
     session.scene.add(baseMesh);
 
     // 2. Same-pixel ray-extruded Z-Buffer occluders: shift master corners strictly along camera ray onto
-    // vertical depth plane through each occluder's ground base -> 0.000px screen seam + true hardware Z occlusion!
+    // each occluder's true vertical depth plane -> 0.000px screen seam, 0% fog halo, true hardware Z occlusion!
     var occs = stageSpec.occluders || [];
     var ray = proj.ray;
-    var hn = proj.horizNormal;
-    var denom = proj.rayDotN;
-    function extrudeCorner(gPt, bx, bz) {
-      var t = ((bx - gPt.x) * hn.x + (bz - gPt.z) * hn.z) / denom;
+    function extrudeCornerToPlane(gPt, bx, bz, nx, nz, denom) {
+      var t = ((bx - gPt.x) * nx + (bz - gPt.z) * nz) / denom;
       return {
         x: gPt.x + t * ray.x,
         y: y0 + t * ray.y,
@@ -3849,24 +3853,33 @@
       var oc = occs[oi];
       var oTex = loadSceneTextureSafe(THREE, session, oc.assetKey, true, 0, 0);
       if (!oTex) continue;
-      var basePt = proj.uvToGround(oc.baseU, oc.baseV);
+      var basePt = (oc.planeX !== undefined && oc.planeZ !== undefined)
+        ? { x: oc.planeX, z: oc.planeZ }
+        : proj.uvToGround(oc.baseU, oc.baseV);
+      var pnx = (oc.planeNormal && oc.planeNormal.x !== undefined) ? oc.planeNormal.x : proj.horizNormal.x;
+      var pnz = (oc.planeNormal && oc.planeNormal.z !== undefined) ? oc.planeNormal.z : proj.horizNormal.z;
+      var pLen = Math.sqrt(pnx * pnx + pnz * pnz) || 1;
+      pnx /= pLen; pnz /= pLen;
+      var pDenom = (ray.x * pnx + ray.z * pnz) || 1e-6;
+
       var oGeo = buildOrthoQuadGeometry(
         THREE, session,
-        extrudeCorner(c.tl, basePt.x, basePt.z),
-        extrudeCorner(c.tr, basePt.x, basePt.z),
-        extrudeCorner(c.br, basePt.x, basePt.z),
-        extrudeCorner(c.bl, basePt.x, basePt.z)
+        extrudeCornerToPlane(c.tl, basePt.x, basePt.z, pnx, pnz, pDenom),
+        extrudeCornerToPlane(c.tr, basePt.x, basePt.z, pnx, pnz, pDenom),
+        extrudeCornerToPlane(c.br, basePt.x, basePt.z, pnx, pnz, pDenom),
+        extrudeCornerToPlane(c.bl, basePt.x, basePt.z, pnx, pnz, pDenom)
       );
       var oMat = session.trackMat(new THREE.MeshStandardMaterial({
         map: oTex,
         emissiveMap: oTex,
         emissive: 0xffffff,
         emissiveIntensity: emInt,
-        color: 0xdce4ee,
-        roughness: 0.82,
-        metalness: 0.06,
+        color: 0x303844,
+        roughness: 0.92,
+        metalness: 0.02,
+        fog: false,
         transparent: false,
-        alphaTest: 0.44,
+        alphaTest: 0.50,
         depthWrite: true,
         side: THREE.DoubleSide
       }));
@@ -6187,7 +6200,7 @@
     var coverBlueprints = [
       {
         id: 'dcov_concourse_east', zoneId: 'concourse', zoneCode: 'Z-01', kind: 'crate_barricade',
-        x: 55.5, z: 44.5, hp: 60, label: '裂缝补给箱垒',
+        x: 66.5, z: 42.5, hp: 60, label: '裂缝补给箱垒',
         envClue: {
           id: 'env_clue_cov_concourse_1', tag: '掩体破拆', zoneId: 'concourse', zoneCode: 'Z-01',
           title: '封存站务应急清单',

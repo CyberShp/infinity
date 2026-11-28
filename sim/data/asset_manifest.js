@@ -118,7 +118,8 @@
     prop_clutter: 'assets/scenes/prop_clutter.webp',
     // Z-01B Unified Orthographic Whole-Room Master Diorama + Same-Pixel Z-Buffer Occluders (Disco Elysium / Pillars of Eternity Pipeline)
     z01b_master_diorama: 'assets/scenes/z01b_master_diorama.webp',
-    z01b_occ_afc: 'assets/scenes/z01b_occ_afc.webp',
+    z01b_occ_afc_west: 'assets/scenes/z01b_occ_afc_west.webp',
+    z01b_occ_afc_east: 'assets/scenes/z01b_occ_afc_east.webp',
     z01b_occ_pier: 'assets/scenes/z01b_occ_pier.webp',
     z01b_occ_bench: 'assets/scenes/z01b_occ_bench.webp'
   };
