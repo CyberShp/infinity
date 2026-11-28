@@ -63,28 +63,23 @@ function createHarness(initialStorage = {}) {
   return { sandbox, store };
 }
 
-test('Exam 3 HTML, CSS & Style-1 heavy-ink WebP assets resolve cleanly without forbidden rules', () => {
+test('Exam 3 HTML, CSS & Three.js 30-deg Cylinder Placeholder Stage contract resolve cleanly without forbidden rules', () => {
   const html = fs.readFileSync(path.join(ROOT, 'game/exam3_falling_train.html'), 'utf8');
-  assert.equal(/backdrop-filter/i.test(html), false, 'Exam 3 HTML must not mention backdrop-filter');
+  const css = fs.readFileSync(path.join(ROOT, 'game/diorama_stage.css'), 'utf8');
+  const eng3d = fs.readFileSync(path.join(ROOT, 'game/diorama_engine_3d.js'), 'utf8');
   const uiCode = fs.readFileSync(path.join(ROOT, 'game/exam3/ui_render.js'), 'utf8');
+
+  assert.equal(/backdrop-filter/i.test(html), false, 'Exam 3 HTML must not mention backdrop-filter');
+  assert.equal(/backdrop-filter/i.test(css), false, 'diorama_stage.css must not mention backdrop-filter');
   assert.equal(/backdrop-filter/i.test(uiCode), false, 'Exam 3 UI JS must not mention backdrop-filter');
 
-  assert.ok(html.includes('../sim/data/shop_catalog.js'));
-  assert.ok(html.includes('exam3/engine_core.js'));
-  assert.ok(html.includes('exam3/story_acts.js'));
-  assert.ok(html.includes('exam3/ui_render.js'));
+  assert.ok(html.includes('../sim/vendor/three.min.js'), 'Must load Three.js vendor runtime');
+  assert.ok(html.includes('diorama_engine_3d.js'), 'Must load 3D cylinder placeholder stage engine');
+  assert.ok(html.includes('window.EXAM3_ART_MANIFEST'), 'Must expose EXAM3_ART_MANIFEST hot-swap table');
+  assert.ok(eng3d.includes('CylinderGeometry'), 'Stage engine must use Three.js CylinderGeometry placeholders');
+  assert.ok(eng3d.includes('isoOffsetX: -16.0'), 'Stage engine must align 1:1 with CyberShp ortho camera angle');
 
-  const expectedAssets = [
-    'game/assets/exam3/scene_pod_cabin.webp',
-    'game/assets/exam3/scene_airlock_ring.webp',
-    'game/assets/exam3/scene_pod1_containment.webp',
-    'game/assets/exam3/cutin_hound_clash.webp',
-    'game/assets/exam3/cutin_cable_slash.webp'
-  ];
-  for (const rel of expectedAssets) {
-    const stat = fs.statSync(path.join(ROOT, rel));
-    assert.ok(stat.size > 10000, `Asset ${rel} should exist and be non-trivial`);
-  }
+  assert.equal(fs.existsSync(path.join(ROOT, 'game/assets/exam3')), false, 'No unapproved self-generated AI art directory');
 });
 
 test('Exam 2 DEATH_EXAM_S1E2_RESULT inherits cleanly into Exam 3 across both worldlines', () => {

@@ -62,26 +62,23 @@ function createHarness(initialStorage = {}) {
   return { sandbox, store };
 }
 
-test('Exam 2 HTML, CSS & Style-1 heavy-ink WebP assets resolve cleanly without forbidden rules', () => {
+test('Exam 2 HTML, CSS & Three.js 30-deg Cylinder Placeholder Stage contract resolve cleanly without forbidden rules', () => {
   const html = fs.readFileSync(path.join(ROOT, 'game/exam2_blackwater_dock.html'), 'utf8');
-  assert.equal(/backdrop-filter/i.test(html), false, 'Exam 2 HTML must not use backdrop-filter');
-  assert.ok(html.includes('../sim/data/shop_catalog.js'));
-  assert.ok(html.includes('exam2/engine_core.js'));
-  assert.ok(html.includes('exam2/story_acts.js'));
-  assert.ok(html.includes('exam2/ui_render.js'));
+  const css = fs.readFileSync(path.join(ROOT, 'game/diorama_stage.css'), 'utf8');
+  const eng3d = fs.readFileSync(path.join(ROOT, 'game/diorama_engine_3d.js'), 'utf8');
+  const uiCode = fs.readFileSync(path.join(ROOT, 'game/exam2/ui_render.js'), 'utf8');
 
-  const expectedAssets = [
-    'game/assets/exam2/scene_drydock.webp',
-    'game/assets/exam2/scene_pump_room.webp',
-    'game/assets/exam2/scene_sluice_tower.webp',
-    'game/assets/exam2/portrait_fang.webp',
-    'game/assets/exam2/cutin_cauterize.webp',
-    'game/assets/exam2/cutin_betrayal.webp'
-  ];
-  for (const rel of expectedAssets) {
-    const stat = fs.statSync(path.join(ROOT, rel));
-    assert.ok(stat.size > 5000, `Asset ${rel} should exist and be non-trivial`);
-  }
+  assert.equal(/backdrop-filter/i.test(html), false, 'Exam 2 HTML must not use backdrop-filter');
+  assert.equal(/backdrop-filter/i.test(css), false, 'diorama_stage.css must not use backdrop-filter');
+  assert.equal(/backdrop-filter/i.test(uiCode), false, 'Exam 2 UI JS must not use backdrop-filter');
+
+  assert.ok(html.includes('../sim/vendor/three.min.js'), 'Must load Three.js vendor runtime');
+  assert.ok(html.includes('diorama_engine_3d.js'), 'Must load 3D cylinder placeholder stage engine');
+  assert.ok(html.includes('window.EXAM2_ART_MANIFEST'), 'Must expose EXAM2_ART_MANIFEST hot-swap table');
+  assert.ok(eng3d.includes('CylinderGeometry'), 'Stage engine must use Three.js CylinderGeometry placeholders');
+  assert.ok(eng3d.includes('OrthographicCamera'), 'Stage engine must use true 2.5D OrthographicCamera');
+
+  assert.equal(fs.existsSync(path.join(ROOT, 'game/assets/exam2')), false, 'No unapproved self-generated AI art directory');
 });
 
 test('Exam 1 DEATH_EXAM_S1_SAVE seamlessly inherits into Exam 2 and supports emergency T009 supply', () => {

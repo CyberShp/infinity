@@ -1,6 +1,6 @@
 // ============================================================================
-// 《全球死考 · 第二场：黑水船坞》v1.0 — Style-1 怪谈重墨赛璐璐 UI 控制器
-// 严格对齐 Art Bible v1.0（边狱巴士 × Hades 粗黑线稿、死黑硬影、冷青/锈金/威胁红三色、零 backdrop-filter）
+// 《全球死考 · 第二场：黑水船坞》v2.1 — Three.js 30° 正交剖面圆柱体占位舞台 + 黑曜深红腕表 HUD
+// 默认全部场景角色/机关/掩体采用 Three.js CylinderGeometry 重墨描边圆柱体占位，支持 WASD/点击走位与一键热替换
 // ============================================================================
 (function (global) {
   'use strict';
@@ -11,7 +11,10 @@
   const DOCS = () => global.EXAM2_DOCS;
   const WBS = () => global.EXAM2_WORKBENCHES;
 
-  const missingAssets = new Set();
+  const uiLocal = {
+    hudReceded: false,
+    logExpanded: false
+  };
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -21,35 +24,17 @@
       .replace(/"/g, '&quot;');
   }
 
-  function resolveSceneImg(sceneKey) {
-    const m = global.AV_MANIFEST_E2 && global.AV_MANIFEST_E2.scenes;
-    const list = (m && m[sceneKey]) || [];
-    for (let i = 0; i < list.length; i++) {
-      if (list[i] && !missingAssets.has(list[i])) return list[i];
-    }
-    return 'assets/scenes/exam1_canal.webp';
-  }
-
   function resolvePortrait(npcId, emotion) {
-    const m = global.AV_MANIFEST_E2 && global.AV_MANIFEST_E2.portraits;
+    const m = global.EXAM2_ART_MANIFEST && global.EXAM2_ART_MANIFEST.portraits;
     const pack = m && m[npcId];
     if (!pack) return '';
-    const candidates = Array.isArray(pack)
-      ? pack
-      : [pack[emotion] || pack.calm, pack.calm, pack.fallback].filter(Boolean);
-    for (let i = 0; i < candidates.length; i++) {
-      if (candidates[i] && !missingAssets.has(candidates[i])) return candidates[i];
-    }
-    return '';
+    if (typeof pack === 'string') return pack;
+    return pack[emotion] || pack.calm || '';
   }
 
   function resolveCutinImg(crisisId) {
-    const m = global.AV_MANIFEST_E2 && global.AV_MANIFEST_E2.cutins;
-    const list = (m && m[crisisId]) || [];
-    for (let i = 0; i < list.length; i++) {
-      if (list[i] && !missingAssets.has(list[i])) return list[i];
-    }
-    return '';
+    const m = global.EXAM2_ART_MANIFEST && global.EXAM2_ART_MANIFEST.cutins;
+    return (m && m[crisisId]) || '';
   }
 
   function resolveHallImg(edition) {
@@ -68,8 +53,226 @@
     return map[roomId] || null;
   }
 
+  // 构建船坞六区 Three.js 30° 正交剖面灰盒 + 圆柱体占位布局
+  function buildRoom3DSpec(S) {
+    const r = S.room;
+    const entities = [];
+    const addNpcCyl = (id, x, z, kind) => {
+      const n = S.npcs[id];
+      if (!n || !n.alive) return;
+      if (S.phase !== 'protect' && n.room !== r && id === 'fang') return;
+      entities.push({
+        id: 'npc_' + id,
+        slotKey: id,
+        kind: id === 'fang' && n.parasitized ? 'danger' : kind,
+        x,
+        z,
+        keyHint: '💬',
+        label: n.name,
+        act: 'talk:' + id
+      });
+    };
+
+    if (r === 'pier_east') {
+      addNpcCyl('zhou', 1.2, -1.6, 'leader');
+      addNpcCyl('chen', 2.8, 0.2, 'ally');
+      addNpcCyl('fang', -2.6, 2.2, 'tech');
+      if (S.phase === 'protect' && !S.flags.fang_intercepted_early && !S.flags.fang_puddle_triggered) {
+        entities.push({ id: 'act_fang', kind: 'danger', x: -1.6, z: 1.5, r: 0.45, h: 1.1, keyHint: '⚡', label: '拉方锐远离黑水洼', act: 'intercept_fang' });
+      }
+      entities.push(
+        { id: 'hs_search', kind: 'clue', x: -0.6, z: -2.2, keyHint: 'Q', label: '勘查栈桥黑水', act: 'search' },
+        { id: 'door_dock', kind: 'door', x: 4.8, z: 1.8, keyHint: '→', label: '三号干船坞', act: 'move:drydock_3' },
+        { id: 'door_pump', kind: 'door', x: -4.8, z: -2.0, keyHint: '→', label: '排干水泵房', act: 'move:pump_room' },
+        { id: 'door_corr', kind: 'door', x: 2.2, z: -3.4, keyHint: '→', label: '防爆连通廊桥', act: 'move:corridor_bridge' }
+      );
+      return {
+        code: 'DOCK-01',
+        width: 13.5,
+        depth: 9.4,
+        floorHex: '#131c26',
+        wallColor: 0x1a2532,
+        playerSpawn: { x: 0.4, z: 0.8 },
+        lights: [
+          { x: -2, y: 3.0, z: -1, color: 0x6fd8ea, intensity: 1.35, dist: 12 },
+          { x: 4.5, y: 2.2, z: 2.0, color: 0xd6b274, intensity: 1.15, dist: 9 }
+        ],
+        decorCylinders: [
+          { x: 3.6, z: 3.2, r: 0.24, h: 0.85, color: 0x2c3947 },
+          { x: 0.8, z: 3.2, r: 0.24, h: 0.85, color: 0x2c3947 },
+          { x: -3.2, z: 2.8, r: 0.65, h: 0.12, color: 0x090c12, emissive: 0x220810 }
+        ],
+        entities
+      };
+    }
+
+    if (r === 'drydock_3') {
+      addNpcCyl('chen', 2.4, -0.8, 'ally');
+      addNpcCyl('zhou', -1.4, -1.2, 'leader');
+      entities.push(
+        { id: 'wb_boat', slotKey: 'wb_lifeboat', kind: 'workbench', x: 3.4, z: 1.2, keyHint: 'E', label: '救生快艇检修台', act: 'wb:wb_lifeboat' },
+        { id: 'hs_search', kind: 'clue', x: -0.5, z: 1.8, keyHint: 'Q', label: '搜查泊位与潮汐表', act: 'search' },
+        { id: 'door_sluice', kind: 'door', x: 4.8, z: -2.4, keyHint: '→', label: '海闸绞盘高台', act: 'move:sluice_tower' },
+        { id: 'door_corr', kind: 'door', x: -1.8, z: -3.4, keyHint: '→', label: '防爆廊桥', act: 'move:corridor_bridge' },
+        { id: 'door_pier', kind: 'door', x: -4.8, z: 1.6, keyHint: '→', label: '东侧登船栈桥', act: 'move:pier_east' }
+      );
+      if (S.flags.act2_resolved && S.tideMeters >= S.reefThreshold) {
+        entities.push({ id: 'launch_now', kind: 'danger', x: 4.2, z: 2.6, keyHint: '🚤', label: '满潮越礁 · 点火冲海！', act: 'launch_escape' });
+      }
+      return {
+        code: 'DOCK-03',
+        width: 14.0,
+        depth: 9.6,
+        floorHex: '#121b24',
+        wallColor: 0x192430,
+        playerSpawn: { x: 0.8, z: 0.6 },
+        lights: [
+          { x: 3.5, y: 2.6, z: 1.2, color: 0xd6b274, intensity: 1.45, dist: 11 },
+          { x: -3.0, y: 3.2, z: -1.5, color: 0x6fd8ea, intensity: 1.2, dist: 12 }
+        ],
+        decorCylinders: [
+          { x: 4.4, z: 1.2, r: 0.78, h: 1.35, color: 0x5c361e, emissive: 0x3b1e0c },
+          { x: 1.8, z: 3.1, r: 0.22, h: 0.82, color: 0x2a3746 }
+        ],
+        entities
+      };
+    }
+
+    if (r === 'pump_room') {
+      addNpcCyl('zhou', 1.4, -1.0, 'leader');
+      entities.push(
+        { id: 'wb_pump', slotKey: 'wb_pump_station', kind: 'workbench', x: 0.4, z: -2.4, keyHint: 'E', label: '水泵滤网与三相铜栓台', act: 'wb:wb_pump_station' },
+        { id: 'hs_search', kind: 'clue', x: -2.2, z: 1.6, keyHint: 'Q', label: '勘查滤网黑丝与拔栓钳', act: 'search' },
+        { id: 'door_corr', kind: 'door', x: 4.5, z: -0.6, keyHint: '→', label: '防爆连通廊桥', act: 'move:corridor_bridge' },
+        { id: 'door_pier', kind: 'door', x: -4.5, z: 2.4, keyHint: '→', label: '东侧登船栈桥', act: 'move:pier_east' }
+      );
+      return {
+        code: 'PUMP-02',
+        width: 12.6,
+        depth: 8.8,
+        floorHex: '#111820',
+        wallColor: 0x18222d,
+        playerSpawn: { x: -0.4, z: 0.8 },
+        lights: [
+          { x: 0.4, y: 2.5, z: -2.2, color: 0xd6b274, intensity: 1.35, dist: 10 },
+          { x: -2.5, y: 2.8, z: 0.5, color: 0x6fd8ea, intensity: 1.15, dist: 11 }
+        ],
+        decorCylinders: [
+          { x: -2.8, z: -1.6, r: 0.92, h: 1.85, color: 0x222e3c },
+          { x: -1.4, z: -1.6, r: 0.55, h: 1.4, color: 0x2c3b4d }
+        ],
+        entities
+      };
+    }
+
+    if (r === 'infirmary') {
+      addNpcCyl('chen', -1.2, -0.6, 'ally');
+      entities.push(
+        { id: 'hs_search', kind: 'workbench', x: 1.8, z: -1.4, keyHint: 'Q', label: '搜查检疫手札与耐油胶带', act: 'search' },
+        { id: 'door_corr', kind: 'door', x: -4.2, z: 0.6, keyHint: '→', label: '防爆连通廊桥', act: 'move:corridor_bridge' },
+        { id: 'door_sluice', kind: 'door', x: 4.2, z: 1.4, keyHint: '→', label: '海闸绞盘高台', act: 'move:sluice_tower' }
+      );
+      return {
+        code: 'MED-05',
+        width: 11.6,
+        depth: 8.4,
+        floorHex: '#151e27',
+        wallColor: 0x1e2936,
+        playerSpawn: { x: 0, z: 1.2 },
+        lights: [
+          { x: 1.8, y: 2.4, z: -1.4, color: 0xffd28a, intensity: 1.4, dist: 10 },
+          { x: -2.0, y: 2.6, z: 1.0, color: 0x6fd8ea, intensity: 1.0, dist: 10 }
+        ],
+        decorCylinders: [
+          { x: 2.8, z: -2.2, r: 0.48, h: 1.9, color: 0x2a3948 }
+        ],
+        entities
+      };
+    }
+
+    if (r === 'corridor_bridge') {
+      addNpcCyl('zhou', -1.6, -0.8, 'leader');
+      addNpcCyl('chen', 1.5, -0.6, 'ally');
+      entities.push(
+        { id: 'wb_gate', slotKey: 'wb_corridor_gate', kind: 'workbench', x: -3.2, z: -1.6, keyHint: 'E', label: '防爆铁门加固台', act: 'wb:wb_corridor_gate' },
+        { id: 'hs_search', kind: 'clue', x: 0.2, z: -2.0, keyHint: 'Q', label: '勘查廊桥门槽', act: 'search' },
+        { id: 'door_inf', kind: 'door', x: 0.8, z: -3.4, keyHint: '→', label: '船坞医务室', act: 'move:infirmary' },
+        { id: 'door_pump', kind: 'door', x: -4.8, z: 1.2, keyHint: '→', label: '排干水泵房', act: 'move:pump_room' },
+        { id: 'door_dock', kind: 'door', x: 1.8, z: 3.2, keyHint: '→', label: '三号干船坞', act: 'move:drydock_3' },
+        { id: 'door_sluice', kind: 'door', x: 4.8, z: -0.4, keyHint: '→', label: '海闸绞盘高台', act: 'move:sluice_tower' }
+      );
+      if (S.round >= 2 && !S.flags.act2_resolved) {
+        entities.push({ id: 'act2_fight', kind: 'danger', x: -0.4, z: 0.2, keyHint: '⚔', label: '迎击廊桥黑潮异动', act: 'trigger_act2' });
+      }
+      return {
+        code: 'GATE-04',
+        width: 13.4,
+        depth: 8.8,
+        floorHex: '#131a23',
+        wallColor: 0x1b2430,
+        playerSpawn: { x: 0, z: 1.4 },
+        lights: [
+          { x: -3.0, y: 2.5, z: -1.4, color: 0xe85d4a, intensity: 1.25, dist: 10 },
+          { x: 2.5, y: 2.8, z: 0.5, color: 0x6fd8ea, intensity: 1.2, dist: 11 }
+        ],
+        decorCylinders: [
+          { x: -3.8, z: -2.4, r: 0.32, h: 2.4, color: 0x2c3948 },
+          { x: 3.2, z: -2.4, r: 0.32, h: 2.4, color: 0x2c3948 }
+        ],
+        entities
+      };
+    }
+
+    // sluice_tower
+    addNpcCyl('zhou', -1.4, -0.8, 'leader');
+    addNpcCyl('chen', 2.0, 0.8, 'ally');
+    entities.push(
+      { id: 'wb_sluice', slotKey: 'wb_sluice_rig', kind: 'workbench', x: 1.8, z: -1.6, keyHint: 'E', label: '80kg锚链吊耳与海闸阀台', act: 'wb:wb_sluice_rig' },
+      { id: 'hs_search', kind: 'clue', x: 3.4, z: 0.4, keyHint: 'Q', label: '查验报修单与外海暗礁', act: 'search' },
+      { id: 'door_dock', kind: 'door', x: -1.2, z: 3.2, keyHint: '→', label: '滑降三号干船坞', act: 'move:drydock_3' },
+      { id: 'door_corr', kind: 'door', x: -4.6, z: -0.4, keyHint: '→', label: '返回防爆廊桥', act: 'move:corridor_bridge' }
+    );
+    return {
+      code: 'SLUICE-06',
+      width: 13.0,
+      depth: 9.0,
+      floorHex: '#141d27',
+      wallColor: 0x1c2836,
+      playerSpawn: { x: -0.4, z: 1.0 },
+      lights: [
+        { x: 1.8, y: 2.8, z: -1.6, color: 0xd6b274, intensity: 1.45, dist: 11 },
+        { x: -2.5, y: 3.0, z: 0.8, color: 0x6fd8ea, intensity: 1.2, dist: 11 }
+      ],
+      decorCylinders: [
+        { x: 0.6, z: -2.6, r: 0.22, h: 2.55, color: 0x334354 },
+        { x: 3.0, z: -2.6, r: 0.22, h: 2.55, color: 0x334354 },
+        { x: 1.8, z: -2.4, r: 0.62, h: 0.34, color: 0x4d3826 }
+      ],
+      entities
+    };
+  }
+
+  function mount3DStageIfPlay(S) {
+    if (typeof document === 'undefined' || !global.DioramaEngine3D) return;
+    const wrap = document.getElementById('diorama-webgl-wrap');
+    const labels = document.getElementById('diorama-3d-labels');
+    const nearBtn = document.getElementById('diorama-near-prompt');
+    if (!wrap) return;
+
+    const spec = buildRoom3DSpec(S);
+    spec.playerLabel = `${S.playerName || '陆寻'} · 圆柱占位`;
+
+    global.DioramaEngine3D.mount(wrap, labels, nearBtn, {
+      roomKey: S.room,
+      roomSpec: spec,
+      manifest: global.EXAM2_ART_MANIFEST || {},
+      onInteract: (act) => global.UI.execStageAct(act)
+    });
+  }
+
   // ================= 主渲染调度 =================
   function render() {
+    if (typeof document === 'undefined') return;
     const root = document.getElementById('root');
     if (!root) return;
     const S = SRef();
@@ -83,6 +286,7 @@
       root.innerHTML = renderGameOver(S);
     } else {
       root.innerHTML = renderPlayScreen(S);
+      mount3DStageIfPlay(S);
       const feed = document.getElementById('story-feed');
       if (feed && !S.activeCrisis) feed.scrollTop = feed.scrollHeight;
     }
@@ -92,277 +296,269 @@
   function renderLoadoutSelect(S) {
     const presets = DATA().LOADOUT_PRESETS;
     const supplies = DATA().PRE_EXAM_SUPPLIES;
-    const playerPortraits = (global.AV_MANIFEST_E2 && global.AV_MANIFEST_E2.playerPortraits) || {};
-    const bgSrc = resolveSceneImg('drydock_3');
 
     return `
-    <div class="e2-shell e2-scroll">
-      <img src="${bgSrc}" onerror="window.UI.onImgError(this, 'drydock_3')" alt="" class="e2-bg-img" />
-      <div class="e2-bg-scrim"></div>
+    <div class="ds-root">
+      <header class="ds-hud-bar">
+        <div class="ds-hud-left">
+          <a href="../legacy.html" class="ds-hud-back">◈ 旧版大厅</a>
+          <span class="ds-hud-div"></span>
+          <span class="ds-mono ds-muted">SEASON 01 · EXAM 02 // 3D CYLINDER BLOCKOUT STAGE</span>
+        </div>
+        <div class="ds-hud-right">
+          <a href="../index.html" class="ds-btn ds-btn-sm">深红漩涡主终端 ↗</a>
+        </div>
+      </header>
 
-      <div class="e2-center-wrap">
-        <div class="e2-ink-card e2-max-lg">
-          <div class="e2-head-row">
-            <div>
-              <div class="e2-eyebrow">GLOBAL DEATH EXAM // SEASON 01 · EXAM 02</div>
-              <h1 class="e2-title-xl">黑水船坞 · 暗礁黑潮</h1>
-              <p class="e2-sub">合作模式 · 初始难度 D+（异变 C+）· 五分钟保护期 · 零高亮水文原件 × 零空气墙 80kg 配重滑轮破局</p>
-            </div>
-            <div class="e2-btn-row">
-              <a href="../legacy.html" class="e2-btn e2-btn-ghost">旧版大厅</a>
-              <a href="../index.html" class="e2-btn e2-btn-ghost">深红漩涡主终端</a>
-            </div>
-          </div>
+      <div class="ds-page-scroll ds-scroll">
+        <img src="../assets/hall-vortex.webp" onerror="this.style.display='none'" alt="" class="ds-page-bg" />
+        <div class="ds-page-scrim"></div>
 
-          ${S.toast ? `<div class="e2-toast"><span>${esc(S.toast)}</span><button type="button" onclick="window.UI.clearToast()">✕</button></div>` : ''}
-
-          ${S.bridgeSnapshot ? `
-          <div class="e2-inherit-banner">
-            <div class="e2-inherit-top">
+        <div class="ds-container">
+          <div class="ds-monolith" style="padding:24px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:16px;border-bottom:1px solid var(--ds-border-subtle);">
               <div>
-                <span class="e2-badge e2-badge-cyan">已检测到第 1 场《白雾古宅》通关跨场档案</span>
-                <h2 class="e2-card-title" style="margin-top:6px;">继承首考存档直接入场（净余 ${S.carryPoints} 分）</h2>
-                <p class="e2-muted">首考路线：${esc(S.bridgeSnapshot.route_id || '标准通关')} ｜ 已兑武装：${S.shopOwned.length ? S.shopOwned.map(esc).join('、') : '未兑换（入场自动配发磨损青铜短剑）'}</p>
+                <div class="ds-mono ds-crimson" style="font-size:10.5px;letter-spacing:0.18em;">GLOBAL DEATH EXAM // THREE.JS 30° ORTHO CYLINDER PLACEHOLDER</div>
+                <h1 class="ds-serif" style="font-size:26px;margin:4px 0 6px;">黑水船坞 · 暗礁黑潮</h1>
+                <p class="ds-muted" style="font-size:12.5px;">合作模式 · 初始难度 D+（异变 C+）· 当前启用 Three.js 30° 正交圆柱体占位舞台（预留 EXAM2_ART_MANIFEST 一键替换正式素材）</p>
               </div>
-              <button type="button" onclick="window.UI.chooseLoadout('inherit')" class="e2-btn e2-btn-crimson">
-                携继承档案踏入船坞 →
-              </button>
             </div>
-            <div class="e2-supply-bar">
-              <span class="e2-mono e2-muted">入场前紧急补兑（使用首考余分）：</span>
-              ${supplies.map(sp => {
-                const owned = S.shopOwned.includes(sp.shopId);
-                const can = !owned && S.carryPoints >= sp.price;
-                return `<button type="button" onclick="window.UI.buySupply('${sp.id}')" ${can ? '' : 'disabled'} class="e2-chip-btn ${owned ? 'is-owned' : ''}" title="${esc(sp.desc)}">
-                  ${owned ? '✓ ' : '+ '}${esc(sp.name)} (${sp.price}分)
-                </button>`;
-              }).join('')}
-            </div>
-          </div>` : ''}
 
-          <div class="e2-section-label">或选择独立入场构筑开始本场考核：</div>
-          <div class="e2-preset-grid">
-            ${presets.map(p => {
-              const pImg = playerPortraits[p.portraitKey] || '';
-              return `
-              <button type="button" onclick="window.UI.chooseLoadout('${p.id}')" class="e2-preset-card">
-                ${pImg ? `<img src="${pImg}" onerror="this.style.display='none'" alt="" class="e2-preset-avatar" />` : ''}
-                <div class="e2-preset-body">
-                  <div class="e2-preset-tag">${esc(p.tag)}</div>
-                  <div class="e2-preset-name">${esc(p.name)}</div>
-                  <p class="e2-preset-desc">${esc(p.summary)}</p>
-                  <div class="e2-preset-items">随身：${p.items.map(id => esc(DATA().ITEMS[id]?.name || id)).join(' · ')}</div>
-                  <div class="e2-preset-note">${esc(p.note)}</div>
+            ${S.bridgeSnapshot ? `
+            <div class="ds-monolith" style="margin-top:16px;padding:15px;outline-color:rgba(111,216,234,0.45);">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+                <div>
+                  <span class="ds-badge cyan">已检测到第 1 场《白雾古宅》通关跨场档案</span>
+                  <h2 class="ds-serif" style="font-size:17px;margin:6px 0 4px;">继承首考存档直接入场（净余 ${S.carryPoints} 分）</h2>
+                  <div class="ds-muted">首考路线：${esc(S.bridgeSnapshot.route_id || '标准通关')} ｜ 已兑武装：${S.shopOwned.length ? S.shopOwned.map(esc).join('、') : '入场自动配发磨损青铜短剑'}</div>
                 </div>
-              </button>`;
-            }).join('')}
+                <button type="button" onclick="window.UI.chooseLoadout('inherit')" class="ds-cta-chamfer">携继承档案踏入船坞 →</button>
+              </div>
+              <div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(111,216,234,0.22);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <span class="ds-mono ds-muted">入场前紧急补兑（使用首考余分）：</span>
+                ${supplies.map(sp => {
+                  const owned = S.shopOwned.includes(sp.shopId);
+                  const can = !owned && S.carryPoints >= sp.price;
+                  return `<button type="button" onclick="window.UI.buySupply('${sp.id}')" ${can ? '' : 'disabled'} class="ds-btn ds-btn-sm ${owned ? 'ds-btn-cyan' : ''}" title="${esc(sp.desc)}">
+                    ${owned ? '✓ ' : '+ '}${esc(sp.name)} (${sp.price}分)
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>` : ''}
+
+            <div class="ds-mono ds-gold" style="margin:18px 0 10px;font-size:11.5px;font-weight:700;">选择入场构筑开始本场考核：</div>
+            <div class="ds-preset-grid">
+              ${presets.map(p => `
+                <button type="button" onclick="window.UI.chooseLoadout('${p.id}')" class="ds-monolith ds-preset-card">
+                  <div style="flex:1;min-width:0;">
+                    <div class="ds-mono ds-cyan" style="font-size:10px;font-weight:700;">${esc(p.tag)}</div>
+                    <div class="ds-serif" style="font-size:15px;font-weight:700;margin:2px 0 5px;">${esc(p.name)}</div>
+                    <div class="ds-muted" style="line-height:1.5;margin-bottom:6px;">${esc(p.summary)}</div>
+                    <div class="ds-emerald" style="font-size:11px;font-weight:600;">随身：${p.items.map(id => esc(DATA().ITEMS[id]?.name || id)).join(' · ')}</div>
+                  </div>
+                </button>`).join('')}
+            </div>
           </div>
         </div>
+
+        ${S.toast ? `<div class="ds-toast"><span>${esc(S.toast)}</span><button type="button" onclick="window.UI.clearToast()" class="ds-btn ds-btn-sm">✕</button></div>` : ''}
       </div>
     </div>`;
   }
 
-  // ================= 2. 船坞实景主界面 =================
+  // ================= 2. Three.js 30° 正交圆柱体占位主舞台 =================
   function renderPlayScreen(S) {
     const eng = E();
-    const room = DATA().ROOMS[S.room] || DATA().ROOMS.pier_east;
-    const sceneSrc = resolveSceneImg(room.sceneKey);
+    const spec = buildRoom3DSpec(S);
     const wbId = getRoomWorkbenchId(S.room);
     const visibleItems = eng.getVisibleSceneItems();
     const totalSceneItems = eng.getCurrentSceneItems().length;
     const hasMoreBeats = eng.hasUnrevealedBeats();
     const remainingBeats = Math.max(0, totalSceneItems - visibleItems.length);
-    const hasPastHistory = (S.sceneStartIdx || 0) > 0;
-
-    const roundLabels = {
-      0: '保护期 · 05:00 勘察窗',
-      1: `第一轮 · 补全源头 (${S.roundDone[1] ? '✓已锁定' : '25分'})`,
-      2: `第二轮 · 水泵与干闸 (${S.roundDone[2] ? '✓已破局' : '25分'})`,
-      3: '第三轮 · 满潮越礁逃生 (40分)'
-    };
-
+    const hasChoices = !hasMoreBeats && S.pendingChoices && S.pendingChoices.length > 0;
+    const hpPct = Math.max(0, Math.min(100, Math.round((S.hp / S.maxHp) * 100)));
     const tideCleared = S.tideMeters >= S.reefThreshold;
 
-    return `
-    <div class="e2-play-root">
-      <img src="${sceneSrc}" onerror="window.UI.onImgError(this, '${room.sceneKey}')" alt="" class="e2-bg-img is-play" />
-      <div class="e2-bg-scrim is-play"></div>
+    const latestDialog = [...visibleItems].reverse().find(x => x.type === 'dialog');
+    const activeSpeakerName = latestDialog ? latestDialog.speaker : '死考腕表 · 船坞遥测信道';
+    const activeSpeakerPortrait = latestDialog && latestDialog.portrait
+      ? resolvePortrait(latestDialog.portrait, latestDialog.emotion || 'calm')
+      : '';
 
-      <!-- 顶部重墨腕表遥测栏 -->
-      <header class="e2-topbar">
-        <div class="e2-topbar-left">
-          <span class="e2-pill e2-pill-clock">${esc(eng.formatWatchTime())}</span>
-          <span class="e2-pill ${S.difficulty === 'C+' ? 'e2-pill-danger' : 'e2-pill-cyan'}">难度 ${esc(S.difficulty)}</span>
-          <span class="e2-pill">${roundLabels[S.round] || ''}</span>
-          <span class="e2-loc-tag">区域：<b>${esc(eng.getRoomName(S.room))}</b></span>
+    const c1 = S.npcs.fang.savedClean && !S.npcs.fang.parasitized;
+    const c2 = S.wb.pumpDisabled;
+    const c3 = S.wb.hoseRepaired;
+    const c4 = S.wb.pulleyRigged && S.wb.slipknotTiedToBoat;
+
+    return `
+    <div class="ds-root">
+      <header class="ds-hud-bar">
+        <div class="ds-hud-left">
+          <a href="../index.html" class="ds-hud-back" title="返回深红漩涡主终端">◈ 深红漩涡</a>
+          <span class="ds-hud-div"></span>
+          <div class="ds-callsign">
+            <span class="ds-dot"></span>
+            <span>${esc(S.playerName || '陆寻')}</span>
+            <code class="ds-mono ds-muted">${esc(S.playerCode || 'CN-09471')}</code>
+          </div>
+          <span class="ds-badge ${S.difficulty === 'C+' ? 'crimson' : 'cyan'}">难度 ${esc(S.difficulty)}</span>
+          <span class="ds-badge">圆柱体灰盒占位</span>
         </div>
 
-        <div class="e2-topbar-right">
-          <span class="e2-pill ${tideCleared ? 'e2-pill-ok' : 'e2-pill-amber'}">
-            潮位 ${S.tideMeters.toFixed(2)}m / 暗礁 ${S.reefThreshold.toFixed(1)}m ${tideCleared ? '▲可越礁' : '▼搁浅区'}
-          </span>
-          <span class="e2-pill ${S.hp <= 35 ? 'e2-pill-danger' : 'e2-pill-ok'}">
-            HP ${S.hp}/${S.maxHp}${S.bleeding ? ' 🩸渗血' : ''}
-          </span>
-          ${hasPastHistory ? `<button type="button" onclick="window.UI.openHistory()" class="e2-btn e2-btn-sm">📜 前情</button>` : ''}
-          <button type="button" onclick="window.UI.togglePace()" class="e2-btn e2-btn-sm">${!global.AudioEngine || global.AudioEngine.paceEnabled ? '📖 逐段' : '⚡ 全显'}</button>
-          <button type="button" onclick="window.UI.toggleAudio()" class="e2-btn e2-btn-sm">${global.AudioEngine && global.AudioEngine.sfxEnabled ? '🔊 音效开' : '🔇 静音'}</button>
-          <a href="../index.html" class="e2-btn e2-btn-sm e2-btn-ghost">主终端</a>
+        <div class="ds-hud-vitals">
+          <div class="ds-vital">
+            <span class="ds-vital-tag">HP</span>
+            <div class="ds-vital-track"><div class="ds-vital-fill hp" style="width:${hpPct}%;"></div></div>
+            <span class="ds-mono" style="font-size:11.5px;">${S.hp}${S.bleeding ? '🩸' : ''}</span>
+          </div>
+          <div class="ds-vital">
+            <span class="ds-vital-tag">潮位</span>
+            <div class="ds-vital-track"><div class="ds-vital-fill qi" style="width:${Math.min(100, Math.round((S.tideMeters / 3.8) * 100))}%;"></div></div>
+            <span class="ds-mono ${tideCleared ? 'ds-emerald' : 'ds-gold'}" style="font-size:11.5px;">${S.tideMeters.toFixed(2)}m</span>
+          </div>
+        </div>
+
+        <div class="ds-hud-right">
+          <button type="button" onclick="window.UI.toggleHudRecede()" class="ds-btn ds-btn-sm ${uiLocal.hudReceded ? 'ds-btn-cyan' : ''}" title="切换纯净视野 (H)">视野 [H]</button>
+          <button type="button" onclick="window.UI.openDossier()" class="ds-btn ds-btn-sm ds-btn-gold">卷宗·背囊 (${S.docs.length})</button>
+          <button type="button" onclick="window.UI.togglePace()" class="ds-btn ds-btn-sm">${!global.AudioEngine || global.AudioEngine.paceEnabled ? '逐段' : '全显'}</button>
+          <button type="button" onclick="window.UI.toggleAudio()" class="ds-btn ds-btn-sm">${global.AudioEngine && global.AudioEngine.sfxEnabled ? '♪ 开' : '静音'}</button>
         </div>
       </header>
 
-      <!-- 主体双栏 -->
-      <div class="e2-stage-grid">
-        <main class="e2-narrative-col">
-          ${S.toast ? `
-          <div class="e2-toast" style="margin:12px 16px 0;">
-            <span>${esc(S.toast)}</span>
-            <button type="button" onclick="window.UI.clearToast()">✕</button>
-          </div>` : ''}
+      <main class="ds-stage-viewport ${uiLocal.hudReceded ? 'hud-receded' : ''}">
+        <!-- Three.js 30° 等轴正交剖面 + 圆柱体占位实时视口（支持 WASD 走位与点击地面移动） -->
+        <div id="diorama-webgl-wrap" class="ds-webgl-canvas-wrap"></div>
+        <div id="diorama-3d-labels" class="ds-3d-labels"></div>
 
-          <div id="story-feed" ${hasMoreBeats ? 'onclick="window.UI.nextBeat()"' : ''} class="e2-feed e2-scroll ${hasMoreBeats ? 'is-clickable' : ''}">
-            ${S.sceneTitle ? `
-            <div class="e2-scene-banner">
-              <span>◈ ${esc(S.sceneTitle)}</span>
-              <span class="e2-mono">${visibleItems.length} / ${totalSceneItems}</span>
-            </div>` : ''}
-            ${visibleItems.map((item, idx) => renderLogItem(item, idx === visibleItems.length - 1)).join('')}
+        <!-- 左上角浮层：考场分区、潮位礁线时钟与四步闭环核查 -->
+        <aside class="ds-monolith ds-hud-tl">
+          <div class="ds-tl-head">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="ds-zone-pill ds-mono">${esc(spec.code)}</span>
+              <strong class="ds-zone-name">${esc(eng.getRoomName(S.room))}</strong>
+            </div>
+            <button type="button" onclick="window.UI.openHistory()" class="ds-btn ds-btn-sm">日志</button>
           </div>
 
-          <section class="e2-action-dock e2-scroll">
-            ${hasMoreBeats
-              ? `<div class="e2-beat-bar">
-                  <button type="button" onclick="window.UI.nextBeat()" class="e2-btn e2-btn-amber e2-flex-1">
-                    <span>点击继续推进叙事（或按 Space / Enter）</span>
-                    <span class="e2-mono">余 ${remainingBeats} 段 ▾</span>
-                  </button>
-                  <button type="button" onclick="window.UI.revealAll()" class="e2-btn e2-btn-ghost">展开本幕</button>
-                </div>`
-              : (S.pendingChoices && S.pendingChoices.length > 0
-                  ? `<div class="e2-choice-stack">
-                      ${S.pendingChoices.map(c => `
-                        <button type="button" onclick="window.UI.dispatchStory('${esc(c.action)}')" class="e2-choice-btn">
-                          ▸ ${esc(c.label)}
-                        </button>`).join('')}
-                    </div>`
-                  : renderFreeActionBar(S, wbId))}
-          </section>
-        </main>
+          <div class="ds-clock-grid">
+            <div class="ds-clock-cell">
+              <span class="ds-clock-k">腕表计时</span>
+              <strong class="ds-clock-v ds-gold">${esc(eng.formatWatchTime().replace(/^(保护期|船坞计时)\s*/, ''))}</strong>
+            </div>
+            <div class="ds-clock-cell">
+              <span class="ds-clock-k">潮位 / 3.2m礁</span>
+              <strong class="ds-clock-v ${tideCleared ? 'ds-emerald' : 'ds-cyan'}">${S.tideMeters.toFixed(2)}m ${tideCleared ? '▲' : '▼'}</strong>
+            </div>
+            <div class="ds-clock-cell">
+              <span class="ds-clock-k">当前轮次</span>
+              <strong class="ds-clock-v ds-crimson">${S.round === 0 ? '保护期' : `第 ${S.round}/3 轮`}</strong>
+            </div>
+          </div>
 
-        <!-- 右侧情报、潮汐标尺与船坞六区拓扑 -->
-        <aside class="e2-sidebar e2-scroll">
-          ${renderHarborTopologyAndTide(S)}
-          ${renderMiracleTracker(S)}
-          ${renderInventoryAndDocs(S)}
-          ${renderNpcRoster(S)}
+          <div class="ds-obj-grid">
+            <div class="ds-obj-chip ${c1 ? 'done' : (S.npcs.fang.parasitized ? 'fail' : '')}">
+              <span>① 内部隐患</span><b>${c1 ? '方锐已救净' : (S.npcs.fang.parasitized ? '腕伤潜伏中' : '04:20前可拦')}</b>
+            </div>
+            <div class="ds-obj-chip ${c2 ? 'done' : (S.wb.pumpStarted ? 'fail' : '')}">
+              <span>② 泵房震源</span><b>${c2 ? '铜栓已拔断' : '待拔除铜栓'}</b>
+            </div>
+            <div class="ds-obj-chip ${c3 ? 'done' : ''}">
+              <span>③ 救生快艇</span><b>${c3 ? '油管已封牢' : '输油管待补'}</b>
+            </div>
+            <div class="ds-obj-chip ${c4 ? 'done' : ''}">
+              <span>④ 20秒外闸</span><b>${c4 ? '80kg滑轮就绪' : '需活人/配重'}</b>
+            </div>
+          </div>
         </aside>
-      </div>
+
+        <!-- 右上角浮层：六区微缩拓扑雷达 + 小队实时体征条 -->
+        <aside class="ds-monolith ds-hud-tr">
+          <div class="ds-tr-head">
+            <span class="ds-mono ds-gold">BLACKWATER MAP</span>
+            <span class="ds-badge ${eng.isMiracleReady() ? 'emerald' : 'cyan'}">${eng.isMiracleReady() ? '零牺牲就绪' : '点击切区'}</span>
+          </div>
+          <div class="ds-minimap-box">
+            ${renderMinimapSvg(S)}
+          </div>
+          <div class="ds-squad-strip">
+            ${Object.values(S.npcs).map(n => {
+              const pSrc = resolvePortrait(n.id, n.alive ? n.emotion : 'injured');
+              const loc = DATA().ROOMS[n.room]?.short || n.room;
+              return `
+              <div class="ds-sq-row ${n.alive ? '' : 'dead'}" onclick="${n.alive ? `window.UI.talkNpc('${n.id}')` : ''}" title="${n.alive ? '点击联络交谈' : '已阵亡'}">
+                ${pSrc ? `<img src="${pSrc}" onerror="this.style.display='none'" alt="" class="ds-sq-ava" />` : `<div class="ds-sq-ava" style="display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--ds-gold);">${esc(n.name[0])}</div>`}
+                <div style="flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;">
+                  <strong>${esc(n.name)}</strong>
+                  <span class="ds-mono ${n.alive ? 'ds-cyan' : 'ds-crimson'}" style="font-size:10px;">${n.alive ? loc : '阵亡'}</span>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </aside>
+
+        <!-- 左下角浮层：CRT 无线电与分幕叙事面板 -->
+        <section class="ds-monolith ds-hud-bl ${uiLocal.logExpanded || hasChoices ? 'is-expanded' : ''} ${hasChoices || hasMoreBeats ? 'has-choices' : ''}">
+          <div class="ds-radio-head">
+            <span class="ds-radio-title"><span class="ds-radio-led"></span>◈ ${esc(S.sceneTitle || '船坞实景行动记录')}</span>
+            <div style="display:flex;gap:5px;">
+              ${S.round >= 1 && !S.roundDone[1] ? `<button type="button" onclick="window.UI.openRound1Modal()" class="ds-btn ds-btn-sm ds-btn-cyan">答第一轮</button>` : ''}
+              <button type="button" onclick="window.UI.toggleLogExpand()" class="ds-btn ds-btn-sm">${uiLocal.logExpanded ? '收窄' : '展开'}</button>
+            </div>
+          </div>
+
+          <div class="ds-speaker-bar">
+            ${activeSpeakerPortrait ? `<img src="${activeSpeakerPortrait}" onerror="this.style.display='none'" alt="" class="ds-speaker-ava" />` : ''}
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong class="ds-serif" style="font-size:12.5px;">${esc(activeSpeakerName)}</strong>
+                <span class="ds-mono ds-muted" style="font-size:10px;">${visibleItems.length}/${totalSceneItems}</span>
+              </div>
+              <div class="ds-muted" style="font-size:10.5px;">支持 WASD 自由走位、点击地面移动、靠近圆柱体按 [F] 或直接点击标签交互</div>
+            </div>
+          </div>
+
+          <div id="story-feed" ${hasMoreBeats ? 'onclick="window.UI.nextBeat()"' : ''} class="ds-feed ds-scroll ${hasMoreBeats ? 'clickable' : ''}">
+            ${visibleItems.map(item => renderFeedEntry(item)).join('')}
+          </div>
+
+          ${hasMoreBeats || hasChoices ? `
+          <div class="ds-radio-foot">
+            ${hasMoreBeats
+              ? `<div style="display:flex;gap:6px;">
+                  <button type="button" onclick="window.UI.nextBeat()" class="ds-btn ds-btn-gold" style="flex:1;justify-content:space-between;">
+                    <span>继续推进叙事 [Space]</span>
+                    <span class="ds-mono">余 ${remainingBeats} 段 ▾</span>
+                  </button>
+                  <button type="button" onclick="window.UI.revealAll()" class="ds-btn">全显</button>
+                </div>`
+              : S.pendingChoices.map(c => `
+                  <button type="button" onclick="window.UI.dispatchStory('${esc(c.action)}')" class="ds-choice-btn">▸ ${esc(c.label)}</button>
+                `).join('')}
+          </div>` : ''}
+        </section>
+
+        <!-- 右下角浮层：近距 [F] 圆柱交互提示 + 快捷按钮 + 四槽战术装备栏 -->
+        <section class="ds-hud-bc">
+          <div class="ds-prompts-row">
+            <button id="diorama-near-prompt" type="button" class="ds-interact-pill" style="display:none;"></button>
+            ${wbId ? `<button type="button" onclick="window.UI.openWorkbench('${wbId}')" class="ds-interact-pill"><span class="ds-keycap">E</span>${esc(WBS()[wbId].title.split('·')[1] || '现场机关台')}</button>` : ''}
+            <button type="button" onclick="window.UI.searchRoom()" class="ds-interact-pill cyan"><span class="ds-keycap cyan">Q</span>勘查本区</button>
+            <button type="button" onclick="window.UI.waitTide()" class="ds-interact-pill"><span class="ds-keycap">T</span>${S.phase === 'protect' ? '警戒+70s' : '候潮+12m'}</button>
+            ${S.flags.act2_resolved && tideCleared ? `<button type="button" onclick="window.UI.launchEscape()" class="ds-interact-pill crimson">🚤 满潮冲海</button>` : ''}
+          </div>
+          ${renderHotbar(S)}
+        </section>
+
+        ${S.toast ? `<div class="ds-toast"><span>${esc(S.toast)}</span><button type="button" onclick="window.UI.clearToast()" class="ds-btn ds-btn-sm">✕</button></div>` : ''}
+      </main>
 
       ${S.activeCrisis ? renderCrisisOverlay(S) : ''}
       ${S.modal ? renderModal(S) : ''}
     </div>`;
   }
 
-  function renderLogItem(item, isLatest) {
-    const cls = isLatest ? ' is-latest' : '';
-    if (item.type === 'broadcast') {
-      return `
-      <div class="e2-log e2-log-broadcast${cls}">
-        <div class="e2-log-meta"><span>◈ DEATH EXAM TERMINAL BROADCAST</span><span>[${esc(item.time)}]</span></div>
-        <div>${esc(item.text)}</div>
-      </div>`;
-    }
-    if (item.type === 'dialog') {
-      const pSrc = item.portrait
-        ? resolvePortrait(item.portrait, item.emotion || 'calm')
-        : (item.speaker && item.speaker.includes('方锐') ? resolvePortrait('fang', item.emotion || 'tense') : '');
-      return `
-      <div class="e2-log e2-log-dialog${cls}">
-        ${pSrc ? `<img src="${pSrc}" onerror="this.style.display='none'" alt="" class="e2-dialog-avatar" />` : `<div class="e2-dialog-avatar e2-avatar-fallback">${esc((item.speaker || '考')[0])}</div>`}
-        <div class="e2-dialog-body">
-          <div class="e2-dialog-head"><span>${esc(item.speaker || '')}</span><span class="e2-mono">${esc(item.time)}</span></div>
-          <p>${esc(item.text)}</p>
-        </div>
-      </div>`;
-    }
-    if (item.type === 'danger') {
-      return `<div class="e2-log e2-log-danger${cls}"><span class="e2-mono">[${esc(item.time)}]</span> ${esc(item.text)}</div>`;
-    }
-    if (item.type === 'evidence') {
-      return `<div class="e2-log e2-log-evidence${cls}"><span class="e2-mono">[${esc(item.time)}]</span> ${esc(item.text)}</div>`;
-    }
-    if (item.type === 'system') {
-      return `<div class="e2-log e2-log-system${cls}"><span class="e2-mono">[${esc(item.time)}]</span> ${esc(item.text)}</div>`;
-    }
-    return `<div class="e2-log e2-log-narration${cls}"><span class="e2-mono e2-muted">${esc(item.time)}</span> ${esc(item.text)}</div>`;
-  }
-
-  function renderFreeActionBar(S, wbId) {
-    const eng = E();
-    const btns = [];
-
-    btns.push(`<button type="button" onclick="window.UI.searchRoom()" class="e2-btn">🔍 勘查本区细节与物资</button>`);
-
-    if (wbId && WBS()[wbId]) {
-      const shortWb = WBS()[wbId].title.split('·')[1] || WBS()[wbId].title;
-      btns.push(`<button type="button" onclick="window.UI.openWorkbench('${wbId}')" class="e2-btn e2-btn-amber">🛠 现场机关台：${esc(shortWb.trim())}</button>`);
-    }
-
-    // 保护期零空气墙拦截方锐（04:20 = 260s 前全程可用！）
-    if (S.phase === 'protect' && !S.flags.fang_intercepted_early && !S.flags.fang_puddle_triggered) {
-      btns.push(`<button type="button" onclick="window.UI.interceptFang()" class="e2-btn e2-btn-cyan">⚡ 借口查救生艇油箱 · 把方锐拉离东侧黑水洼</button>`);
-    }
-
-    // 与存活队友对话
-    Object.values(S.npcs).forEach(n => {
-      if (!n.alive) return;
-      if (S.phase === 'protect' || n.room === S.room || n.id !== 'fang') {
-        btns.push(`<button type="button" onclick="window.UI.talkNpc('${n.id}')" class="e2-btn e2-btn-ghost">💬 联络${esc(n.name)}</button>`);
-      }
-    });
-
-    // 本区地面遗留物拾取
-    const drops = S.roomDrops[S.room] || [];
-    drops.forEach(itemId => {
-      const it = DATA().ITEMS[itemId];
-      if (it) {
-        btns.push(`<button type="button" onclick="window.UI.pickupDrop('${itemId}')" class="e2-btn e2-btn-ghost">📥 拾取：${esc(it.name)}</button>`);
-      }
-    });
-
-    // 治疗喷雾
-    if (eng.hasItem('med_spray') && (S.bleeding || S.hp < S.maxHp)) {
-      btns.push(`<button type="button" onclick="window.UI.useConsumable('med_spray')" class="e2-btn e2-btn-ok">🩹 喷涂止血喷雾 (+45 HP)</button>`);
-    }
-
-    // 第一轮考题填报
-    if (S.round >= 1 && !S.roundDone[1]) {
-      btns.push(`<button type="button" onclick="window.UI.openRound1Modal()" class="e2-btn e2-btn-cyan">📝 填报第一轮《黑水源头》答案</button>`);
-    }
-
-    // 提前推进潮汐或开启阶段节点
-    if (S.phase !== 'protect' && S.round === 1 && S.elapsedMin < 35) {
-      btns.push(`<button type="button" onclick="window.UI.waitTide()" class="e2-btn e2-btn-ghost">🌊 屏息候潮 (+12 分钟)</button>`);
-    } else if (S.phase === 'protect') {
-      btns.push(`<button type="button" onclick="window.UI.waitTide()" class="e2-btn e2-btn-ghost">⏳ 原地警戒 (+70 秒)</button>`);
-    } else if (S.round >= 2 && !S.flags.act2_resolved) {
-      btns.push(`<button type="button" onclick="window.UI.triggerAct2()" class="e2-btn e2-btn-crimson">⚔️ 迎击廊桥黑潮异动（进入第二幕）</button>`);
-    } else if (S.flags.act2_resolved && S.tideMeters < S.reefThreshold) {
-      btns.push(`<button type="button" onclick="window.UI.waitTide()" class="e2-btn e2-btn-amber">🌊 死守泊位等待满潮越过 3.2m 暗礁 (+12 分钟)</button>`);
-    }
-
-    if (S.flags.act2_resolved && S.tideMeters >= S.reefThreshold) {
-      btns.push(`<button type="button" onclick="window.UI.launchEscape()" class="e2-btn e2-btn-crimson">🚤 潮位已越过 3.2m 暗礁 · 立即点火冲出防波堤！</button>`);
-    }
-
-    return `
-      <div class="e2-action-wrap">${btns.join('')}</div>
-      <div class="e2-action-hint">提示：点击右侧【船坞六区拓扑图】相邻节点即可移动；所有原件与机关均无空气墙限制。</div>
-    `;
-  }
-
-  // ================= 3. 六区重墨拓扑图 + 实时潮位标尺 =================
-  function renderHarborTopologyAndTide(S) {
+  function renderMinimapSvg(S) {
     const rooms = DATA().ROOMS;
     const edges = [
       ['pier_east', 'pump_room'],
@@ -375,181 +571,163 @@
       ['infirmary', 'sluice_tower'],
       ['drydock_3', 'sluice_tower']
     ];
-
-    const tidePct = Math.max(5, Math.min(100, Math.round((S.tideMeters / 4.0) * 100)));
-    const reefPct = Math.round((3.2 / 4.0) * 100);
-
     return `
-    <div class="e2-side-card">
-      <div class="e2-side-head">
-        <span>船坞六区拓扑 · 点击移动</span>
-        <span class="e2-mono ${S.tideMeters >= 3.2 ? 'e2-txt-ok' : 'e2-txt-amber'}">潮位 ${S.tideMeters.toFixed(2)}m</span>
-      </div>
-
-      <div class="e2-map-row">
-        <div class="e2-map-box">
-          <svg viewBox="0 0 100 100" class="e2-map-svg">
-            ${edges.map(([a, b]) => {
-              const ra = rooms[a], rb = rooms[b];
-              return `<line x1="${ra.x}" y1="${ra.y}" x2="${rb.x}" y2="${rb.y}" stroke="rgba(111,216,234,0.26)" stroke-width="0.9" />`;
-            }).join('')}
-            ${Object.values(rooms).map(r => {
-              const isHere = S.room === r.id;
-              const isNeighbor = rooms[S.room]?.neighbors.includes(r.id);
-              const fill = isHere ? '#c93842' : (isNeighbor ? '#15232d' : '#0e1319');
-              const stroke = isHere ? '#ffd28a' : (isNeighbor ? '#6fd8ea' : 'rgba(255,255,255,0.22)');
-              return `
-              <g class="e2-map-node" onclick="window.UI.moveTo('${r.id}')">
-                <rect x="${r.x - 14}" y="${r.y - 5.5}" width="28" height="11" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="${isHere ? '1.1' : '0.65'}" />
-                <text x="${r.x}" y="${r.y + 1.4}" text-anchor="middle" fill="${isHere ? '#fff' : '#d8e4ec'}" font-size="3.3" font-weight="${isHere ? '700' : '500'}">${esc(r.short)}</text>
-              </g>`;
-            }).join('')}
-          </svg>
-        </div>
-
-        <!-- 实时水位与 3.2m 暗礁标尺 -->
-        <div class="e2-tide-gauge" title="外海鬼牙暗礁顶高 3.2m，仅满潮高于 3.2m 时救生艇可安全越礁">
-          <div class="e2-tide-bar">
-            <div class="e2-tide-fill" style="height:${tidePct}%;"></div>
-            <div class="e2-reef-line" style="bottom:${reefPct}%;"><span>3.2m礁</span></div>
-          </div>
-          <div class="e2-tide-cap e2-mono">${S.tideMeters.toFixed(1)}m</div>
-        </div>
-      </div>
-    </div>`;
+    <svg viewBox="0 0 100 100" class="ds-minimap-svg">
+      ${edges.map(([a, b]) => {
+        const ra = rooms[a], rb = rooms[b];
+        return `<line x1="${ra.x}" y1="${ra.y}" x2="${rb.x}" y2="${rb.y}" stroke="rgba(111,216,234,0.28)" stroke-width="0.9" />`;
+      }).join('')}
+      ${Object.values(rooms).map(r => {
+        const isHere = S.room === r.id;
+        const isNeighbor = rooms[S.room]?.neighbors.includes(r.id);
+        const fill = isHere ? '#c83737' : (isNeighbor ? '#15232d' : '#0b0e14');
+        const stroke = isHere ? '#d6b274' : (isNeighbor ? '#6fd8ea' : 'rgba(226,212,188,0.22)');
+        return `
+        <g class="ds-map-node" onclick="window.UI.moveTo('${r.id}')">
+          <rect x="${r.x - 14}" y="${r.y - 5.8}" width="28" height="11.6" rx="1" fill="${fill}" stroke="${stroke}" stroke-width="${isHere ? '1.1' : '0.65'}" />
+          <text x="${r.x}" y="${r.y + 1.5}" text-anchor="middle" fill="${isHere ? '#fff' : '#d8e4ec'}" font-size="3.6" font-weight="${isHere ? '700' : '500'}">${esc(r.short)}</text>
+        </g>`;
+      }).join('')}
+    </svg>`;
   }
 
-  function renderMiracleTracker(S) {
-    const c1 = S.npcs.fang.savedClean && !S.npcs.fang.parasitized;
-    const c2 = S.wb.pumpDisabled;
-    const c3 = S.wb.hoseRepaired;
-    const c4 = S.wb.pulleyRigged && S.wb.slipknotTiedToBoat;
-
-    return `
-    <div class="e2-side-card">
-      <div class="e2-side-head">
-        <span>船坞生路态势核查</span>
-        <span class="e2-mono e2-muted">${E().isMiracleReady() ? '✨ 零牺牲闭环就绪' : '实时态势'}</span>
-      </div>
-      <div class="e2-check-grid">
-        <div class="e2-check-item ${c1 ? 'is-done' : (S.npcs.fang.parasitized ? 'is-fail' : '')}">
-          <span>① 内部隐患</span><b>${c1 ? '方锐已救净' : (S.npcs.fang.parasitized ? '腕伤潜伏中' : '保护期观察')}</b>
-        </div>
-        <div class="e2-check-item ${c2 ? 'is-done' : (S.wb.pumpStarted ? 'is-fail' : '')}">
-          <span>② 泵房震源</span><b>${c2 ? '铜栓已拔断' : (S.wb.pumpStarted ? '巨泵轰鸣中' : '待断电锁死')}</b>
-        </div>
-        <div class="e2-check-item ${c3 ? 'is-done' : ''}">
-          <span>③ 救生快艇</span><b>${c3 ? (S.wb.enginePreheated ? '已补漏+预热' : '油管已密封') : '油管待检修'}</b>
-        </div>
-        <div class="e2-check-item ${c4 ? 'is-done' : ''}">
-          <span>④ 20秒外闸</span><b>${c4 ? '80kg滑轮就绪' : (S.wb.pulleyRigged ? '待系船尾缆' : '需活人死按')}</b>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  function renderInventoryAndDocs(S) {
+  function renderHotbar(S) {
     const items = DATA().ITEMS;
-    const docs = DOCS();
-    return `
-    <div class="e2-side-card">
-      <div class="e2-side-head">
-        <span>战术背囊 (${S.bag.length}/${S.bagCap})</span>
-        <span class="e2-mono e2-muted">余分 ${S.carryPoints}</span>
-      </div>
-      <div class="e2-tag-list">
-        ${S.bag.length === 0
-          ? '<span class="e2-muted">空</span>'
-          : S.bag.map(id => {
-              const it = items[id];
-              return `<span class="e2-item-chip" title="${esc(it?.desc || '')}">
-                ${esc(it?.name || id)}
-                <button type="button" onclick="window.UI.dropItem('${id}')" title="暂放本区地面">×</button>
-              </span>`;
-            }).join('')}
-      </div>
-
-      ${S.evidence.length ? `
-      <div class="e2-sub-divider">关键物证与奇物（不占格）</div>
-      <div class="e2-tag-list">
-        ${S.evidence.map(id => `<span class="e2-ev-chip" title="${esc(items[id]?.desc || '')}">${esc(items[id]?.name || id)}</span>`).join('')}
-      </div>` : ''}
-
-      <div class="e2-sub-divider">原件档案夹（零高亮 · 亲手翻背查验）</div>
-      <div class="e2-doc-list">
-        ${S.docs.length === 0
-          ? '<div class="e2-muted">尚未搜获船坞水文/医疗原件</div>'
-          : S.docs.map(docId => {
-              const d = docs[docId];
-              return `<button type="button" onclick="window.UI.openDoc('${docId}')" class="e2-doc-btn">
-                <span>📜 ${esc(d.title)}</span><span class="e2-mono">翻阅 →</span>
-              </button>`;
-            }).join('')}
-      </div>
-    </div>`;
+    const bagPreview = S.bag.slice(0, 4);
+    const slots = [];
+    for (let i = 0; i < 4; i++) {
+      const id = bagPreview[i];
+      const it = id ? items[id] : null;
+      const isHeal = id === 'med_spray';
+      slots.push(`
+        <button type="button" class="ds-slot" ${it ? (isHeal ? `onclick="window.UI.useConsumable('med_spray')"` : `onclick="window.UI.openDossier()"`) : 'disabled'} title="${esc(it ? it.desc : '空装备槽')}">
+          <div class="ds-slot-top"><span>[${i + 1}]</span><span>${isHeal ? '可用' : (it ? '随身' : '--')}</span></div>
+          <div class="ds-slot-name">${esc(it ? it.name : '空槽位')}</div>
+          <div class="ds-slot-bar" style="--slot-accent:${isHeal ? '#58c4a6' : (it ? '#d6b274' : 'rgba(255,255,255,0.1)')};"></div>
+        </button>
+      `);
+    }
+    slots.push(`
+      <button type="button" class="ds-slot" onclick="window.UI.openDossier()" title="打开原件档案夹与完整背囊 [B]">
+        <div class="ds-slot-top"><span>[B]</span><span class="ds-gold">${S.docs.length}卷</span></div>
+        <div class="ds-slot-name">原件与背囊 (${S.bag.length}/${S.bagCap})</div>
+        <div class="ds-slot-bar" style="--slot-accent:#6fd8ea;"></div>
+      </button>
+    `);
+    return `<div class="ds-monolith ds-hotbar">${slots.join('')}</div>`;
   }
 
-  function renderNpcRoster(S) {
-    const rooms = DATA().ROOMS;
-    return `
-    <div class="e2-side-card">
-      <div class="e2-side-head"><span>同场考生状态</span><span class="e2-mono">4 人合作场</span></div>
-      <div class="e2-npc-list">
-        ${Object.values(S.npcs).map(n => {
-          const pSrc = resolvePortrait(n.id, n.alive ? n.emotion : 'injured');
-          const loc = rooms[n.room]?.short || n.room;
-          return `
-          <div class="e2-npc-row ${n.alive ? '' : 'is-dead'}">
-            ${pSrc ? `<img src="${pSrc}" onerror="this.style.display='none'" alt="" class="e2-npc-avatar" />` : `<div class="e2-npc-avatar e2-avatar-fallback">${esc(n.name[0])}</div>`}
-            <div class="e2-npc-info">
-              <div class="e2-npc-top">
-                <b>${esc(n.name)} <span class="e2-mono e2-muted">${esc(n.code)}</span></b>
-                <span class="e2-mono ${n.alive ? 'e2-txt-cyan' : 'e2-txt-danger'}">${n.alive ? loc : '已阵亡'}</span>
-              </div>
-              <div class="e2-muted">${esc(n.role)}</div>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>`;
+  function renderFeedEntry(item) {
+    if (item.type === 'broadcast') {
+      return `<div class="ds-entry broadcast"><div class="ds-mono ds-gold" style="font-size:10px;margin-bottom:2px;">[${esc(item.time)}] TERMINAL BROADCAST</div>${esc(item.text)}</div>`;
+    }
+    if (item.type === 'dialog') {
+      return `<div class="ds-entry dialog"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;"><strong class="ds-cyan">${esc(item.speaker || '')}</strong><span class="ds-mono ds-muted">${esc(item.time)}</span></div>${esc(item.text)}</div>`;
+    }
+    if (item.type === 'danger') {
+      return `<div class="ds-entry danger"><span class="ds-mono">[${esc(item.time)}]</span> ${esc(item.text)}</div>`;
+    }
+    if (item.type === 'evidence') {
+      return `<div class="ds-entry evidence"><span class="ds-mono">[${esc(item.time)}]</span> ${esc(item.text)}</div>`;
+    }
+    return `<div class="ds-entry"><span class="ds-mono ds-muted">[${esc(item.time)}]</span> ${esc(item.text)}</div>`;
   }
 
-  // ================= 4. Style-1 速度线 Cut-in 秒级危机反应窗 =================
   function renderCrisisOverlay(S) {
     const c = S.activeCrisis;
     if (!c) return '';
     const cutinSrc = resolveCutinImg(c.id);
-    const pct = Math.max(0, Math.min(100, Math.round((c.secondsLeft / c.maxSeconds) * 100)));
+    const circum = 201.06;
+    const ratio = Math.max(0, Math.min(1, c.secondsLeft / (c.maxSeconds || 10)));
+    const dashOffset = ((1 - ratio) * circum).toFixed(1);
 
     return `
-    <div class="e2-modal-mask is-crisis">
-      <div class="e2-crisis-box">
-        ${cutinSrc ? `<div class="e2-cutin-strip"><img src="${cutinSrc}" onerror="this.parentElement.style.display='none'" alt="" /></div>` : ''}
-        <div class="e2-crisis-head">
-          <span class="e2-badge e2-badge-crimson">⚡ 秒级生死反应窗</span>
-          <span class="e2-crisis-timer e2-mono">${c.secondsLeft}s</span>
+    <div class="ds-overlay is-crisis">
+      <div class="ds-cutin-banner">
+        ${cutinSrc ? `<div class="ds-cutin-art"><img src="${cutinSrc}" onerror="this.parentElement.style.display='none'" alt="" /></div>` : ''}
+        <div class="ds-cutin-label">
+          <span class="ds-mono ds-crimson" style="font-size:10.5px;letter-spacing:0.16em;">⚡ CRITICAL REACTION WINDOW</span>
+          <strong class="ds-serif" style="font-size:18px;margin-top:2px;">${esc(c.title)}</strong>
         </div>
-        <div class="e2-crisis-bar"><div style="width:${pct}%;"></div></div>
-        <h3 class="e2-crisis-title">${esc(c.title)}</h3>
-        <p class="e2-crisis-desc">${esc(c.desc)}</p>
-        <div class="e2-choice-stack">
+      </div>
+
+      <div class="ds-crisis-card">
+        <div class="ds-crisis-top">
+          <div class="ds-ring-wrap">
+            <svg viewBox="0 0 74 74" class="ds-ring-svg">
+              <circle cx="37" cy="37" r="32" class="ds-ring-bg" />
+              <circle cx="37" cy="37" r="32" class="ds-ring-fg" stroke-dasharray="${circum}" stroke-dashoffset="${dashOffset}" />
+            </svg>
+            <div class="ds-ring-sec">${c.secondsLeft}s</div>
+          </div>
+          <p style="margin:0;font-size:13px;line-height:1.65;color:var(--ds-text-sec);">${esc(c.desc)}</p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
           ${c.options.map(opt => `
-            <button type="button" ${opt.enabled ? `onclick="window.UI.resolveCrisis('${opt.id}')"` : 'disabled'} class="e2-crisis-opt">
+            <button type="button" ${opt.enabled ? `onclick="window.UI.resolveCrisis('${opt.id}')"` : 'disabled'} class="ds-choice-btn" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
               <div>
-                <strong>${esc(opt.label)}</strong>
-                ${opt.reason ? `<div class="e2-muted" style="margin-top:3px;">${esc(opt.reason)}</div>` : ''}
+                <div>${esc(opt.label)}</div>
+                ${opt.reason ? `<div class="ds-muted" style="margin-top:2px;">${esc(opt.reason)}</div>` : ''}
               </div>
-              <span class="e2-mono e2-badge">${esc(opt.badge || '')}</span>
-            </button>`).join('')}
+              <span class="ds-badge crimson">${esc(opt.badge || '')}</span>
+            </button>
+          `).join('')}
         </div>
       </div>
     </div>`;
   }
 
-  // ================= 5. 原件翻验台 / 物理机关台 / 第一轮填报弹窗 =================
   function renderModal(S) {
     const m = S.modal;
     if (!m) return '';
+
+    if (m.type === 'dossier') {
+      const items = DATA().ITEMS;
+      const docs = DOCS();
+      const drops = S.roomDrops[S.room] || [];
+      return `
+      <div class="ds-overlay" onclick="if(event.target===this)window.UI.closeModal()">
+        <div class="ds-monolith ds-modal-card ds-scroll">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div class="ds-mono ds-gold" style="font-size:10px;letter-spacing:0.15em;">TACTICAL DOSSIER &amp; INVENTORY</div>
+              <h3 class="ds-serif" style="font-size:18px;">零高亮水文/检疫原件夹与战术背囊</h3>
+            </div>
+            <button type="button" onclick="window.UI.closeModal()" class="ds-btn ds-btn-sm">关闭 ✕</button>
+          </div>
+
+          <div class="ds-mono ds-cyan" style="font-size:11px;font-weight:700;">📜 已搜获原件档案：</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${S.docs.length === 0
+              ? '<div class="ds-muted">尚未搜获船坞水文/医疗原件（可在干船坞、医务室、海闸高台勘查）</div>'
+              : S.docs.map(docId => `<button type="button" onclick="window.UI.openDoc('${docId}')" class="ds-choice-btn" style="display:flex;justify-content:space-between;"><span>📜 ${esc(docs[docId].title)}</span><span class="ds-mono ds-gold">翻验 →</span></button>`).join('')}
+          </div>
+
+          ${S.evidence.length ? `
+          <div class="ds-mono ds-emerald" style="font-size:11px;font-weight:700;margin-top:4px;">◈ 关键物证与奇物（不占格）：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${S.evidence.map(id => `<span class="ds-badge emerald" title="${esc(items[id]?.desc || '')}">${esc(items[id]?.name || id)}</span>`).join('')}
+          </div>` : ''}
+
+          <div class="ds-mono ds-gold" style="font-size:11px;font-weight:700;margin-top:4px;">🎒 随身战术背囊 (${S.bag.length}/${S.bagCap})：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${S.bag.length === 0 ? '<span class="ds-muted">空</span>' : S.bag.map(id => `
+              <span class="ds-btn ds-btn-sm" title="${esc(items[id]?.desc || '')}">
+                ${esc(items[id]?.name || id)}
+                <button type="button" onclick="window.UI.dropItem('${id}')" style="background:none;border:none;color:var(--ds-crimson-bright);padding:0 3px;">×</button>
+              </span>
+            `).join('')}
+          </div>
+
+          ${drops.length ? `
+          <div class="ds-mono ds-muted" style="font-size:11px;margin-top:4px;">本区地面暂放物资：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${drops.map(id => `<button type="button" onclick="window.UI.pickupDrop('${id}')" class="ds-btn ds-btn-sm ds-btn-cyan">+ 拾回 ${esc(items[id]?.name || id)}</button>`).join('')}
+          </div>` : ''}
+        </div>
+      </div>`;
+    }
 
     if (m.type === 'doc') {
       const d = DOCS()[m.id];
@@ -559,36 +737,37 @@
       const locked = page.hiddenUntilFlag && !S.flags[page.hiddenUntilFlag];
 
       return `
-      <div class="e2-modal-mask" onclick="if(event.target===this)window.UI.closeModal()">
-        <div class="e2-modal-card">
-          <div class="e2-head-row">
+      <div class="ds-overlay" onclick="if(event.target===this)window.UI.closeModal()">
+        <div class="ds-monolith ds-modal-card ds-scroll">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
             <div>
-              <div class="e2-eyebrow">ORIGINAL DOCUMENT INSPECTOR // 零高亮原件翻验</div>
-              <h3 class="e2-card-title">${esc(d.title)}</h3>
-              <p class="e2-muted">${esc(d.subtitle)}</p>
+              <div class="ds-mono ds-gold" style="font-size:10px;letter-spacing:0.16em;">ORIGINAL DOCUMENT INSPECTOR</div>
+              <h3 class="ds-serif" style="font-size:18px;">${esc(d.title)}</h3>
+              <div class="ds-muted">${esc(d.subtitle)}</div>
             </div>
-            <button type="button" onclick="window.UI.closeModal()" class="e2-btn e2-btn-sm">关闭 ✕</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" onclick="window.UI.openDossier()" class="ds-btn ds-btn-sm">← 卷宗夹</button>
+              <button type="button" onclick="window.UI.closeModal()" class="ds-btn ds-btn-sm">✕</button>
+            </div>
           </div>
 
-          <div class="e2-tab-row">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
             ${d.pages.map((p, idx) => `
-              <button type="button" onclick="window.UI.setDocPage(${idx})" class="e2-tab-btn ${idx === pageIdx ? 'is-active' : ''}">
-                ${esc(p.label)}
-              </button>`).join('')}
+              <button type="button" onclick="window.UI.setDocPage(${idx})" class="ds-btn ds-btn-sm ${idx === pageIdx ? 'ds-btn-gold' : ''}">${esc(p.label)}</button>
+            `).join('')}
           </div>
 
-          <div class="e2-doc-paper">
+          <div class="ds-paper">
             ${locked
-              ? `<p class="e2-txt-amber">🔒 ${esc(page.lockedHint)}</p>`
+              ? `<p class="ds-gold">🔒 ${esc(page.lockedHint)}</p>`
               : page.body.map(line => `<p>${esc(line)}</p>`).join('')}
           </div>
 
           ${d.inspectActions && d.inspectActions.length ? `
-          <div class="e2-btn-row">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${d.inspectActions.map(ia => `
-              <button type="button" onclick="window.UI.runDocAction('${ia.action}')" class="e2-btn e2-btn-amber">
-                🔎 ${esc(ia.label)}
-              </button>`).join('')}
+              <button type="button" onclick="window.UI.runDocAction('${ia.action}')" class="ds-btn ds-btn-gold">🔎 ${esc(ia.label)}</button>
+            `).join('')}
           </div>` : ''}
         </div>
       </div>`;
@@ -602,33 +781,29 @@
       const actions = getWorkbenchPartActions(S, wb.id, part.id);
 
       return `
-      <div class="e2-modal-mask" onclick="if(event.target===this)window.UI.closeModal()">
-        <div class="e2-modal-card">
-          <div class="e2-head-row">
+      <div class="ds-overlay" onclick="if(event.target===this)window.UI.closeModal()">
+        <div class="ds-monolith ds-modal-card ds-scroll">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
             <div>
-              <div class="e2-eyebrow">PHYSICAL WORKBENCH // 零空气墙现场机关拆解</div>
-              <h3 class="e2-card-title">${esc(wb.title)}</h3>
-              <p class="e2-muted">${esc(wb.subtitle)}</p>
+              <div class="ds-mono ds-cyan" style="font-size:10px;letter-spacing:0.16em;">PHYSICAL WORKBENCH // 零空气墙现场机关拆解</div>
+              <h3 class="ds-serif" style="font-size:18px;">${esc(wb.title)}</h3>
+              <div class="ds-muted">${esc(wb.subtitle)}</div>
             </div>
-            <button type="button" onclick="window.UI.closeModal()" class="e2-btn e2-btn-sm">收起 ✕</button>
+            <button type="button" onclick="window.UI.closeModal()" class="ds-btn ds-btn-sm">收起 ✕</button>
           </div>
 
-          <div class="e2-tab-row">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
             ${wb.parts.map(p => `
-              <button type="button" onclick="window.UI.setWbPart('${p.id}')" class="e2-tab-btn ${p.id === part.id ? 'is-active' : ''}">
-                ${esc(p.name)}
-              </button>`).join('')}
+              <button type="button" onclick="window.UI.setWbPart('${p.id}')" class="ds-btn ds-btn-sm ${p.id === part.id ? 'ds-btn-gold' : ''}">${esc(p.name)}</button>
+            `).join('')}
           </div>
 
-          <div class="e2-doc-paper">
-            <p>${esc(part.desc)}</p>
-          </div>
+          <div class="ds-paper"><p>${esc(part.desc)}</p></div>
 
-          <div class="e2-choice-stack">
+          <div style="display:flex;flex-direction:column;gap:7px;">
             ${actions.map(a => `
-              <button type="button" onclick="window.UI.execWb('${wb.id}', '${part.id}', '${a.id}')" class="e2-choice-btn ${a.danger ? 'is-danger' : ''}">
-                ▸ ${esc(a.label)}
-              </button>`).join('')}
+              <button type="button" onclick="window.UI.execWb('${wb.id}', '${part.id}', '${a.id}')" class="ds-choice-btn ${a.danger ? 'danger' : ''}">▸ ${esc(a.label)}</button>
+            `).join('')}
           </div>
         </div>
       </div>`;
@@ -636,19 +811,16 @@
 
     if (m.type === 'r1_answer') {
       return `
-      <div class="e2-modal-mask" onclick="if(event.target===this)window.UI.closeModal()">
-        <div class="e2-modal-card">
-          <div class="e2-head-row">
-            <div>
-              <div class="e2-eyebrow">ROUND 01 DEDUCTION // 腕表补全填报</div>
-              <h3 class="e2-card-title">第一轮考题：船坞黑水与船员失踪的真正源头</h3>
-            </div>
-            <button type="button" onclick="window.UI.closeModal()" class="e2-btn e2-btn-sm">取消</button>
+      <div class="ds-overlay" onclick="if(event.target===this)window.UI.closeModal()">
+        <div class="ds-monolith ds-modal-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 class="ds-serif" style="font-size:18px;">第一轮考题：船坞黑水与船员失踪的真正源头</h3>
+            <button type="button" onclick="window.UI.closeModal()" class="ds-btn ds-btn-sm">取消</button>
           </div>
-          <div class="e2-choice-stack">
-            <button type="button" onclick="window.UI.submitR1('oil_toxin')" class="e2-choice-btn">▸ 远洋油轮重油泄漏引发的有毒硫化氢毒雾</button>
-            <button type="button" onclick="window.UI.submitR1('deep_leviathan')" class="e2-choice-btn">▸ 潜伏于三号干船坞水下的深海巨型触手海怪</button>
-            <button type="button" onclick="window.UI.submitR1('parasite_filament')" class="e2-choice-btn">▸ 深海血管拟态黑丝共生体（经开放伤口侵入静脉潜伏，惧火畏震）</button>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button type="button" onclick="window.UI.submitR1('oil_toxin')" class="ds-choice-btn">▸ 远洋油轮重油泄漏引发的有毒硫化氢毒雾</button>
+            <button type="button" onclick="window.UI.submitR1('deep_leviathan')" class="ds-choice-btn">▸ 潜伏于三号干船坞水下的深海巨型触手海怪</button>
+            <button type="button" onclick="window.UI.submitR1('parasite_filament')" class="ds-choice-btn">▸ 深海血管拟态黑丝共生体（经开放伤口侵入静脉潜伏，惧火畏震）</button>
           </div>
         </div>
       </div>`;
@@ -656,14 +828,14 @@
 
     if (m.type === 'history') {
       return `
-      <div class="e2-modal-mask" onclick="if(event.target===this)window.UI.closeModal()">
-        <div class="e2-modal-card">
-          <div class="e2-head-row">
-            <h3 class="e2-card-title">📜 船坞行动全程回看</h3>
-            <button type="button" onclick="window.UI.closeModal()" class="e2-btn e2-btn-sm">关闭 ✕</button>
+      <div class="ds-overlay" onclick="if(event.target===this)window.UI.closeModal()">
+        <div class="ds-monolith ds-modal-card ds-scroll">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 class="ds-serif" style="font-size:18px;">📜 船坞行动完整日志</h3>
+            <button type="button" onclick="window.UI.closeModal()" class="ds-btn ds-btn-sm">关闭 ✕</button>
           </div>
-          <div class="e2-feed e2-scroll" style="max-height:60vh;">
-            ${S.history.map(item => renderLogItem(item, false)).join('')}
+          <div class="ds-feed ds-scroll" style="max-height:60vh;">
+            ${S.history.map(item => renderFeedEntry(item)).join('')}
           </div>
         </div>
       </div>`;
@@ -719,110 +891,100 @@
     ];
   }
 
-  // ================= 6. 考后 72 小时死考空间 · 不杀守御剑道立誓 & 主大厅无缝桥接 =================
   function renderSpaceHall(S) {
     const st = S.settlement;
     const isMiracle = st.worldline === 'old_squad_survives';
     const ed = S.hallEdition || 'numinous';
     const items = DATA().SPACE_SHOP_ITEMS;
-    const cutinPlayer = '../sim/assets/portraits/cutin_player.webp';
 
     return `
-    <div class="e2-shell e2-scroll">
-      <img src="${resolveHallImg(ed)}" onerror="this.style.display='none'" alt="" class="e2-bg-img" style="opacity:0.72;" />
-      <div class="e2-bg-scrim"></div>
+    <div class="ds-root">
+      <header class="ds-hud-bar">
+        <div class="ds-hud-left">
+          <span class="ds-dot"></span>
+          <strong class="ds-serif">深红漩涡大厅 · 第二场清算完毕</strong>
+          <span class="ds-badge cyan">C级查看权限已解锁</span>
+        </div>
+        <div class="ds-hud-right">
+          <button type="button" onclick="window.UI.setHallEdition('judgment')" class="ds-btn ds-btn-sm ${ed === 'judgment' ? 'ds-btn-gold' : ''}">A 即梦</button>
+          <button type="button" onclick="window.UI.setHallEdition('numinous')" class="ds-btn ds-btn-sm ${ed === 'numinous' ? 'ds-btn-gold' : ''}">B MJ</button>
+          <button type="button" onclick="window.UI.restartExam()" class="ds-btn ds-btn-sm">${isMiracle ? '重开体验独活线' : '挑战救下老队隐藏线'}</button>
+        </div>
+      </header>
 
-      <div class="e2-space-grid">
-        <!-- 左栏：账单清算、空房间立誓与主终端桥接 -->
-        <div class="e2-space-col">
-          <div class="e2-ink-card">
-            <div class="e2-cutin-strip" style="margin-bottom:12px;">
-              <img src="${cutinPlayer}" onerror="this.parentElement.style.display='none'" alt="" />
-            </div>
-            <div class="e2-eyebrow">CRIMSON VORTEX SETTLEMENT // 第二场清算完毕</div>
-            <h2 class="e2-title-lg">${esc(st.rank)}</h2>
-            <p class="e2-sub" style="margin-top:6px;">${esc(st.rankDesc)}</p>
+      <div class="ds-page-scroll ds-scroll">
+        <img src="${resolveHallImg(ed)}" onerror="this.style.display='none'" alt="" class="ds-page-bg" style="opacity:0.48;" />
+        <div class="ds-page-scrim"></div>
 
-            <div class="e2-bill-grid">
-              <span>三轮考核基础分</span><b class="e2-mono">+${st.base}</b>
-              <span>侦察、机关与破局贡献</span><b class="e2-mono e2-txt-ok">+${st.bonus}</b>
-              <span>首考跨场结余带入</span><b class="e2-mono">+${st.carry}</b>
-              <span>死考空间强制基础费</span><b class="e2-mono e2-txt-danger">-${st.fee}</b>
-              <span>白光躯体修复清算</span><b class="e2-mono e2-txt-danger">-${st.repair}</b>
-              <div class="e2-bill-total">
-                <span>当前可用积分（✨ C 级查看权限已解锁）</span>
-                <strong class="e2-mono">${S.points} 分</strong>
+        <div class="ds-space-grid">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="ds-monolith" style="padding:20px;">
+              <div class="ds-mono ds-crimson" style="font-size:10px;letter-spacing:0.16em;">CRIMSON VORTEX SETTLEMENT</div>
+              <h2 class="ds-serif" style="font-size:21px;margin:4px 0 6px;">${esc(st.rank)}</h2>
+              <p class="ds-muted" style="line-height:1.6;">${esc(st.rankDesc)}</p>
+
+              <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--ds-border-subtle);display:grid;grid-template-columns:1fr auto;row-gap:6px;font-size:12.5px;">
+                <span>三轮考核基础分</span><b class="ds-mono">+${st.base}</b>
+                <span>侦察、机关与破局贡献</span><b class="ds-mono ds-emerald">+${st.bonus}</b>
+                <span>首考结余带入</span><b class="ds-mono">+${st.carry}</b>
+                <span>强制基础扣费</span><b class="ds-mono ds-crimson">-${st.fee}</b>
+                <span>躯体修复清算</span><b class="ds-mono ds-crimson">-${st.repair}</b>
+                <div style="grid-column:1/-1;margin-top:6px;padding-top:8px;border-top:1px solid var(--ds-border-gold);display:flex;justify-content:space-between;align-items:center;">
+                  <span>当前可用积分</span>
+                  <strong class="ds-mono ds-gold" style="font-size:22px;">${S.points} 分</strong>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="e2-ink-card">
-            <div class="e2-side-head">
-              <span>72 小时休整 · 剑道立誓与新人降临</span>
-              <span class="e2-mono e2-txt-amber">休整点 ${S.restAP}/4</span>
-            </div>
+            <div class="ds-monolith" style="padding:20px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong class="ds-serif">72 小时休整 · 守御立誓与下场部署</strong>
+                <span class="ds-badge">AP ${S.restAP}/4</span>
+              </div>
+              ${S.spaceNote ? `<div class="ds-paper"><p>${esc(S.spaceNote)}</p></div>` : ''}
 
-            ${S.spaceNote ? `<div class="e2-doc-paper" style="margin-bottom:10px;"><p>${esc(S.spaceNote)}</p></div>` : ''}
-
-            <div class="e2-choice-stack">
-              <button type="button" onclick="window.UI.takeVow()" ${S.flags.vow_taken ? 'disabled' : ''} class="e2-choice-btn">
+              <button type="button" onclick="window.UI.takeVow()" ${S.flags.vow_taken ? 'disabled' : ''} class="ds-choice-btn">
                 ${S.flags.vow_taken ? '✓ 已立誓【古典不杀守御剑道】（WIL +2）' : '⚔️ 擦净缺口旧剑黑血 · 立下《列子·宵练》“不杀守御剑道”之誓'}
               </button>
-              <button type="button" onclick="window.UI.spaceRest('doors')" ${S.restAP <= 0 ? 'disabled' : ''} class="e2-choice-btn">
-                🚪 走向半圆弧廊查看周衡与陈默的私人房门 (-1 AP)
-              </button>
-              <button type="button" onclick="window.UI.spaceRest('practice')" ${S.restAP <= 0 ? 'disabled' : ''} class="e2-choice-btn">
-                🧘 进入私人训练室演练守御剑幕与收剑步法 (-1 AP)
-              </button>
-              <button type="button" onclick="window.UI.spaceRest('arrival')" ${S.restAP <= 0 ? 'disabled' : ''} class="e2-choice-btn">
-                ✨ 72小时归零 · 见证五道白光降临（严辞、陆烬、许檀入驻）(-1 AP)
-              </button>
-              <button type="button" onclick="window.UI.enterExam3()" class="e2-btn e2-btn-amber" style="padding:12px 16px;justify-content:center;font-size:13px;">
-                🚄 携本场世界线与剑修构筑 · 直入第三场《坠星列车》（迎战严辞、陆烬、许檀）→
-              </button>
-              <button type="button" onclick="window.UI.syncAndEnterMainHall()" class="e2-btn e2-btn-crimson" style="padding:12px 16px;justify-content:center;font-size:13px;">
-                🌀 同步剑修构筑与积分 · 踏入深红漩涡主终端（会合严辞小队）→
-              </button>
-            </div>
+              <button type="button" onclick="window.UI.spaceRest('doors')" ${S.restAP <= 0 ? 'disabled' : ''} class="ds-choice-btn">🚪 查看半圆弧廊周衡与陈默的房门 (-1 AP)</button>
+              <button type="button" onclick="window.UI.spaceRest('practice')" ${S.restAP <= 0 ? 'disabled' : ''} class="ds-choice-btn">🧘 训练室演练守御剑幕与收剑步法 (-1 AP)</button>
+              <button type="button" onclick="window.UI.spaceRest('arrival')" ${S.restAP <= 0 ? 'disabled' : ''} class="ds-choice-btn">✨ 见证五道白光降临（严辞、陆烬、许檀入驻）(-1 AP)</button>
 
-            <div class="e2-head-row" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.1);">
-              <div class="e2-btn-row">
-                <button type="button" onclick="window.UI.setHallEdition('judgment')" class="e2-btn e2-btn-sm ${ed === 'judgment' ? 'e2-btn-amber' : 'e2-btn-ghost'}">A 即梦</button>
-                <button type="button" onclick="window.UI.setHallEdition('numinous')" class="e2-btn e2-btn-sm ${ed === 'numinous' ? 'e2-btn-amber' : 'e2-btn-ghost'}">B MJ</button>
-              </div>
-              <button type="button" onclick="window.UI.restartExam()" class="e2-btn e2-btn-sm e2-btn-ghost">
-                ${isMiracle ? '重开本场（体验基准独活线）' : '二周目挑战【逆转黑潮·救下老队】'}
+              <button type="button" onclick="window.UI.enterExam3()" class="ds-cta-chamfer" style="margin-top:4px;text-align:center;">
+                🚄 携本场世界线与剑修构筑 · 直入第三场《坠星列车》→
+              </button>
+              <button type="button" onclick="window.UI.syncAndEnterMainHall()" class="ds-btn ds-btn-cyan" style="padding:10px;justify-content:center;">
+                🌀 同步剑修构筑至深红漩涡主终端 (2.5D 零号回廊) →
               </button>
             </div>
           </div>
-        </div>
 
-        <!-- 右栏：深红旋涡守御剑修专场兑换 -->
-        <div class="e2-space-col">
-          <div class="e2-ink-card" style="height:100%;display:flex;flex-direction:column;">
-            <div class="e2-eyebrow">CRIMSON VORTEX EXCHANGE // 真实对接 500 项主商城编号</div>
-            <h3 class="e2-title-lg" style="margin-bottom:4px;">深红旋涡兑换光幕（守御剑修成型期）</h3>
-            <p class="e2-muted" style="margin-bottom:12px;">此处兑换的《宵练剑意 (C001)》《闭以金关·画地界 (C005)》等条目将在点击左侧同步按钮后 1:1 带入主终端与 2.5D 考场！</p>
+          <div class="ds-monolith" style="padding:20px;display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div class="ds-mono ds-cyan" style="font-size:10px;letter-spacing:0.16em;">CRIMSON VORTEX EXCHANGE</div>
+              <h3 class="ds-serif" style="font-size:18px;margin-top:3px;">深红旋涡兑换光幕（守御剑修成型期）</h3>
+              <p class="ds-muted">此处兑出的《宵练剑意 (C001)》《闭以金关·画地界 (C005)》可直接带入《坠星列车》与主终端！</p>
+            </div>
 
-            <div class="e2-shop-grid e2-scroll">
+            <div class="ds-shop-grid">
               ${items.map(it => {
                 const owned = S.shopOwned.includes(it.id);
                 const canBuy = !owned && S.points >= it.price;
                 return `
-                <div class="e2-shop-card ${it.featured ? 'is-featured' : ''} ${owned ? 'is-owned' : ''}">
-                  <div class="e2-shop-top">
+                <div class="ds-monolith ds-shop-card ${owned ? 'owned' : ''}">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
                     <div>
-                      <span class="e2-badge ${it.tier === 'C' ? 'e2-badge-cyan' : ''}">${it.tier}级</span>
-                      <strong>${esc(it.name)}</strong>
+                      <span class="ds-badge ${it.tier === 'C' ? 'cyan' : ''}">${it.tier}级</span>
+                      <strong style="margin-left:4px;">${esc(it.name)}</strong>
                     </div>
-                    <span class="e2-mono e2-txt-amber">${it.price}分</span>
+                    <span class="ds-mono ds-gold">${it.price}分</span>
                   </div>
-                  <p class="e2-shop-desc">${esc(it.desc)}</p>
-                  <div class="e2-shop-foot">
-                    <span class="e2-mono e2-muted">${esc(it.cat)} · ${it.id}</span>
+                  <div class="ds-muted" style="line-height:1.5;">${esc(it.desc)}</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="ds-mono ds-muted">${esc(it.cat)} · ${it.id}</span>
                     ${owned
-                      ? '<span class="e2-txt-ok e2-mono">✓ 已纳入构筑</span>'
-                      : `<button type="button" onclick="window.UI.buySpaceItem('${it.id}')" ${canBuy ? '' : 'disabled'} class="e2-btn e2-btn-sm e2-btn-crimson">触碰兑换</button>`}
+                      ? '<span class="ds-mono ds-emerald">✓ 已纳入构筑</span>'
+                      : `<button type="button" onclick="window.UI.buySpaceItem('${it.id}')" ${canBuy ? '' : 'disabled'} class="ds-btn ds-btn-sm ds-btn-crimson">兑换</button>`}
                   </div>
                 </div>`;
               }).join('')}
@@ -833,35 +995,44 @@
     </div>`;
   }
 
-  // ================= 7. 死亡/抹杀画面 =================
   function renderGameOver(S) {
     return `
-    <div class="e2-shell" style="display:flex;align-items:center;justify-content:center;padding:24px;">
-      <div class="e2-ink-card" style="max-width:540px;text-align:center;">
-        <div class="e2-eyebrow" style="color:#ff4d5e;">GLOBAL DEATH EXAM // CANDIDATE TERMINATED</div>
-        <h2 class="e2-title-xl" style="color:#ffd4d8;margin-top:6px;">考生 CN-09471 已葬身黑潮</h2>
-        <p class="e2-sub" style="margin:14px 0 20px;line-height:1.75;color:#cfd8e0;">${esc(S.gameOverReason || '冰冷粘稠的黑色潮水吞没了三号干船坞。')}</p>
-        <div class="e2-btn-row" style="justify-content:center;">
-          <button type="button" onclick="window.UI.restartExam()" class="e2-btn e2-btn-crimson">重新挑战《黑水船坞》</button>
-          <a href="../index.html" class="e2-btn e2-btn-ghost">返回深红漩涡主终端</a>
+    <div class="ds-root" style="align-items:center;justify-content:center;padding:24px;">
+      <div class="ds-monolith" style="max-width:540px;padding:28px;text-align:center;">
+        <div class="ds-mono ds-crimson" style="font-size:11px;letter-spacing:0.18em;">CANDIDATE TERMINATED</div>
+        <h2 class="ds-serif" style="font-size:24px;margin:8px 0 12px;">考生 CN-09471 已葬身黑潮</h2>
+        <p class="ds-muted" style="font-size:13px;line-height:1.72;margin-bottom:20px;">${esc(S.gameOverReason || '冰冷粘稠的黑色潮水吞没了三号干船坞。')}</p>
+        <div style="display:flex;justify-content:center;gap:10px;">
+          <button type="button" onclick="window.UI.restartExam()" class="ds-cta-chamfer">重新挑战《黑水船坞》</button>
+          <a href="../index.html" class="ds-btn">返回主终端</a>
         </div>
       </div>
     </div>`;
   }
 
-  // ================= 导出 UI 交互接口 =================
   global.UI = {
     render,
-    onImgError(el, sceneKey) {
-      const src = el.getAttribute('src');
-      if (src) missingAssets.add(src);
-      const next = resolveSceneImg(sceneKey || 'drydock_3');
-      if (next && next !== src) {
-        el.src = next;
-      } else {
-        el.onerror = null;
-        el.src = 'assets/scenes/exam1_canal.webp';
-      }
+    execStageAct(act) {
+      if (E().hasUnrevealedBeats()) E().revealAllBeats();
+      if (act === 'search') global.EXAM2_STORY.searchCurrentRoom();
+      else if (act === 'intercept_fang') global.EXAM2_STORY.interceptFangEarly();
+      else if (act === 'trigger_act2') global.EXAM2_STORY.triggerAct2TurningPoint();
+      else if (act === 'launch_escape') global.EXAM2_STORY.triggerRound3LaunchReady();
+      else if (act.startsWith('move:')) global.EXAM2_STORY.moveToRoom(act.slice(5));
+      else if (act.startsWith('wb:')) this.openWorkbench(act.slice(3));
+      else if (act.startsWith('talk:')) global.EXAM2_STORY.talkToNpc(act.slice(5));
+    },
+    toggleHudRecede() {
+      uiLocal.hudReceded = !uiLocal.hudReceded;
+      render();
+    },
+    toggleLogExpand() {
+      uiLocal.logExpanded = !uiLocal.logExpanded;
+      render();
+    },
+    openDossier() {
+      SRef().modal = { type: 'dossier' };
+      render();
     },
     chooseLoadout(modeId) { E().applyLoadoutAndStart(modeId); },
     buySupply(supplyId) { E().buyPreExamSupply(supplyId); },
@@ -890,6 +1061,7 @@
     runDocAction(act) { E().runDocAction(act); },
     openWorkbench(wbId) {
       const wb = WBS()[wbId];
+      if (!wb) return;
       SRef().modal = { type: 'wb', id: wbId, partId: wb.parts[0].id };
       render();
     },

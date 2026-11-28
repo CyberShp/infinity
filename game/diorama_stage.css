@@ -1,0 +1,1306 @@
+/* ============================================================================
+ * Infinity Diorama Interactive Stage & Obsidian Monolith Wristwatch HUD
+ * Unified 1:1 with CyberShp's Z-01B 30-deg Orthographic Cutaway Diorama & sim.css
+ * Pure solid/gradient ink surfaces (Zero external CDN · Zero forbidden filter rules)
+ * ============================================================================ */
+
+:root {
+  color-scheme: dark;
+  --ds-void: #05060a;
+  --ds-obsidian: #09090c;
+  --ds-ink-black: #04060a;
+  --ds-panel: rgba(11, 13, 19, 0.94);
+  --ds-panel-strong: rgba(13, 15, 22, 0.97);
+  --ds-elevated: rgba(20, 24, 34, 0.95);
+
+  --ds-border-subtle: rgba(226, 212, 188, 0.13);
+  --ds-border-medium: rgba(226, 212, 188, 0.24);
+  --ds-border-gold: rgba(214, 178, 116, 0.42);
+  --ds-border-cyan: rgba(111, 216, 234, 0.44);
+  --ds-border-crimson: rgba(200, 55, 55, 0.52);
+
+  --ds-crimson: #c83737;
+  --ds-crimson-bright: #e85d4a;
+  --ds-threat-red: #ff1e36;
+  --ds-gold: #d6b274;
+  --ds-cyan: #6fd8ea;
+  --ds-emerald: #58c4a6;
+
+  --ds-text: #efe7da;
+  --ds-text-sec: #b4aba0;
+  --ds-text-muted: #7b756e;
+
+  --ds-serif: "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", Georgia, serif;
+  --ds-sans: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ds-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ds-hud-h: 52px;
+  --ds-shadow: 5px 5px 0 #04060a, 0 14px 32px rgba(0, 0, 0, 0.68);
+  --ds-shadow-sm: 3px 3px 0 #04060a;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ds-void);
+  color: var(--ds-text);
+  font-family: var(--ds-sans);
+  font-size: 13.5px;
+  line-height: 1.52;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { opacity: 0.44; cursor: not-allowed; }
+
+.ds-mono {
+  font-family: var(--ds-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ds-serif { font-family: var(--ds-serif); }
+.ds-gold { color: var(--ds-gold); }
+.ds-cyan { color: var(--ds-cyan); }
+.ds-crimson { color: var(--ds-crimson-bright); }
+.ds-emerald { color: var(--ds-emerald); }
+.ds-muted { color: var(--ds-text-muted); font-size: 11.5px; }
+
+.ds-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.ds-scroll::-webkit-scrollbar-track { background: rgba(6, 7, 11, 0.65); }
+.ds-scroll::-webkit-scrollbar-thumb { background: rgba(214, 178, 116, 0.25); border-radius: 1px; }
+.ds-scroll::-webkit-scrollbar-thumb:hover { background: rgba(200, 55, 55, 0.58); }
+
+/* ============================================================================
+ * 1. OBSIDIAN MONOLITH PANEL & BUTTON PRIMITIVES (sim.css Style-1 Unification)
+ * ============================================================================ */
+.ds-monolith {
+  border-radius: 2px;
+  background-color: var(--ds-panel);
+  background-image: linear-gradient(155deg, rgba(26, 32, 44, 0.26) 0%, rgba(6, 8, 13, 0.72) 100%);
+  border: 2px solid var(--ds-ink-black);
+  outline: 1px solid rgba(214, 178, 116, 0.22);
+  outline-offset: -3px;
+  box-shadow: var(--ds-shadow);
+}
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 1px;
+  background: rgba(18, 22, 31, 0.95);
+  border: 1.5px solid rgba(214, 178, 116, 0.24);
+  box-shadow: 2px 2px 0 var(--ds-ink-black);
+  color: var(--ds-text);
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.ds-btn:hover:not(:disabled) {
+  border-color: var(--ds-gold);
+  background: rgba(28, 33, 46, 0.98);
+  transform: translate(-1px, -1px);
+}
+
+.ds-btn-sm { padding: 4px 8px; font-size: 11px; }
+
+.ds-btn-crimson {
+  background: linear-gradient(135deg, #8f1f24, #c83737);
+  border-color: rgba(240, 112, 98, 0.68);
+  color: #fff5ef;
+}
+.ds-btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(135deg, #a8252b, #dd4242);
+  border-color: #ff9c90;
+}
+
+.ds-btn-gold {
+  background: rgba(38, 29, 15, 0.96);
+  border-color: rgba(214, 178, 116, 0.65);
+  color: #fff1d0;
+}
+
+.ds-btn-cyan {
+  background: rgba(13, 33, 43, 0.96);
+  border-color: rgba(111, 216, 234, 0.62);
+  color: #d4f7ff;
+}
+
+.ds-cta-chamfer {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #982126, #c83737);
+  border: 2px solid var(--ds-ink-black);
+  color: #fff6ee;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 1px;
+  font-family: var(--ds-mono);
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(214, 178, 116, 0.14);
+  border: 1px solid rgba(214, 178, 116, 0.36);
+  color: var(--ds-gold);
+}
+.ds-badge.cyan { background: rgba(111, 216, 234, 0.14); border-color: rgba(111, 216, 234, 0.42); color: var(--ds-cyan); }
+.ds-badge.crimson { background: rgba(200, 55, 55, 0.24); border-color: rgba(232, 93, 74, 0.58); color: #ffc5bc; }
+.ds-badge.emerald { background: rgba(88, 196, 166, 0.16); border-color: rgba(88, 196, 166, 0.44); color: #9df0d8; }
+
+/* ============================================================================
+ * 2. TOP WRISTWATCH TELEMETRY HUD BAR (Exact match to index.html #hud-bar)
+ * ============================================================================ */
+.ds-hud-bar {
+  position: relative;
+  z-index: 60;
+  height: var(--ds-hud-h);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(10, 12, 18, 0.98) 0%, rgba(7, 9, 14, 0.96) 100%);
+  border-bottom: 2px solid var(--ds-ink-black);
+  box-shadow: 0 2px 0 rgba(214, 178, 116, 0.2), 0 6px 20px rgba(0, 0, 0, 0.72);
+}
+
+.ds-hud-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(200, 55, 55, 0.65) 35%, rgba(214, 178, 116, 0.5) 65%, transparent 100%);
+  pointer-events: none;
+}
+
+.ds-hud-left, .ds-hud-right, .ds-hud-vitals {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ds-hud-back {
+  color: var(--ds-gold);
+  font-family: var(--ds-serif);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.ds-hud-back:hover {
+  border-color: var(--ds-border-gold);
+  background: rgba(214, 178, 116, 0.12);
+}
+
+.ds-hud-div {
+  width: 1px;
+  height: 18px;
+  background: var(--ds-border-subtle);
+}
+
+.ds-callsign {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(214, 178, 116, 0.22);
+  box-shadow: 2px 2px 0 var(--ds-ink-black);
+  font-size: 12.5px;
+}
+
+.ds-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ds-crimson-bright);
+  box-shadow: 0 0 9px var(--ds-crimson-bright);
+  animation: dsPulse 2.4s ease-in-out infinite;
+}
+
+.ds-vital {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-vital-tag {
+  font-family: var(--ds-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ds-text-muted);
+}
+.ds-vital-track {
+  width: 68px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid #04060a;
+  overflow: hidden;
+}
+.ds-vital-fill {
+  height: 100%;
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ds-vital-fill.hp { background: linear-gradient(90deg, #b82d2d, #e85d4a); }
+.ds-vital-fill.qi { background: linear-gradient(90deg, #2b8ba3, #6fd8ea); }
+
+/* ============================================================================
+ * 3. FULL-VIEWPORT 30-DEG ORTHOGRAPHIC CUTAWAY DIORAMA STAGE
+ * ============================================================================ */
+.ds-root {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ds-void);
+  overflow: hidden;
+}
+
+.ds-stage-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: radial-gradient(circle at 50% 48%, #0b0f17 0%, #05060a 74%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Three.js 30-deg Orthographic WebGL Viewport & Projected 3D Cylinder Labels */
+.ds-webgl-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.ds-3d-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 14;
+}
+
+.ds-3d-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: rgba(9, 11, 17, 0.93);
+  border: 1.5px solid #04060a;
+  outline: 1px solid rgba(214, 178, 116, 0.48);
+  box-shadow: 3px 3px 0 #04060a;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ds-text);
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: transform 0.12s ease, outline-color 0.12s ease, background 0.12s ease;
+}
+
+.ds-3d-tag.is-player {
+  pointer-events: none;
+  outline-color: rgba(111, 216, 234, 0.68);
+  color: #d8f8ff;
+}
+
+.ds-3d-tag.is-entity.cyan { outline-color: rgba(111, 216, 234, 0.55); }
+.ds-3d-tag.is-entity.emerald { outline-color: rgba(88, 196, 166, 0.55); }
+.ds-3d-tag.is-entity.crimson { outline-color: rgba(255, 62, 82, 0.72); color: #ffd4d8; }
+
+.ds-3d-tag.is-entity:hover,
+.ds-3d-tag.is-entity.is-near {
+  transform: translate(-50%, -108%) scale(1.04);
+  outline-color: #fff1c9;
+  background: rgba(28, 24, 15, 0.98);
+}
+
+/* Pixel-locked 16:9 orthographic cutaway diorama frame */
+.ds-diorama-frame {
+  position: relative;
+  width: min(100vw, calc((100vh - var(--ds-hud-h)) * 1.7778));
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - var(--ds-hud-h));
+  background: var(--ds-void);
+  overflow: hidden;
+}
+
+.ds-diorama-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: contrast(1.04) saturate(1.03);
+  animation: dsDioramaFade 0.32s ease-out;
+}
+
+/* Seamless pitch-black cutaway feather into surrounding void */
+.ds-diorama-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 56px 22px #05060a;
+}
+
+/* Isometric Ground Ward / Hazard Layer (squashed 30-deg XZ plane) */
+.ds-ground-fx {
+  position: absolute;
+  transform: translate(-50%, -50%) scaleY(0.54);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.ds-ward-sigil {
+  width: 19%;
+  aspect-ratio: 1 / 1;
+  background-image: url("../sim/assets/vfx/hades_tao_ground.webp");
+  background-size: 400% 400%;
+  background-position: 66.666% 33.333%;
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 14px rgba(214, 178, 116, 0.55));
+  animation: dsWardSpin 18s linear infinite;
+}
+
+.ds-spark-glow {
+  width: 8%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 130, 0.85) 0%, rgba(232, 93, 74, 0.35) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: dsSparkFlicker 1.3s ease-in-out infinite alternate;
+}
+
+/* Interactive Floor Hotspots (Isometric floor ring + floating keycap prompt) */
+.ds-hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  background: none;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.ds-hotspot-ring {
+  width: 48px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--hs-color, var(--ds-gold));
+  background: radial-gradient(ellipse at center, rgba(214, 178, 116, 0.25) 0%, transparent 72%);
+  box-shadow: 0 0 14px var(--hs-glow, rgba(214, 178, 116, 0.45));
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ds-hotspot-ring::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px dashed var(--hs-color, var(--ds-gold));
+  opacity: 0.58;
+  animation: dsRingPulse 2.1s ease-in-out infinite;
+}
+
+.ds-hotspot.cyan {
+  --hs-color: #6fd8ea;
+  --hs-glow: rgba(111, 216, 234, 0.45);
+}
+.ds-hotspot.cyan .ds-hotspot-ring {
+  background: radial-gradient(ellipse at center, rgba(111, 216, 234, 0.24) 0%, transparent 72%);
+}
+
+.ds-hotspot.emerald {
+  --hs-color: #58c4a6;
+  --hs-glow: rgba(88, 196, 166, 0.45);
+}
+.ds-hotspot.emerald .ds-hotspot-ring {
+  background: radial-gradient(ellipse at center, rgba(88, 196, 166, 0.24) 0%, transparent 72%);
+}
+
+.ds-hotspot.crimson {
+  --hs-color: #ff4757;
+  --hs-glow: rgba(255, 71, 87, 0.55);
+}
+.ds-hotspot.crimson .ds-hotspot-ring {
+  background: radial-gradient(ellipse at center, rgba(255, 71, 87, 0.28) 0%, transparent 72%);
+}
+
+.ds-hotspot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: rgba(9, 11, 17, 0.94);
+  border: 1.5px solid #04060a;
+  outline: 1px solid var(--hs-color, rgba(214, 178, 116, 0.55));
+  box-shadow: 3px 3px 0 #04060a;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ds-text);
+  white-space: nowrap;
+  transform: translateY(-4px);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.ds-hotspot:hover .ds-hotspot-ring {
+  transform: scale(1.14);
+}
+.ds-hotspot:hover .ds-hotspot-label {
+  transform: translateY(-7px);
+  background: rgba(22, 26, 38, 0.98);
+}
+
+.ds-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(214, 178, 116, 0.22);
+  border: 1px solid var(--ds-gold);
+  font-family: var(--ds-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fff3d4;
+}
+.ds-keycap.cyan {
+  background: rgba(111, 216, 234, 0.2);
+  border-color: var(--ds-cyan);
+  color: #d6f8ff;
+}
+
+/* ============================================================================
+ * 4. 2.5D HEAVY-INK CHARACTER SPRITES & STANDEES (Art Bible Iron Rule 1 & 2)
+ *    Golden scale ~13.5-15% viewport height + Dual-layer Ground Contact Shadows
+ * ============================================================================ */
+.ds-actor {
+  position: absolute;
+  height: 22.5%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -88%);
+  z-index: 15;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: left 0.46s cubic-bezier(0.22, 1, 0.36, 1), top 0.46s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s ease;
+}
+
+.ds-actor.is-player {
+  z-index: 18;
+  pointer-events: none;
+}
+
+/* Layer 1: Tight high-density black contact shadow under boots */
+.ds-actor-shadow-contact {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 38%;
+  height: 11%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(2, 3, 6, 0.95) 0%, rgba(2, 3, 6, 0.72) 55%, transparent 78%);
+  pointer-events: none;
+}
+
+/* Layer 2: Soft directional cast shadow skewed along room lighting */
+.ds-actor-shadow-cast {
+  position: absolute;
+  left: 58%;
+  bottom: 5%;
+  width: 56%;
+  height: 14%;
+  transform: translateX(-50%) skewX(-28deg);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(3, 5, 10, 0.62) 0%, transparent 74%);
+  pointer-events: none;
+}
+
+/* Player subtle cyan-gold tactical foot ring */
+.ds-player-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 4.5%;
+  width: 44%;
+  height: 13%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(111, 216, 234, 0.75);
+  box-shadow: 0 0 12px rgba(111, 216, 234, 0.42);
+  pointer-events: none;
+}
+
+/* 4-frame 1024x256 30-deg Style-1 sprite sheet frame renderer */
+.ds-sprite-sheet {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 400% 100%;
+  background-position: 0% 0%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+}
+
+.ds-actor.flip-x .ds-sprite-sheet {
+  transform: scaleX(-1);
+}
+
+/* Heavy-Ink Isometric Standee Token (for characters with portrait art only) */
+.ds-standee {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  width: 42%;
+  height: 64%;
+  transform: translateX(-50%);
+  background: #0b0e15;
+  border: 2px solid #04060a;
+  outline: 1.5px solid var(--standee-color, var(--ds-cyan));
+  box-shadow: 3px 4px 0 #04060a, 0 6px 14px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  border-radius: 18px 18px 3px 3px;
+}
+.ds-standee img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ds-actor-tag {
+  position: absolute;
+  left: 50%;
+  top: 2%;
+  transform: translate(-50%, -100%);
+  padding: 2px 7px;
+  background: rgba(8, 10, 16, 0.92);
+  border: 1px solid rgba(226, 212, 188, 0.26);
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 #04060a;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ds-text);
+  pointer-events: none;
+}
+.ds-actor.is-player .ds-actor-tag {
+  border-color: rgba(111, 216, 234, 0.58);
+  color: #d8f8ff;
+}
+.ds-actor:hover:not(.is-player) .ds-actor-tag {
+  border-color: var(--ds-gold);
+  color: var(--ds-gold);
+}
+
+/* ============================================================================
+ * 5. FLOATING 4-CORNER 2.5D HUD OVERLAYS (Auto-recede capable, >=78% stage clear)
+ * ============================================================================ */
+.ds-hud-tl,
+.ds-hud-tr,
+.ds-hud-bl,
+.ds-hud-bc {
+  position: absolute;
+  z-index: 28;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ds-stage-viewport.hud-receded .ds-hud-tl {
+  opacity: 0.15;
+  transform: translate(-8px, -6px) scale(0.96);
+}
+.ds-stage-viewport.hud-receded .ds-hud-tr {
+  opacity: 0.15;
+  transform: translate(8px, -6px) scale(0.96);
+}
+.ds-stage-viewport.hud-receded .ds-hud-bl:not(.has-choices) {
+  opacity: 0.15;
+  transform: translate(-8px, 8px) scale(0.96);
+}
+.ds-stage-viewport.hud-receded .ds-hud-tl:hover,
+.ds-stage-viewport.hud-receded .ds-hud-tr:hover,
+.ds-stage-viewport.hud-receded .ds-hud-bl:hover {
+  opacity: 0.98;
+  transform: none;
+}
+
+/* Top-Left: Zone Code, Telemetry Clock & Readiness Progress */
+.ds-hud-tl {
+  top: 12px;
+  left: 14px;
+  width: 316px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ds-tl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ds-zone-pill {
+  padding: 2px 6px;
+  background: rgba(200, 55, 55, 0.22);
+  border: 1px solid rgba(232, 93, 74, 0.55);
+  color: #ffc5bc;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.ds-zone-name {
+  font-family: var(--ds-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ds-text);
+}
+
+.ds-clock-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(6, 8, 13, 0.86);
+  border: 1px solid var(--ds-border-subtle);
+}
+.ds-clock-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ds-clock-k {
+  font-size: 9.5px;
+  color: var(--ds-text-muted);
+}
+.ds-clock-v {
+  font-family: var(--ds-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ds-obj-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.ds-obj-chip {
+  padding: 4px 7px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(226, 212, 188, 0.12);
+  border-left: 2.5px solid rgba(214, 178, 116, 0.45);
+  font-size: 10.5px;
+  display: flex;
+  flex-direction: column;
+}
+.ds-obj-chip span { color: var(--ds-text-muted); font-size: 9.5px; }
+.ds-obj-chip.done {
+  border-left-color: var(--ds-emerald);
+  background: rgba(88, 196, 166, 0.09);
+  color: #bdf5e4;
+}
+.ds-obj-chip.fail {
+  border-left-color: var(--ds-crimson-bright);
+  background: rgba(200, 55, 55, 0.14);
+  color: #ffc2ba;
+}
+
+/* Top-Right: Compact SVG Minimap + Live Squad Strip */
+.ds-hud-tr {
+  top: 12px;
+  right: 14px;
+  width: 248px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ds-tr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+}
+
+.ds-minimap-box {
+  width: 100%;
+  height: 124px;
+  background: #06080d;
+  border: 1px solid rgba(226, 212, 188, 0.16);
+  position: relative;
+  overflow: hidden;
+}
+.ds-minimap-svg { width: 100%; height: 100%; display: block; }
+.ds-map-node { cursor: pointer; }
+
+.ds-squad-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ds-sq-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(226, 212, 188, 0.1);
+  font-size: 11px;
+  cursor: pointer;
+}
+.ds-sq-row:hover { border-color: var(--ds-gold); }
+.ds-sq-row.dead { opacity: 0.42; border-color: rgba(200, 55, 55, 0.4); cursor: default; }
+.ds-sq-ava {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border: 1px solid rgba(214, 178, 116, 0.35);
+  background: #07090e;
+  flex-shrink: 0;
+}
+
+/* Bottom-Left: Signalis-style CRT Active Speaker & Narrative Radio Feed */
+.ds-hud-bl {
+  bottom: 12px;
+  left: 14px;
+  width: min(460px, calc(100vw - 28px));
+  max-height: 36vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ds-hud-bl.is-expanded {
+  width: min(560px, calc(100vw - 28px));
+  max-height: 58vh;
+}
+
+.ds-radio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: rgba(8, 9, 14, 0.96);
+  border-bottom: 1px solid rgba(226, 212, 188, 0.11);
+}
+
+.ds-radio-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ds-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--ds-gold);
+}
+
+.ds-radio-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ds-cyan);
+  box-shadow: 0 0 8px var(--ds-cyan);
+}
+
+.ds-speaker-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  background: rgba(9, 11, 17, 0.96);
+  border-bottom: 1px solid rgba(226, 212, 188, 0.1);
+  border-left: 3px solid var(--ds-cyan);
+}
+.ds-speaker-ava {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border: 1.5px solid rgba(111, 216, 234, 0.45);
+  background: #06080c;
+  flex-shrink: 0;
+}
+
+.ds-feed {
+  flex: 1;
+  min-height: 68px;
+  overflow-y: auto;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: text;
+}
+.ds-feed.clickable { cursor: pointer; user-select: none; }
+
+.ds-entry {
+  font-size: 12.5px;
+  line-height: 1.56;
+  padding: 6px 9px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2.5px solid rgba(226, 212, 188, 0.25);
+  white-space: pre-line;
+  animation: dsFeedRise 0.18s ease-out;
+}
+.ds-entry.broadcast {
+  font-family: var(--ds-mono);
+  font-size: 11.5px;
+  border-left-color: var(--ds-gold);
+  background: rgba(214, 178, 116, 0.11);
+  color: #f6e2be;
+}
+.ds-entry.dialog {
+  background: rgba(17, 21, 31, 0.94);
+  border-left-color: var(--ds-cyan);
+}
+.ds-entry.danger {
+  border-left-color: var(--ds-crimson-bright);
+  background: rgba(200, 55, 55, 0.18);
+  color: #ffd3cc;
+}
+.ds-entry.evidence {
+  border-left-color: var(--ds-emerald);
+  background: rgba(88, 196, 166, 0.14);
+  color: #cefaeb;
+}
+
+.ds-radio-foot {
+  padding: 7px 10px;
+  background: rgba(8, 9, 14, 0.97);
+  border-top: 1px solid rgba(226, 212, 188, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ds-choice-btn {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 2px;
+  background: rgba(22, 26, 37, 0.96);
+  border: 1px solid rgba(214, 178, 116, 0.36);
+  color: var(--ds-text);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.12s ease;
+}
+.ds-choice-btn:hover:not(:disabled) {
+  border-color: var(--ds-gold);
+  background: rgba(38, 31, 20, 0.96);
+  color: #fff3d6;
+}
+.ds-choice-btn.danger {
+  border-color: rgba(232, 93, 74, 0.5);
+  color: #ffc8c0;
+}
+
+/* Bottom-Center / Right: [E] Prompt Pills + Sword Loadout Hotbar */
+.ds-hud-bc {
+  bottom: 12px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.ds-prompts-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.ds-interact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 2px;
+  background: rgba(28, 22, 11, 0.96);
+  border: 1.5px solid rgba(232, 193, 112, 0.8);
+  box-shadow: 3px 3px 0 #04060a, 0 0 18px rgba(214, 178, 116, 0.28);
+  color: #fff3d4;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+.ds-interact-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+.ds-interact-pill.cyan {
+  background: rgba(12, 29, 38, 0.96);
+  border-color: rgba(111, 216, 234, 0.75);
+  box-shadow: 3px 3px 0 #04060a, 0 0 16px rgba(111, 216, 234, 0.24);
+  color: #d6f8ff;
+}
+.ds-interact-pill.crimson {
+  background: rgba(46, 13, 18, 0.96);
+  border-color: rgba(232, 93, 74, 0.85);
+  box-shadow: 3px 3px 0 #04060a, 0 0 18px rgba(200, 55, 55, 0.36);
+  color: #ffe3de;
+}
+
+.ds-hotbar {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 5px 7px;
+  pointer-events: auto;
+}
+
+.ds-slot {
+  position: relative;
+  width: 82px;
+  height: 56px;
+  padding: 4px 6px;
+  background: linear-gradient(180deg, rgba(18, 23, 33, 0.95) 0%, rgba(8, 10, 15, 0.98) 100%);
+  border: 2px solid #04060a;
+  outline: 1px solid rgba(111, 216, 234, 0.24);
+  outline-offset: -3px;
+  box-shadow: 3px 3px 0 #04060a;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  transition: transform 0.1s ease, outline-color 0.14s ease;
+}
+.ds-slot:hover:not(:disabled) {
+  outline-color: var(--ds-gold);
+  transform: translateY(-2px);
+}
+.ds-slot-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--ds-mono);
+  font-size: 9px;
+  color: var(--ds-text-muted);
+}
+.ds-slot-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ds-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ds-slot-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--slot-accent, var(--ds-cyan));
+}
+
+/* ============================================================================
+ * 6. SKEWED EYE-SLICE CUT-IN CRISIS OVERLAY & MODALS (sim.css Exact Match)
+ * ============================================================================ */
+.ds-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(5, 5, 8, 0.87);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  gap: 14px;
+}
+
+.ds-overlay.is-crisis {
+  background: radial-gradient(circle at center, rgba(16, 8, 10, 0.74) 20%, rgba(118, 16, 20, 0.56) 100%);
+}
+
+/* Skewed -11deg Graphic Novel Cut-In Banner */
+.ds-cutin-banner {
+  display: flex;
+  align-items: stretch;
+  width: min(660px, 94vw);
+  transform: skewX(-11deg);
+  background: linear-gradient(90deg, #05070c 0%, rgba(18, 10, 14, 0.97) 80%, rgba(5, 7, 12, 0.9) 100%);
+  border: 2px solid #04060a;
+  border-left: 6px solid var(--ds-crimson-bright);
+  border-bottom: 3px solid var(--ds-gold);
+  box-shadow: 6px 6px 0 #04060a, 0 12px 34px rgba(0, 0, 0, 0.88);
+  overflow: hidden;
+}
+.ds-cutin-art {
+  width: 240px;
+  height: 92px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-right: 3px solid var(--ds-gold);
+  background: #04060a;
+}
+.ds-cutin-art img {
+  width: 118%;
+  height: 100%;
+  object-fit: cover;
+  transform: skewX(11deg) translateX(-7%);
+  display: block;
+}
+.ds-cutin-label {
+  flex: 1;
+  padding: 12px 18px;
+  transform: skewX(11deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ds-crisis-card {
+  width: min(650px, 95vw);
+  padding: 20px 22px;
+  background: rgba(15, 10, 13, 0.97);
+  border: 2px solid #04060a;
+  outline: 1px solid rgba(232, 93, 74, 0.68);
+  outline-offset: -3px;
+  box-shadow: 6px 6px 0 #04060a, 0 0 44px rgba(200, 55, 55, 0.42);
+}
+
+.ds-crisis-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.ds-ring-wrap {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  flex-shrink: 0;
+}
+.ds-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ds-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 5; }
+.ds-ring-fg {
+  fill: none;
+  stroke: var(--ds-crimson-bright);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear;
+}
+.ds-ring-sec {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ds-mono);
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffd3cb;
+}
+
+.ds-modal-card {
+  width: min(680px, 95vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ds-paper {
+  padding: 13px 15px;
+  background: rgba(7, 9, 14, 0.94);
+  border: 1px solid var(--ds-border-subtle);
+  border-left: 3px solid var(--ds-gold);
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--ds-text);
+}
+.ds-paper p { margin: 0 0 8px; }
+.ds-paper p:last-child { margin-bottom: 0; }
+
+/* ============================================================================
+ * 7. LOADOUT SELECT & 72-HOUR CRIMSON VORTEX SPACE HALL SCREENS
+ * ============================================================================ */
+.ds-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+  padding: 24px 18px 36px;
+}
+
+.ds-page-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.ds-page-scrim {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 25%, rgba(12, 15, 22, 0.65) 0%, rgba(5, 6, 10, 0.95) 82%);
+  pointer-events: none;
+}
+
+.ds-container {
+  position: relative;
+  z-index: 5;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.ds-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.ds-preset-card {
+  text-align: left;
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  transition: transform 0.12s ease, outline-color 0.14s ease;
+}
+.ds-preset-card:hover {
+  transform: translate(-2px, -2px);
+  outline-color: var(--ds-gold);
+}
+.ds-preset-ava {
+  width: 60px;
+  height: 80px;
+  object-fit: cover;
+  border: 2px solid #04060a;
+  outline: 1px solid rgba(214, 178, 116, 0.35);
+  flex-shrink: 0;
+  background: #07090e;
+}
+
+.ds-space-grid {
+  position: relative;
+  z-index: 5;
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 45% 55%;
+  gap: 16px;
+}
+
+.ds-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 10px;
+}
+
+.ds-shop-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ds-shop-card.owned {
+  outline-color: rgba(88, 196, 166, 0.52);
+  background-color: rgba(11, 24, 21, 0.92);
+}
+
+.ds-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 84px;
+  z-index: 90;
+  max-width: 360px;
+  padding: 9px 13px;
+  background: rgba(15, 17, 24, 0.97);
+  border: 2px solid #04060a;
+  border-left: 3px solid var(--ds-gold);
+  box-shadow: var(--ds-shadow-sm);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Animations */
+@keyframes dsPulse {
+  0%, 100% { opacity: 0.65; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+@keyframes dsDioramaFade {
+  from { opacity: 0.55; transform: scale(0.992); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes dsFeedRise {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dsRingPulse {
+  0%, 100% { transform: scale(0.94); opacity: 0.35; }
+  50% { transform: scale(1.1); opacity: 0.78; }
+}
+@keyframes dsWardSpin {
+  from { transform: translate(-50%, -50%) scaleY(0.54) rotate(0deg); }
+  to { transform: translate(-50%, -50%) scaleY(0.54) rotate(360deg); }
+}
+@keyframes dsSparkFlicker {
+  from { opacity: 0.45; transform: translate(-50%, -50%) scaleY(0.54) scale(0.88); }
+  to { opacity: 0.95; transform: translate(-50%, -50%) scaleY(0.54) scale(1.15); }
+}
+
+@media (max-width: 980px) {
+  .ds-hud-tr { display: none; }
+  .ds-hud-tl { width: 260px; }
+  .ds-hud-bl { width: calc(100vw - 28px); max-height: 34vh; bottom: 72px; }
+  .ds-space-grid { grid-template-columns: 1fr; }
+}
