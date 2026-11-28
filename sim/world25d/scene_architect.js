@@ -201,7 +201,7 @@
     var mat = session.trackMat(new THREE.LineBasicMaterial({
       color: 0x05070b,
       transparent: true,
-      opacity: 0.90
+      opacity: 0.28
     }));
     session._style1InkLineMat = mat;
     return mat;
@@ -781,8 +781,10 @@
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
     }
-    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 8;
     if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     tex.needsUpdate = true;
     return tex;
@@ -2045,7 +2047,7 @@
       // Concourse north illuminated route-map kiosk (mounted flush on north wall face)
       { kind: 'route_map', x: 41.5, y: 1.78, z: cB.z0 + 0.08, rotY: 0, w: 5.6, h: 2.35 },
       // Concourse realistic slim black-and-amber transit signs suspended over escalator & north checkpoint
-      { kind: 'hanging_sign', title: '← B2 换乘 · 0号站台 ↓', sub: 'LINE-00 · PLATFORM 00 ESCALATOR', accent: '#e0a43b', x: 49.5, y: 2.96, z: 33.0, rotY: -Math.PI * 0.14, w: 3.8, h: 0.68 },
+      { kind: 'hanging_sign', title: '← B2 换乘 · 0号站台 ↓', sub: 'LINE-00 · PLATFORM 00 ESCALATOR', accent: '#e0a43b', x: 50.6, y: 3.35, z: 31.6, rotY: -Math.PI * 0.14, w: 3.6, h: 0.64 },
       { kind: 'hanging_sign', title: 'B1 检票大厅 · 零号换乘中枢', sub: 'CONCOURSE Z-01A  ·  TICKET CHECKPOINT', accent: '#68c8de', x: 41.5, y: 2.98, z: 19.6, rotY: 0, w: 5.4, h: 0.94 },
       { kind: 'hanging_sign', title: '自助售票机 / 补票窗口', sub: 'Z-01A  ·  TICKET MACHINES', accent: '#68c8de', x: 19.5, y: 2.94, z: 14.5, rotY: 0, w: 4.4, h: 0.94 },
       { kind: 'hanging_sign', title: '← 西侧安检与行李扫描区', sub: 'Z-01C  ·  SECURITY & X-RAY BAY', accent: '#ffaa3b', x: 14.0, y: 2.94, z: 39.5, rotY: 0, w: 4.4, h: 0.94 },
@@ -2771,42 +2773,66 @@
       session.scene.add(m);
     }
 
-    // Z-01B Unified Style-1 Heavy-Ink Metro Granite Architectural Slab Floor (opaque pass so ALL puddles/sparks/AO sort cleanly above!)
+    // Z-01B Unified Style-1 Heavy-Ink Metro Granite Architectural Slab Floor (seamless outer apron around painted diorama)
     var concourseGraniteTex = createMetroGraniteSlabTexture(THREE, session);
     addFloorInlay(concourseGraniteTex, 41.5, FLOOR_Y + 0.008, 37.5, 36.0, 28.0, 1.0, 13, 10, 0, true);
 
-    // Z-01B Authentic Real-World Subway Tactile Blind-Guide Paving (PBR lit so it absorbs warm booth & cold AFC light!)
-    var tactileDotTex = createTactileDotJunctionTexture(THREE, session);
-    var tactileMainEW = createTactilePavingTexture(THREE, session);
-    addFloorInlay(tactileMainEW, 40.8, FLOOR_Y + 0.022, 38.4, 0.52, 16.0, 0.92, 1, 11, Math.PI * 0.5, true);
-    var tactileToAfc = createTactilePavingTexture(THREE, session);
-    addFloorInlay(tactileToAfc, 41.6, FLOOR_Y + 0.022, 34.8, 0.52, 7.2, 0.92, 1, 5, 0, true);
-    var tactileSouth = createTactilePavingTexture(THREE, session);
-    addFloorInlay(tactileSouth, 38.6, FLOOR_Y + 0.022, 48.0, 0.52, 18.8, 0.92, 1, 12, 0, true);
-    var tactileEsc = createTactilePavingTexture(THREE, session);
-    addFloorInlay(tactileEsc, 48.0, FLOOR_Y + 0.022, 41.6, 0.52, 11.4, 0.92, 1, 7, 0, true);
-    var tactileWestLane = createTactilePavingTexture(THREE, session);
-    addFloorInlay(tactileWestLane, 25.0, FLOOR_Y + 0.022, 33.4, 0.52, 14.0, 0.90, 1, 9, Math.PI * 0.5, true);
-    var tactileEastLane = createTactilePavingTexture(THREE, session);
-    addFloorInlay(tactileEastLane, 61.5, FLOOR_Y + 0.022, 60.5, 0.52, 34.0, 0.90, 1, 20, Math.PI * 0.5, true);
-    // Authentic square dot-pattern warning tactile blocks (提示盲道) at junctions, AFC threshold & escalator landing
-    var dotSpots = [
-      [38.6, 38.4], [41.6, 38.4], [48.0, 38.4],
-      [41.6, 31.2], [48.0, 35.8], [33.4, 38.4]
-    ];
-    for (var dsi = 0; dsi < dotSpots.length; dsi++) {
-      addFloorInlay(tactileDotTex, dotSpots[dsi][0], FLOOR_Y + 0.025, dotSpots[dsi][1], 0.68, 0.68, 0.96, 1, 1, 0, true);
+    var hasZ01bDiorama = (typeof Image === 'function' && INFINITY.ASSETS &&
+      typeof INFINITY.ASSETS.getSceneAssetUrl === 'function' &&
+      !!INFINITY.ASSETS.getSceneAssetUrl('z01b_master_diorama'));
+
+    var z01bMasterProj = hasZ01bDiorama ? createOrthoDioramaProjection({
+      camOffsetX: -16.0,
+      camOffsetY: 12.1,
+      camOffsetZ: 13.3,
+      width: 26.8,
+      aspect: 1376 / 768,
+      anchorWorldX: 41.5,
+      anchorWorldZ: 37.5,
+      anchorU: 0.535,
+      anchorV: 0.555
+    }) : null;
+    session._z01bMasterProj = z01bMasterProj;
+    session._isInsideZ01bMaster = function (wx, wz, pad) {
+      if (!z01bMasterProj) return false;
+      return z01bMasterProj.isInside(wx, wz, pad || 0.0);
+    };
+
+    // Outer connecting tactile lanes (west security bay, south substation exit, east corridor gateway)
+    if (!hasZ01bDiorama) {
+      var tactileSouth = createTactilePavingTexture(THREE, session);
+      addFloorInlay(tactileSouth, 38.6, FLOOR_Y + 0.020, 50.8, 0.52, 13.6, 0.90, 1, 9, 0, true);
+      var tactileWestLane = createTactilePavingTexture(THREE, session);
+      addFloorInlay(tactileWestLane, 24.5, FLOOR_Y + 0.020, 33.4, 0.52, 13.0, 0.90, 1, 8, Math.PI * 0.5, true);
     }
-    // Recessed Heavy-Ink Metal Floor Drainage Grates (地漏金属篦子) near AFC entry, center & B2 escalator mouth
-    var drainTex = createMetalDrainGrateTexture(THREE, session);
-    addFloorInlay(drainTex, 39.8, FLOOR_Y + 0.023, 32.0, 0.90, 1.44, 0.96, 1, 1, Math.PI * 0.5, true);
-    addFloorInlay(drainTex, 40.0, FLOOR_Y + 0.023, 42.1, 0.94, 1.52, 0.96, 1, 1, Math.PI * 0.5, true);
-    addFloorInlay(drainTex, 48.6, FLOOR_Y + 0.023, 34.2, 0.78, 1.65, 0.95, 1, 1, 0, true);
-    // Minimalist Understated White Painted Floor Directional Arrows (PBR lit to match stone slab sheen)
-    var arrowTex = createMinimalFloorArrowTexture(THREE, session);
-    addFloorInlay(arrowTex, 44.8, FLOOR_Y + 0.024, 39.8, 0.85, 0.85, 0.86, 1, 1, Math.PI, true);
-    addFloorInlay(arrowTex, 46.0, FLOOR_Y + 0.024, 39.8, 0.85, 0.85, 0.86, 1, 1, 0, true);
-    addFloorInlay(arrowTex, 41.6, FLOOR_Y + 0.024, 32.4, 0.82, 0.82, 0.82, 1, 1, 0, true);
+    var tactileEastLane = createTactilePavingTexture(THREE, session);
+    addFloorInlay(tactileEastLane, 61.5, FLOOR_Y + 0.020, 60.5, 0.52, 34.0, 0.90, 1, 20, Math.PI * 0.5, true);
+
+    // Fallback procedural Z-01B inner floor details (automatically superseded by z01b_master_diorama.webp when loaded)
+    if (!hasZ01bDiorama) {
+      var tactileDotTex = createTactileDotJunctionTexture(THREE, session);
+      var tactileMainEW = createTactilePavingTexture(THREE, session);
+      addFloorInlay(tactileMainEW, 40.8, FLOOR_Y + 0.022, 38.4, 0.52, 16.0, 0.92, 1, 11, Math.PI * 0.5, true);
+      var tactileToAfc = createTactilePavingTexture(THREE, session);
+      addFloorInlay(tactileToAfc, 41.6, FLOOR_Y + 0.022, 34.8, 0.52, 7.2, 0.92, 1, 5, 0, true);
+      var tactileEsc = createTactilePavingTexture(THREE, session);
+      addFloorInlay(tactileEsc, 48.0, FLOOR_Y + 0.022, 41.6, 0.52, 11.4, 0.92, 1, 7, 0, true);
+      var dotSpots = [
+        [38.6, 38.4], [41.6, 38.4], [48.0, 38.4],
+        [41.6, 31.2], [48.0, 35.8], [33.4, 38.4]
+      ];
+      for (var dsi = 0; dsi < dotSpots.length; dsi++) {
+        addFloorInlay(tactileDotTex, dotSpots[dsi][0], FLOOR_Y + 0.025, dotSpots[dsi][1], 0.68, 0.68, 0.96, 1, 1, 0, true);
+      }
+      var drainTex = createMetalDrainGrateTexture(THREE, session);
+      addFloorInlay(drainTex, 39.8, FLOOR_Y + 0.023, 32.0, 0.90, 1.44, 0.96, 1, 1, Math.PI * 0.5, true);
+      addFloorInlay(drainTex, 40.0, FLOOR_Y + 0.023, 42.1, 0.94, 1.52, 0.96, 1, 1, Math.PI * 0.5, true);
+      addFloorInlay(drainTex, 48.6, FLOOR_Y + 0.023, 34.2, 0.78, 1.65, 0.95, 1, 1, 0, true);
+      var arrowTex = createMinimalFloorArrowTexture(THREE, session);
+      addFloorInlay(arrowTex, 44.8, FLOOR_Y + 0.024, 39.8, 0.85, 0.85, 0.86, 1, 1, Math.PI, true);
+      addFloorInlay(arrowTex, 46.0, FLOOR_Y + 0.024, 39.8, 0.85, 0.85, 0.86, 1, 1, 0, true);
+      addFloorInlay(arrowTex, 41.6, FLOOR_Y + 0.024, 32.4, 0.82, 0.82, 0.82, 1, 1, 0, true);
+    }
     // Z-01C West Security Bay Floor Frame
     addFloorInlay(createZoneFloorFrameTexture(THREE, session, 'SECURITY X-RAY CHECK · 安检通道', '#ffaa3b'), 13.0, FLOOR_Y + 0.014, 40.5, 14.5, 22.0, 0.68);
     // Z-03B Dispatch Control Deck Anti-Static Technical Floor Overlay
@@ -2838,7 +2864,12 @@
     // Style-1 heavy-ink irregular damp floor puddles (1 InstancedMesh draw call across entire 224x152 map!)
     var puddleGeo = session.trackGeo(new THREE.PlaneGeometry(1, 1));
     puddleGeo.rotateX(-Math.PI / 2);
-    if (propSpecs.puddles.length > 0) {
+    var activePuddles = [];
+    for (var api = 0; api < propSpecs.puddles.length; api++) {
+      if (session._isInsideZ01bMaster(propSpecs.puddles[api].x, propSpecs.puddles[api].z, 0.03)) continue;
+      activePuddles.push(propSpecs.puddles[api]);
+    }
+    if (activePuddles.length > 0) {
       var puddleTex = createPuddleTexture(THREE, session);
       var puddleMat = session.trackMat(new THREE.MeshStandardMaterial({
         map: puddleTex,
@@ -2852,9 +2883,9 @@
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2
       }));
-      var puddleInst = new THREE.InstancedMesh(puddleGeo, puddleMat, propSpecs.puddles.length);
-      for (var pi = 0; pi < propSpecs.puddles.length; pi++) {
-        var pd = propSpecs.puddles[pi];
+      var puddleInst = new THREE.InstancedMesh(puddleGeo, puddleMat, activePuddles.length);
+      for (var pi = 0; pi < activePuddles.length; pi++) {
+        var pd = activePuddles[pi];
         var pBaseY = (pd.x >= PLATFORM_START_X) ? PLATFORM_Y : FLOOR_Y;
         dummy.position.set(pd.x, pBaseY + 0.022, pd.z);
         dummy.rotation.set(0, pd.rot || 0, 0);
@@ -2867,7 +2898,12 @@
     }
 
     // Style-1 heavy-ink floor fracture decals (1 InstancedMesh draw call across entire 224x152 map!)
-    var crackDecals = propSpecs.crackDecals || [];
+    var crackDecals = [];
+    var rawCracks = propSpecs.crackDecals || [];
+    for (var aci = 0; aci < rawCracks.length; aci++) {
+      if (session._isInsideZ01bMaster(rawCracks[aci].x, rawCracks[aci].z, 0.03)) continue;
+      crackDecals.push(rawCracks[aci]);
+    }
     if (crackDecals.length > 0) {
       var crackTex = createCrackDecalTexture(THREE, session);
       var crackMat = session.trackMat(new THREE.MeshBasicMaterial({
@@ -3019,6 +3055,9 @@
     var lowCovers = [];
     // Footprints replaced by bespoke 3D Z-01B subway set-pieces (collision/LOS stays intact in StationMap!)
     function isCustomZ01BSetPieceTile(gx, gz, wt) {
+      if (session._isInsideZ01bMaster && session._isInsideZ01bMaster(gx + 0.5, gz + 0.5, 0.02)) {
+        return true;
+      }
       if (wt.isPartition) {
         if (gx >= 30 && gx <= 32 && gz >= 35 && gz <= 39) return true; // Customer Service Booth
         if (gx >= 49 && gx <= 52 && gz >= 32 && gz <= 35) return true; // Sunken B2 Escalator Shaft
@@ -3623,7 +3662,229 @@
     session._sceneAAoMat = aoMat;
     session._sceneAConcourseBounds = bounds;
     session._sceneAEnabled = true;
+
+    // 4. Reusable Unified Orthographic Whole-Room Diorama Engine (Disco Elysium / Pillars of Eternity Pipeline)
+    // ONE single unified master painting (0% sticker seam / 0% perspective conflict) + same-pixel ray-extruded
+    // hardware Z-Buffer occluders sliced directly from the exact same canvas for pixel-perfect 2.5D actor occlusion!
+    buildUnifiedOrthographicDiorama(session, {
+      flagKey: '_z01bDioramaActive',
+      floorY: FLOOR_Y,
+      projection: session._z01bMasterProj,
+      masterAssetKey: 'z01b_master_diorama',
+      yOffset: 0.032,
+      emissiveIntensity: 0.72,
+      sparkUV: { u: 0.574, v: 0.298 },
+      occluders: [
+        { assetKey: 'z01b_occ_afc',   baseU: 0.500, baseV: 0.340 },
+        { assetKey: 'z01b_occ_pier',  baseU: 0.710, baseV: 0.655 },
+        { assetKey: 'z01b_occ_bench', baseU: 0.325, baseV: 0.915 }
+      ]
+    });
   }
+
+  function createOrthoDioramaProjection(cfg) {
+    var cx = cfg.camOffsetX !== undefined ? cfg.camOffsetX : -16.0;
+    var cy = cfg.camOffsetY !== undefined ? cfg.camOffsetY : 12.1;
+    var cz = cfg.camOffsetZ !== undefined ? cfg.camOffsetZ : 13.3;
+    var L = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1;
+    // Unit ray pointing FROM ground TOWARD camera
+    var rayX = cx / L, rayY = cy / L, rayZ = cz / L;
+    // Forward direction (camera -> target)
+    var fx = -rayX, fy = -rayY, fz = -rayZ;
+    // Screen-right = normalize(F x (0,1,0)) = normalize((-fz, 0, fx))
+    var rx = -fz, rz = fx;
+    var rL = Math.sqrt(rx * rx + rz * rz) || 1;
+    rx /= rL; rz /= rL;
+    // Screen-up = R x F
+    var ux = -rz * fy;
+    var uy = rz * fx - rx * fz;
+    var uz = rx * fy;
+
+    var W = cfg.width || 26.8;
+    var H = W / (cfg.aspect || (16 / 9));
+
+    function screenDeltaToGround(sx, sy) {
+      var t = (sy * uy) / fy;
+      return {
+        dx: sx * rx + sy * ux - t * fx,
+        dz: sx * rz + sy * uz - t * fz
+      };
+    }
+
+    var aU = cfg.anchorU !== undefined ? cfg.anchorU : 0.5;
+    var aV = cfg.anchorV !== undefined ? cfg.anchorV : 0.5;
+    var ancDelta = screenDeltaToGround((aU - 0.5) * W, (0.5 - aV) * H);
+    var cx0 = (cfg.anchorWorldX || 0) - ancDelta.dx;
+    var cz0 = (cfg.anchorWorldZ || 0) - ancDelta.dz;
+
+    function uvToGround(u, v) {
+      var d = screenDeltaToGround((u - 0.5) * W, (0.5 - v) * H);
+      return { x: cx0 + d.dx, z: cz0 + d.dz };
+    }
+
+    var tl = uvToGround(0, 0);
+    var tr = uvToGround(1, 0);
+    var br = uvToGround(1, 1);
+    var bl = uvToGround(0, 1);
+    var eUx = tr.x - tl.x, eUz = tr.z - tl.z;
+    var eVx = bl.x - tl.x, eVz = bl.z - tl.z;
+    var det = (eUx * eVz - eUz * eVx) || 1e-6;
+
+    function worldToUv(wx, wz) {
+      var dx = wx - tl.x;
+      var dz = wz - tl.z;
+      return {
+        u: (dx * eVz - dz * eVx) / det,
+        v: (eUx * dz - eUz * dx) / det
+      };
+    }
+
+    // Horizontal camera-facing normal for vertical Z-Buffer occluder planes
+    var hLen = Math.sqrt(cx * cx + cz * cz) || 1;
+    var nx = cx / hLen, nz = cz / hLen;
+    var rayDotN = (rayX * nx + rayZ * nz) || 1e-6;
+
+    return {
+      width: W,
+      height: H,
+      corners: { tl: tl, tr: tr, br: br, bl: bl },
+      ray: { x: rayX, y: rayY, z: rayZ },
+      horizNormal: { x: nx, z: nz },
+      rayDotN: rayDotN,
+      uvToGround: uvToGround,
+      worldToUv: worldToUv,
+      isInside: function (wx, wz, pad) {
+        var p = pad || 0;
+        var uv = worldToUv(wx, wz);
+        return uv.u >= -p && uv.u <= 1 + p && uv.v >= -p && uv.v <= 1 + p;
+      }
+    };
+  }
+
+  function buildOrthoQuadGeometry(THREE, session, pTL, pTR, pBR, pBL) {
+    var geo = session.trackGeo(new THREE.BufferGeometry());
+    var positions = new Float32Array([
+      pTL.x, pTL.y, pTL.z,
+      pBL.x, pBL.y, pBL.z,
+      pBR.x, pBR.y, pBR.z,
+      pTR.x, pTR.y, pTR.z
+    ]);
+    // Shared ground-up normals (0,1,0) guarantee 0-level lighting match between base plate and ray-extruded occluders!
+    var normals = new Float32Array([
+      0, 1, 0,
+      0, 1, 0,
+      0, 1, 0,
+      0, 1, 0
+    ]);
+    var uvs = new Float32Array([
+      0, 1,
+      0, 0,
+      1, 0,
+      1, 1
+    ]);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    geo.computeBoundingSphere();
+    return geo;
+  }
+
+  function buildUnifiedOrthographicDiorama(session, stageSpec) {
+    if (!session || !session.THREE || !session.scene || !stageSpec || !stageSpec.masterAssetKey) return false;
+    var THREE = session.THREE;
+    var proj = stageSpec.projection;
+    if (!proj) return false;
+    var masterTex = loadSceneTextureSafe(THREE, session, stageSpec.masterAssetKey, true, 0, 0);
+    if (!masterTex) return false;
+
+    var y0 = (stageSpec.floorY || 0.0) + (stageSpec.yOffset || 0.032);
+    var emInt = stageSpec.emissiveIntensity !== undefined ? stageSpec.emissiveIntensity : 0.72;
+    var c = proj.corners;
+
+    // 1. Single unified whole-room master diorama painting projected pixel-for-pixel on y = y0
+    var baseGeo = buildOrthoQuadGeometry(
+      THREE, session,
+      { x: c.tl.x, y: y0, z: c.tl.z },
+      { x: c.tr.x, y: y0, z: c.tr.z },
+      { x: c.br.x, y: y0, z: c.br.z },
+      { x: c.bl.x, y: y0, z: c.bl.z }
+    );
+    var baseMat = session.trackMat(new THREE.MeshStandardMaterial({
+      map: masterTex,
+      emissiveMap: masterTex,
+      emissive: 0xffffff,
+      emissiveIntensity: emInt,
+      color: 0xdce4ee,
+      roughness: 0.82,
+      metalness: 0.06,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    }));
+    var baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    baseMesh.renderOrder = -10;
+    baseMesh.frustumCulled = false;
+    session.scene.add(baseMesh);
+
+    // 2. Same-pixel ray-extruded Z-Buffer occluders: shift master corners strictly along camera ray onto
+    // vertical depth plane through each occluder's ground base -> 0.000px screen seam + true hardware Z occlusion!
+    var occs = stageSpec.occluders || [];
+    var ray = proj.ray;
+    var hn = proj.horizNormal;
+    var denom = proj.rayDotN;
+    function extrudeCorner(gPt, bx, bz) {
+      var t = ((bx - gPt.x) * hn.x + (bz - gPt.z) * hn.z) / denom;
+      return {
+        x: gPt.x + t * ray.x,
+        y: y0 + t * ray.y,
+        z: gPt.z + t * ray.z
+      };
+    }
+
+    for (var oi = 0; oi < occs.length; oi++) {
+      var oc = occs[oi];
+      var oTex = loadSceneTextureSafe(THREE, session, oc.assetKey, true, 0, 0);
+      if (!oTex) continue;
+      var basePt = proj.uvToGround(oc.baseU, oc.baseV);
+      var oGeo = buildOrthoQuadGeometry(
+        THREE, session,
+        extrudeCorner(c.tl, basePt.x, basePt.z),
+        extrudeCorner(c.tr, basePt.x, basePt.z),
+        extrudeCorner(c.br, basePt.x, basePt.z),
+        extrudeCorner(c.bl, basePt.x, basePt.z)
+      );
+      var oMat = session.trackMat(new THREE.MeshStandardMaterial({
+        map: oTex,
+        emissiveMap: oTex,
+        emissive: 0xffffff,
+        emissiveIntensity: emInt,
+        color: 0xdce4ee,
+        roughness: 0.82,
+        metalness: 0.06,
+        transparent: false,
+        alphaTest: 0.44,
+        depthWrite: true,
+        side: THREE.DoubleSide
+      }));
+      var oMesh = new THREE.Mesh(oGeo, oMat);
+      oMesh.frustumCulled = false;
+      session.scene.add(oMesh);
+    }
+
+    if (stageSpec.sparkUV) {
+      session._z01bSparkPos = proj.uvToGround(stageSpec.sparkUV.u, stageSpec.sparkUV.v);
+    }
+    if (stageSpec.flagKey) {
+      session[stageSpec.flagKey] = true;
+    }
+    return true;
+  }
+
+  var buildPaintedDioramaStage = buildUnifiedOrthographicDiorama;
 
   function createPaintedPropBillboard(THREE, session, assetKey, x, z, width, height, opts) {
     var tex = loadSceneTextureSafe(THREE, session, assetKey, true, 0, 0);
@@ -3965,6 +4226,7 @@
     var turnstiles = [];
     for (var tsi = 0; tsi < turnstilesAll.length; tsi++) {
       var tsCand = turnstilesAll[tsi];
+      if (session._isInsideZ01bMaster && session._isInsideZ01bMaster(tsCand.x, tsCand.z, 0.05)) continue;
       if (session._sceneAEnabled && inConcourse(tsCand.x, tsCand.z)) {
         var tsCard = createPaintedPropBillboard(THREE, session, 'prop_turnstile', tsCand.x, tsCand.z, 1.48, 1.48, {
           emissiveColor: tsi % 2 === 0 ? 0x5aeaff : 0xff3b52,
@@ -4022,6 +4284,7 @@
     var benches = [];
     for (var bni = 0; bni < benchesAll.length; bni++) {
       var bnCand = benchesAll[bni];
+      if (session._isInsideZ01bMaster && session._isInsideZ01bMaster(bnCand.x, bnCand.z, 0.05)) continue;
       if (session._sceneAEnabled && inConcourse(bnCand.x, bnCand.z)) {
         if (createPaintedPropBillboard(THREE, session, 'prop_bench', bnCand.x, bnCand.z, 2.25, 1.45, {
           flipX: bnCand.x < (cbnd.x0 + cbnd.x1) * 0.5,
@@ -4065,6 +4328,7 @@
       ];
       for (var cl = 0; cl < clutterSpots.length; cl++) {
         var cs = clutterSpots[cl];
+        if (session._isInsideZ01bMaster && session._isInsideZ01bMaster(cs.x, cs.z, 0.06)) continue;
         createPaintedPropBillboard(THREE, session, 'prop_clutter', cs.x, cs.z, cs.w, cs.h, {
           flipX: cs.flip,
           shadowScaleX: 1.08,
@@ -4077,6 +4341,7 @@
     var routeTex = createRouteMapTexture(THREE, session);
     for (var si = 0; si < specs.wallSigns.length; si++) {
       var sn = specs.wallSigns[si];
+      if (session._isInsideZ01bMaster && session._isInsideZ01bMaster(sn.x, sn.z, 0.08)) continue;
       var sg = new THREE.Group();
       sg.position.set(sn.x, sn.y, sn.z);
       sg.rotation.y = sn.rotY || 0;
@@ -4090,13 +4355,13 @@
         : createSignTexture(THREE, session, sn.title, sn.sub, sn.accent, '#09111a');
       var faceMat = session.trackMat(new THREE.MeshBasicMaterial({ map: faceTex }));
       var face = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(sn.w, sn.h)), faceMat);
-      face.position.z = 0.08;
+      face.position.z = 0.11;
       sg.add(face);
 
       // Hanging suspension rods for overhead transit signs
       if (sn.kind === 'hanging_sign') {
         var faceBack = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(sn.w, sn.h)), faceMat);
-        faceBack.position.z = -0.08;
+        faceBack.position.z = -0.11;
         faceBack.rotation.y = Math.PI;
         sg.add(faceBack);
         var rodGeo = session.trackGeo(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6));
@@ -4261,6 +4526,7 @@
     var darkSteel = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x161c26, roughness: 0.70, metalness: 0.42 }));
     for (var lmi = 0; lmi < landmarks.length; lmi++) {
       var lm = landmarks[lmi];
+      if (session._isInsideZ01bMaster && session._isInsideZ01bMaster(lm.x, lm.z, 0.10)) continue;
       var zCol = (INFINITY.ArtTokens && typeof INFINITY.ArtTokens.getZoneColor === 'function')
         ? hexToInt(INFINITY.ArtTokens.getZoneColor(lm.zone, lm.color), 0x68c8de)
         : hexToInt(lm.color, 0x68c8de);
@@ -4494,7 +4760,7 @@
       }));
 
       // West Atrium Beveled Glass Customer Service Center (客服中心) atop (30..32, 35..39)
-      if (conc.atriumDutyBooth) {
+      if (conc.atriumDutyBooth && !session._z01bDioramaActive) {
         var db = conc.atriumDutyBooth;
         var dbg = new THREE.Group();
         dbg.position.set(db.x, 0, db.z);
@@ -4583,7 +4849,7 @@
       }
 
       // East Shuttered Underground Convenience Store (卷帘便利店) atop (49..51, 37..40)
-      if (conc.atriumNewsstand) {
+      if (conc.atriumNewsstand && !session._z01bDioramaActive) {
         var ns = conc.atriumNewsstand;
         var nsg = new THREE.Group();
         nsg.position.set(ns.x, 0, ns.z);
@@ -4687,111 +4953,120 @@
         }));
         var afcRailMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x8ea0b2, roughness: 0.34, metalness: 0.72 }));
 
-        for (var ai2 = 0; ai2 < afc.gatesX.length; ai2++) {
-          var gx = afc.gatesX[ai2];
-          var gg2 = new THREE.Group();
-          gg2.position.set(gx, 0, afc.z);
-          addRectAoSkirt(gg2, 0, 0, 0.78, 1.88);
-          var isOpenLane = (ai2 >= 4);
-          var frontMat = isOpenLane ? afcFrontOpenMat : afcFrontClosedMat;
-          // Multi-face materials: brushed steel sides + dedicated LED icon front/back fascia!
-          var gBody = new THREE.Mesh(
-            session.trackGeo(new THREE.BoxGeometry(0.36, 1.00, 1.44)),
-            [afcSideMat, afcSideMat, afcTopMat, afcTopMat, frontMat, frontMat]
-          );
-          gBody.position.y = 0.50;
-          addInkOutline(THREE, session, gBody, 24);
-          var gTop = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.40, 0.08, 1.50)), afcTopMat);
-          gTop.position.y = 1.03;
-          addInkOutline(THREE, session, gTop, 24);
-          var tapPad = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.22, 0.03, 0.24)), cyanLedMat);
-          tapPad.position.set(0, 1.08, 0.42);
-          gg2.add(gBody, gTop, tapPad);
-          // Closed translucent striped barrier wing flaps between working gates (leaving open breach between index 3 & 4!)
-          if (ai2 !== 3 && ai2 < afc.gatesX.length - 1) {
-            var flap = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.84, 0.54, 0.05)), afcWingMat);
-            flap.position.set(0.60, 0.56, 0.0);
-            addInkOutline(THREE, session, flap, 24);
-            gg2.add(flap);
+        if (!session._z01bDioramaActive) {
+          for (var ai2 = 0; ai2 < afc.gatesX.length; ai2++) {
+            var gx = afc.gatesX[ai2];
+            var gg2 = new THREE.Group();
+            gg2.position.set(gx, 0, afc.z);
+            addRectAoSkirt(gg2, 0, 0, 0.78, 1.88);
+            var isOpenLane = (ai2 >= 4);
+            var frontMat = isOpenLane ? afcFrontOpenMat : afcFrontClosedMat;
+            // Multi-face materials: brushed steel sides + dedicated LED icon front/back fascia!
+            var gBody = new THREE.Mesh(
+              session.trackGeo(new THREE.BoxGeometry(0.36, 1.00, 1.44)),
+              [afcSideMat, afcSideMat, afcTopMat, afcTopMat, frontMat, frontMat]
+            );
+            gBody.position.y = 0.50;
+            addInkOutline(THREE, session, gBody, 24);
+            var gTop = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.40, 0.08, 1.50)), afcTopMat);
+            gTop.position.y = 1.03;
+            addInkOutline(THREE, session, gTop, 24);
+            var tapPad = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.22, 0.03, 0.24)), cyanLedMat);
+            tapPad.position.set(0, 1.08, 0.42);
+            gg2.add(gBody, gTop, tapPad);
+            // Closed translucent striped barrier wing flaps between working gates (leaving open breach between index 3 & 4!)
+            if (ai2 !== 3 && ai2 < afc.gatesX.length - 1) {
+              var flap = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.84, 0.54, 0.05)), afcWingMat);
+              flap.position.set(0.60, 0.56, 0.0);
+              addInkOutline(THREE, session, flap, 24);
+              gg2.add(flap);
+            }
+            afcGroup.add(gg2);
           }
-          afcGroup.add(gg2);
+
+          // Tubular Stainless-Steel Crowd-Control Guardrails connecting Service Booth -> X-Ray -> Arch -> AFC -> Pier
+          var addGuardrailSpan = function (x0, z0, x1, z1) {
+            var dx = x1 - x0, dz = z1 - z0;
+            var len = Math.sqrt(dx * dx + dz * dz);
+            if (len < 0.1) return;
+            var ang = Math.atan2(-dz, dx);
+            var rg = new THREE.Group();
+            rg.position.set((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5);
+            rg.rotation.y = ang;
+            var topBar = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.032, 0.032, len, 8)), afcRailMat);
+            topBar.rotation.z = Math.PI * 0.5;
+            topBar.position.y = 0.94;
+            var midBar = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.024, 0.024, len, 8)), afcRailMat);
+            midBar.rotation.z = Math.PI * 0.5;
+            midBar.position.y = 0.52;
+            rg.add(topBar, midBar);
+            var posts = Math.max(2, Math.round(len / 0.80) + 1);
+            for (var pi3 = 0; pi3 < posts; pi3++) {
+              var px = -len * 0.5 + (len * pi3) / (posts - 1);
+              var post = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.030, 0.034, 0.96, 8)), afcRailMat);
+              post.position.set(px, 0.48, 0);
+              rg.add(post);
+            }
+            afcGroup.add(rg);
+          };
+          addGuardrailSpan(35.6, 31.0, 36.7, 30.1);
+          addGuardrailSpan(32.8, 34.8, 33.6, 34.0);
+          addGuardrailSpan(45.3, 29.8, 46.0, 30.5);
         }
 
-        // Tubular Stainless-Steel Crowd-Control Guardrails connecting Service Booth -> X-Ray -> Arch -> AFC -> Pier
-        function addGuardrailSpan(x0, z0, x1, z1) {
-          var dx = x1 - x0, dz = z1 - z0;
-          var len = Math.sqrt(dx * dx + dz * dz);
-          if (len < 0.1) return;
-          var ang = Math.atan2(-dz, dx);
-          var rg = new THREE.Group();
-          rg.position.set((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5);
-          rg.rotation.y = ang;
-          var topBar = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.032, 0.032, len, 8)), afcRailMat);
-          topBar.rotation.z = Math.PI * 0.5;
-          topBar.position.y = 0.94;
-          var midBar = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.024, 0.024, len, 8)), afcRailMat);
-          midBar.rotation.z = Math.PI * 0.5;
-          midBar.position.y = 0.52;
-          rg.add(topBar, midBar);
-          var posts = Math.max(2, Math.round(len / 0.80) + 1);
-          for (var pi3 = 0; pi3 < posts; pi3++) {
-            var px = -len * 0.5 + (len * pi3) / (posts - 1);
-            var post = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.030, 0.034, 0.96, 8)), afcRailMat);
-            post.position.set(px, 0.48, 0);
-            rg.add(post);
-          }
-          afcGroup.add(rg);
+        // Broken Sparking AFC Gate Breach (live flickering additive starburst + floor glow!)
+        var sparkPosX = (session._z01bDioramaActive && session._z01bSparkPos) ? session._z01bSparkPos.x : (afc.sparkX - 0.16);
+        var sparkPosZ = (session._z01bDioramaActive && session._z01bSparkPos) ? session._z01bSparkPos.z : (afc.z + 0.30);
+        if (!session._z01bDioramaActive) {
+          var brokenArm = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.030, 0.030, 1.02, 8)), afcRailMat);
+          brokenArm.rotation.set(Math.PI * 0.5, 0, 0.54);
+          brokenArm.position.set(afc.sparkX + 0.24, 0.05, afc.z + 0.56);
+          addInkOutline(THREE, session, brokenArm, 24);
+          afcGroup.add(brokenArm);
         }
-        addGuardrailSpan(35.6, 31.0, 36.7, 30.1);
-        addGuardrailSpan(32.8, 34.8, 33.6, 34.0);
-        addGuardrailSpan(45.3, 29.8, 46.0, 30.5);
-
-        // Broken Sparking AFC Gate Breach (snapped stainless arm + crisp Canvas2D additive starburst + floor glow!)
-        var brokenArm = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.030, 0.030, 1.02, 8)), afcRailMat);
-        brokenArm.rotation.set(Math.PI * 0.5, 0, 0.54);
-        brokenArm.position.set(afc.sparkX + 0.24, 0.05, afc.z + 0.56);
-        addInkOutline(THREE, session, brokenArm, 24);
-        afcGroup.add(brokenArm);
 
         session._z01SparkMeshes = [];
-        var sparkFloorPool = addLightPoolDecal(afcGroup, sparkPoolTex, afc.sparkX - 0.14, afc.z + 0.34, 3.2, 2.6, 0.62);
+        var sparkFloorPool = addLightPoolDecal(afcGroup, sparkPoolTex, sparkPosX, sparkPosZ, 2.8, 2.3, 0.44);
         session._z01SparkMeshes.push(sparkFloorPool);
         var sparkTex = createSparkStarburstTexture(THREE, session);
         var sparkSpriteMat = session.trackMat(new THREE.MeshBasicMaterial({
           map: sparkTex,
           transparent: true,
-          opacity: 0.96,
+          opacity: 0.90,
           depthWrite: false,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending
         }));
-        var sparkPlaneA = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(1.38, 1.38)), sparkSpriteMat);
-        sparkPlaneA.position.set(afc.sparkX - 0.16, 0.42, afc.z + 0.30);
-        sparkPlaneA.rotation.set(-0.42, 0.18, 0.0);
-        var sparkPlaneB = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(1.18, 1.18)), sparkSpriteMat);
-        sparkPlaneB.position.set(afc.sparkX - 0.16, 0.36, afc.z + 0.32);
+        var sparkPlaneA = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(1.18, 1.18)), sparkSpriteMat);
+        sparkPlaneA.position.set(sparkPosX, 0.26, sparkPosZ);
+        sparkPlaneA.rotation.order = 'YXZ';
+        sparkPlaneA.rotation.set(-0.36, Math.atan2(-16.0, 13.3), 0.0);
+        var sparkPlaneB = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(0.98, 0.98)), sparkSpriteMat);
+        sparkPlaneB.position.set(sparkPosX, 0.16, sparkPosZ);
         sparkPlaneB.rotation.set(-Math.PI * 0.48, 0.0, 0.65);
         afcGroup.add(sparkPlaneA, sparkPlaneB);
         session._z01SparkMeshes.push(sparkPlaneA, sparkPlaneB);
 
-        // Overhead Cold-Cyan Suspended Linear Fluorescent Tube Lamp Bar right above AFC turnstiles
-        var lampHousing = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(9.4, 0.12, 0.24)), s1RoofMat);
-        lampHousing.position.set(41.0, 3.16, afc.z);
-        addInkOutline(THREE, session, lampHousing, 24);
-        var lampTube = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(9.0, 0.06, 0.14)), session.trackMat(new THREE.MeshBasicMaterial({ color: 0xa4f6ff })));
-        lampTube.position.set(41.0, 3.09, afc.z);
-        var rodL2 = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6)), darkMetalMat);
-        rodL2.position.set(37.2, 3.42, afc.z);
-        var rodR2 = rodL2.clone();
-        rodR2.position.set(44.8, 3.42, afc.z);
-        addLightPoolDecal(afcGroup, cyanPoolTex, 41.0, afc.z + 1.15, 11.2, 4.8, 0.30);
-        afcGroup.add(lampHousing, lampTube, rodL2, rodR2);
+        // Overhead Cold-Cyan Suspended Linear Fluorescent Tube Lamp Bar (already hand-painted in unified diorama)
+        if (!session._z01bDioramaActive) {
+          var lampHousing = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(9.4, 0.12, 0.24)), s1RoofMat);
+          lampHousing.position.set(41.0, 3.16, afc.z);
+          addInkOutline(THREE, session, lampHousing, 24);
+          var lampTube = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(9.0, 0.06, 0.14)), session.trackMat(new THREE.MeshBasicMaterial({ color: 0xa4f6ff })));
+          lampTube.position.set(41.0, 3.09, afc.z);
+          var rodL2 = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 6)), darkMetalMat);
+          rodL2.position.set(37.2, 3.42, afc.z);
+          var rodR2 = rodL2.clone();
+          rodR2.position.set(44.8, 3.42, afc.z);
+          addLightPoolDecal(afcGroup, cyanPoolTex, 41.0, afc.z + 1.15, 11.2, 4.8, 0.30);
+          afcGroup.add(lampHousing, lampTube, rodL2, rodR2);
+        }
 
         session.scene.add(afcGroup);
       }
 
       // Beefy 2x2 Ceramic-Tiled East Structural Pier (瓷砖大柱 + 挂壁线路图 + 地铁分类垃圾桶) atop (46..47, 30..31)
-      if (conc.atriumCeramicPier) {
+      if (conc.atriumCeramicPier && !session._z01bDioramaActive) {
         var pier = conc.atriumCeramicPier;
         var pg = new THREE.Group();
         pg.position.set(pier.x, 0, pier.z);
@@ -4834,7 +5109,7 @@
       }
 
       // 3D Sunken B2 Escalator & Stairwell Descent Shaft (下沉式 B2 扶梯与楼梯井) atop (49..52, 32..35)
-      if (conc.atriumEscalatorShaft) {
+      if (conc.atriumEscalatorShaft && !session._z01bDioramaActive) {
         var esc = conc.atriumEscalatorShaft;
         var eg = new THREE.Group();
         eg.position.set(esc.x, 0, esc.z);
@@ -4917,7 +5192,7 @@
       }
 
       // Opening-Frame Environmental Storytelling Spill near Atrium Security X-Ray Exit (matching concept art, zero arcade circle!)
-      if (conc.atriumSpillStory) {
+      if (conc.atriumSpillStory && !session._z01bDioramaActive) {
         var spst = conc.atriumSpillStory;
         var spg = new THREE.Group();
         spg.position.set(spst.x, 0, spst.z);
@@ -4957,7 +5232,7 @@
       }
 
       // Sculpted 3D Heavy-Ink Slatted Wood & Concrete Foreground Subway Bench (bottom-left of opening frame)
-      if (conc.atriumForegroundBench) {
+      if (conc.atriumForegroundBench && !session._z01bDioramaActive) {
         var fb = conc.atriumForegroundBench;
         var fbg = new THREE.Group();
         fbg.position.set(fb.x, 0, fb.z);
@@ -4984,9 +5259,9 @@
         session.scene.add(fbg);
       }
 
-      // Overhead Z-01B Heavy-Ink Subway Ceiling Steel I-Beams & Hanging Conduit Pipes (with dynamic player cutaway)
+      // Overhead Z-01B Heavy-Ink Subway Ceiling Steel I-Beams & Hanging Conduit Pipes (already hand-painted in unified diorama)
       var girders = conc.atriumGirders || [];
-      if (girders.length > 0) {
+      if (girders.length > 0 && !session._z01bDioramaActive) {
         var applyOhCut = typeof session._applyOverheadCutaway === 'function' ? session._applyOverheadCutaway : function (m) { return m; };
         var girderMat = applyOhCut(session.trackMat(new THREE.MeshStandardMaterial({ color: 0x0d121a, roughness: 0.86, metalness: 0.34 })), 'girder');
         var flangeMat = applyOhCut(session.trackMat(new THREE.MeshStandardMaterial({ color: 0x161c26, roughness: 0.68, metalness: 0.36 })), 'flange');
@@ -5015,7 +5290,9 @@
       }
 
       // Automatic Ticket Vending Machine (TVM) Banks (Instanced with Style-1 textured metal housing)
-      var tvms = conc.tvmBanks || [];
+      var tvms = (conc.tvmBanks || []).filter(function (tvObj) {
+        return !(session._isInsideZ01bMaster && session._isInsideZ01bMaster(tvObj.x, tvObj.z, 0.05));
+      });
       if (tvms.length > 0) {
         var tvmBodyGeo = session.trackGeo(new THREE.BoxGeometry(1.15, 2.02, 0.72));
         var tvmScrGeo = session.trackGeo(new THREE.BoxGeometry(0.76, 0.58, 0.05));
@@ -5048,6 +5325,7 @@
       var xrays = conc.xrayScanners || [];
       for (var xi = 0; xi < xrays.length; xi++) {
         var xr = xrays[xi];
+        if (xr.floorStanding && session._z01bDioramaActive) continue;
         var xrg = new THREE.Group();
         if (xr.floorStanding) {
           xrg.position.set(xr.x, 0, xr.z);
@@ -5103,7 +5381,9 @@
       }
 
       // Walk-Through Metal Detector Arches (Instanced with Style-1 brushed steel texture & Contact-AO)
-      var dets = conc.metalDetectors || [];
+      var dets = (conc.metalDetectors || []).filter(function (d) {
+        return !(session._z01bDioramaActive && d && d.x > 28 && d.x < 42);
+      });
       if (dets.length > 0) {
         var detLegMat = session.trackMat(new THREE.MeshStandardMaterial({
           map: createStyle1MetalPanelTexture(THREE, session, 'det_leg', { base: '#4c5c6c', cols: 1, rows: 3, kickplate: true, grimeBottom: true, seed: 131 }),
@@ -5150,7 +5430,9 @@
       }
 
       // Heavy-Ink Subway Beverage/Snack Vending Machines (512px Style-1 illustrated front + textured brushed-metal casing + Contact-AO)
-      var vms = conc.vendingMachines || [];
+      var vms = (conc.vendingMachines || []).filter(function (v) {
+        return !(session._z01bDioramaActive && v && v.x < 55);
+      });
       if (vms.length > 0) {
         var vmSideMat = session.trackMat(new THREE.MeshStandardMaterial({
           map: createStyle1MetalPanelTexture(THREE, session, 'vm_side', { base: '#2c3d4c', cols: 1, rows: 2, kickplate: true, grimeBottom: true, seed: 139 }),
@@ -5181,7 +5463,9 @@
       }
 
       // Abandoned Passenger Rolling Suitcases (Style-1 Heavy-Ink Textured Cases + Brass Strap + Handle)
-      var lugs = conc.luggageClusters || [];
+      var lugs = (conc.luggageClusters || []).filter(function (lg) {
+        return !(session._isInsideZ01bMaster && session._isInsideZ01bMaster(lg.x, lg.z, 0.05));
+      });
       if (lugs.length > 0) {
         var lugGeo = session.trackGeo(new THREE.BoxGeometry(0.58, 0.72, 0.34));
         var lugStrapGeo = session.trackGeo(new THREE.BoxGeometry(0.60, 0.12, 0.36));
@@ -5635,11 +5919,20 @@
     var beamMesh = new THREE.InstancedMesh(beamGeo, beamMat, count);
     var platformStartX = (session.mapApi && session.mapApi.PLATFORM_START_X) ? session.mapApi.PLATFORM_START_X : 168;
 
+    var hasUnifiedZ01b = Boolean(typeof Image === 'function' && INFINITY.ASSETS &&
+      typeof INFINITY.ASSETS.getSceneAssetUrl === 'function' &&
+      INFINITY.ASSETS.getSceneAssetUrl('z01b_master_diorama'));
+
     for (var i = 0; i < count; i++) {
       var ld = lightDefs[i];
+      var hideInMaster = hasUnifiedZ01b && (ld.x >= 20 && ld.x <= 62 && ld.z >= 16 && ld.z <= 58);
       var rotY = (ld.x >= platformStartX - 2) ? Math.PI * 0.5 : 0;
       dummy.rotation.set(0, rotY, 0);
-      dummy.scale.set(1, 1, 1);
+      if (hideInMaster) {
+        dummy.scale.set(0, 0, 0);
+      } else {
+        dummy.scale.set(1, 1, 1);
+      }
 
       dummy.position.set(ld.x, 4.68, ld.z);
       dummy.updateMatrix();
@@ -5894,7 +6187,7 @@
     var coverBlueprints = [
       {
         id: 'dcov_concourse_east', zoneId: 'concourse', zoneCode: 'Z-01', kind: 'crate_barricade',
-        x: 47.5, z: 42.6, hp: 60, label: '裂缝补给箱垒',
+        x: 55.5, z: 44.5, hp: 60, label: '裂缝补给箱垒',
         envClue: {
           id: 'env_clue_cov_concourse_1', tag: '掩体破拆', zoneId: 'concourse', zoneCode: 'Z-01',
           title: '封存站务应急清单',
@@ -6018,7 +6311,7 @@
     var triggerBlueprints = [
       {
         id: 'trig_concourse_breaker', zoneId: 'concourse', zoneCode: 'Z-01', triggerEffect: 'acoustic_lure',
-        x: 32.5, z: 41.5, label: '应急广播断路箱', actionLabel: '拉闸诱饵',
+        x: 23.5, z: 46.5, label: '应急广播断路箱', actionLabel: '拉闸诱饵',
         envClue: {
           id: 'env_clue_trig_concourse_1', tag: '场景触发器', zoneId: 'concourse', zoneCode: 'Z-01',
           title: '43.2Hz 广播回环日志',

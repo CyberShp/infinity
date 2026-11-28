@@ -105,7 +105,7 @@
     hades_crimson_boss_16f: 'assets/vfx/hades_crimson_boss_16f.webp'
   };
 
-  // Style-1 Painted Scene-A Plates & 30-deg Painted 2.5D Props (B1 Concourse Vertical Slice)
+  // Style-1 Painted Scene-A Plates & 2.5D Hand-Painted Diorama Hybrid Assets (Z-01B & future zones)
   var SCENE_ASSETS = {
     concourse_floor: 'assets/scenes/concourse_floor_plate.webp',
     concourse_floor_normal: 'assets/scenes/concourse_floor_normal.webp',
@@ -115,7 +115,12 @@
     prop_turnstile: 'assets/scenes/prop_turnstile.webp',
     prop_bench: 'assets/scenes/prop_bench.webp',
     prop_clock_totem: 'assets/scenes/prop_clock_totem.webp',
-    prop_clutter: 'assets/scenes/prop_clutter.webp'
+    prop_clutter: 'assets/scenes/prop_clutter.webp',
+    // Z-01B Unified Orthographic Whole-Room Master Diorama + Same-Pixel Z-Buffer Occluders (Disco Elysium / Pillars of Eternity Pipeline)
+    z01b_master_diorama: 'assets/scenes/z01b_master_diorama.webp',
+    z01b_occ_afc: 'assets/scenes/z01b_occ_afc.webp',
+    z01b_occ_pier: 'assets/scenes/z01b_occ_pier.webp',
+    z01b_occ_bench: 'assets/scenes/z01b_occ_bench.webp'
   };
 
   // Dedicated 4-pose Limbus-style combat key-pose sheet (windup / smear / cleave / parry)

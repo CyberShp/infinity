@@ -42,7 +42,14 @@
     offsetY: 13.4,
     offsetZ: 13.8,
     lookAtY: 0.6,
-    spriteTiltRad: 0.34
+    spriteTiltRad: 0.34,
+    // True 2.5D Isometric Orthographic Projection (Disco Elysium / Pillars of Eternity)
+    orthographic: true,
+    isoOffsetX: -16.0,
+    isoOffsetY: 12.1,
+    isoOffsetZ: 13.3,
+    isoYaw: Math.atan2(-16.0, 13.3),
+    orthoFrustumHalfH: 6.25
   };
 
   // Pooled station point lights: seconds to fade a slot out/in when it is reassigned.
@@ -1185,13 +1192,24 @@
     // Build HTML overlay (speech bubbles, damage numbers, world HP tags, vignette, interact prompt)
     this.buildHtmlOverlay();
 
-    // Scene & Atmospheric Depth Fog (calibrated for grand 4x mega-station sightlines with noir depth)
+    // Scene & Atmospheric Depth Fog (calibrated for isometric orthographic 2.5D viewing distance)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x04060b);
-    this.scene.fog = new THREE.FogExp2(0x04060b, 0.023);
+    this.scene.fog = new THREE.FogExp2(0x04060b, 0.011);
 
-    // Elevated angled 2.5D camera (deep far plane for 224x152 mega-station scrolling)
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 190);
+    // True 2.5D Isometric Orthographic Camera (zero pan perspective distortion, pixel-exact whole-room diorama alignment)
+    var orthoAspect = width / Math.max(1, height);
+    var orthoHalfH = CAMERA_25D_SPEC.orthoFrustumHalfH || 6.25;
+    this.camera = new THREE.OrthographicCamera(
+      -orthoHalfH * orthoAspect,
+      orthoHalfH * orthoAspect,
+      orthoHalfH,
+      -orthoHalfH,
+      -60,
+      190
+    );
+    this.camera.zoom = 1.0;
+    this.camera.updateProjectionMatrix();
 
     // Preload all Style-1 external sprite sheets, player combat poses & 16f flipbooks upfront
     if (this.spritesApi && typeof this.spritesApi.preloadAllExternalSprites === 'function') {
@@ -2133,6 +2151,8 @@
     });
     var sprite = new THREE.Mesh(pGeo, pMat);
     sprite.position.y = height * 0.5 + 0.04;
+    sprite.rotation.order = 'YXZ';
+    sprite.rotation.y = CAMERA_25D_SPEC.isoYaw || 0;
     sprite.rotation.x = -CAMERA_25D_SPEC.spriteTiltRad;
     group.add(sprite);
 
@@ -3551,6 +3571,8 @@
     ctx.fillStyle = hasRecon ? 'rgba(6, 7, 11, 0.80)' : 'rgba(3, 4, 7, 0.99)';
     ctx.fillRect(0, 0, fog.w, fog.h);
 
+    var pillarMask = (mapApi && typeof mapApi.getPillarMask === 'function') ? mapApi.getPillarMask() : null;
+
     // 2. Cast 72 true 2D DDA rays from player position against StationMap walls & room boundaries
     for (var i = 0; i < rayCount; i++) {
       var angle = (i / rayCount) * Math.PI * 2;
@@ -3607,7 +3629,11 @@
           hitDist = currDist;
           break;
         }
-        if (readGridCell(grid, mapX, mapZ, gridW, gridH) === 1) {
+        var cellSolid = readGridCell(grid, mapX, mapZ, gridW, gridH) === 1;
+        var cellMask = (cellSolid && pillarMask) ? readGridCell(pillarMask, mapX, mapZ, gridW, gridH) : 0;
+        // Solid room/zone boundary walls (pillarMask === 0) strictly block Fog-of-War;
+        // interior columns (1), low covers (2), and glazed booths/escalators/storefronts (3) stay cleanly lit.
+        if (cellSolid && cellMask === 0) {
           // Reveal front lit face of visible wall while keeping behind-wall spaces completely dark
           hitDist = Math.min(maxDist, currDist + 0.30);
           break;
@@ -3696,14 +3722,18 @@
       var exts = this.renderer.extensions;
       var canHalfFloat = Boolean(caps.isWebGL2 && exts && typeof exts.has === 'function' &&
         (exts.has('EXT_color_buffer_float') || exts.has('EXT_color_buffer_half_float')));
-      var rt = new THREE.WebGLRenderTarget(rtW, rtH, {
+      var rtOpts = {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,
         type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
         depthBuffer: true,
         stencilBuffer: false
-      });
+      };
+      if (caps.isWebGL2 && !this.isSoftwareGl) {
+        rtOpts.samples = 4;
+      }
+      var rt = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
       if (rt.texture) {
         rt.texture.generateMipmaps = false;
       }
@@ -3717,7 +3747,7 @@
       ].join('\n');
 
       var fragShader = [
-        'precision mediump float;',
+        'precision highp float;',
         'uniform sampler2D tDiffuse;',
         'uniform vec2 uResolution;',
         'uniform float uTime;',
@@ -3745,6 +3775,40 @@
         '  return c * smoothstep(0.76, 0.98, luma);',
         '}',
         '',
+        '// Fast Approximate Anti-Aliasing (FXAA) eliminating diagonal stair-stepping & alpha-cutout jaggies',
+        'float fxaaLuma(vec3 c) {',
+        '  return dot(sqrt(max(c, vec3(0.0))), vec3(0.299, 0.587, 0.114));',
+        '}',
+        'vec3 sampleFXAA(sampler2D tex, vec2 uv, vec2 texel) {',
+        '  vec3 rgbM  = texture2D(tex, uv).rgb;',
+        '  vec3 rgbNW = texture2D(tex, clamp(uv + vec2(-texel.x, -texel.y), 0.0, 1.0)).rgb;',
+        '  vec3 rgbNE = texture2D(tex, clamp(uv + vec2( texel.x, -texel.y), 0.0, 1.0)).rgb;',
+        '  vec3 rgbSW = texture2D(tex, clamp(uv + vec2(-texel.x,  texel.y), 0.0, 1.0)).rgb;',
+        '  vec3 rgbSE = texture2D(tex, clamp(uv + vec2( texel.x,  texel.y), 0.0, 1.0)).rgb;',
+        '  float lumaM  = fxaaLuma(rgbM);',
+        '  float lumaNW = fxaaLuma(rgbNW);',
+        '  float lumaNE = fxaaLuma(rgbNE);',
+        '  float lumaSW = fxaaLuma(rgbSW);',
+        '  float lumaSE = fxaaLuma(rgbSE);',
+        '  float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));',
+        '  float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));',
+        '  if (lumaMax - lumaMin < max(0.0312, lumaMax * 0.0833)) return rgbM;',
+        '  vec2 dir;',
+        '  dir.x = -((lumaNW + lumaNE) - (lumaSW + lumaSE));',
+        '  dir.y =  ((lumaNW + lumaSW) - (lumaNE + lumaSE));',
+        '  float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 0.0078125);',
+        '  float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);',
+        '  dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * texel;',
+        '  vec3 rgbA = 0.5 * (',
+        '    texture2D(tex, clamp(uv + dir * (1.0 / 3.0 - 0.5), 0.0, 1.0)).rgb +',
+        '    texture2D(tex, clamp(uv + dir * (2.0 / 3.0 - 0.5), 0.0, 1.0)).rgb);',
+        '  vec3 rgbB = rgbA * 0.5 + 0.25 * (',
+        '    texture2D(tex, clamp(uv + dir * -0.5, 0.0, 1.0)).rgb +',
+        '    texture2D(tex, clamp(uv + dir *  0.5, 0.0, 1.0)).rgb);',
+        '  float lumaB = fxaaLuma(rgbB);',
+        '  return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;',
+        '}',
+        '',
         'void main() {',
         '  vec2 uv = vUv;',
         '  vec2 texel = 1.0 / max(uResolution, vec2(1.0));',
@@ -3759,9 +3823,8 @@
         '    uv.x = clamp(uv.x + tear, 0.001, 0.999);',
         '  }',
         '',
-        '  // Base sample + RGB chromatic aberration split during glitch or heavy hit pulse',
-        '  vec4 baseSample = texture2D(tDiffuse, uv);',
-        '  vec3 col = baseSample.rgb;',
+        '  // FXAA anti-aliased base sample + RGB chromatic aberration split during glitch or heavy hit pulse',
+        '  vec3 col = sampleFXAA(tDiffuse, uv, texel);',
         '  float caStrength = max(glitch > 0.005 ? (0.003 + 0.016 * glitch) * (0.65 + 0.35 * sin(uTime * 46.0)) : 0.0, uChromatic * 0.009);',
         '  if (caStrength > 0.0005) {',
         '    float rCh = texture2D(tDiffuse, clamp(uv + vec2(caStrength, 0.0), 0.001, 0.999)).r;',
@@ -4110,7 +4173,16 @@
       if (!self.mounted || !self.renderer || !self.camera || !self.containerEl) return;
       var w = Math.max(self.containerEl.clientWidth || 960, 320);
       var h = Math.max(self.containerEl.clientHeight || 560, 240);
-      self.camera.aspect = w / h;
+      if (self.camera.isOrthographicCamera) {
+        var asp = w / h;
+        var halfH = CAMERA_25D_SPEC.orthoFrustumHalfH || 6.25;
+        self.camera.left = -halfH * asp;
+        self.camera.right = halfH * asp;
+        self.camera.top = halfH;
+        self.camera.bottom = -halfH;
+      } else {
+        self.camera.aspect = w / h;
+      }
       self.camera.updateProjectionMatrix();
       self.renderer.setSize(w, h, false);
       self.resizePostFx(w, h);
@@ -4384,8 +4456,18 @@
       this.camLook.z = lerp(this.camLook.z, tz, 0.35);
     }
     if (this.camera) {
-      this.camera.position.set(this.camPos.x, CAMERA_25D_SPEC.offsetY, this.camPos.z + CAMERA_25D_SPEC.offsetZ);
-      this.camera.lookAt(this.camLook.x, CAMERA_25D_SPEC.lookAtY, this.camLook.z);
+      if (this.camera.isOrthographicCamera) {
+        var isoScale = 1.25;
+        this.camera.position.set(
+          this.camPos.x + CAMERA_25D_SPEC.isoOffsetX * isoScale,
+          CAMERA_25D_SPEC.lookAtY + CAMERA_25D_SPEC.isoOffsetY * isoScale,
+          this.camPos.z + CAMERA_25D_SPEC.isoOffsetZ * isoScale
+        );
+        this.camera.lookAt(this.camLook.x, CAMERA_25D_SPEC.lookAtY, this.camLook.z);
+      } else {
+        this.camera.position.set(this.camPos.x, CAMERA_25D_SPEC.offsetY, this.camPos.z + CAMERA_25D_SPEC.offsetZ);
+        this.camera.lookAt(this.camLook.x, CAMERA_25D_SPEC.lookAtY, this.camLook.z);
+      }
     }
     return { x: this.camPos.x, z: this.camPos.z, bounds: b };
   };
@@ -4436,32 +4518,50 @@
       this.directorState = this.directorTimeline.step(realDt, inCombat);
     }
     var zoom = clamp((this.directorState && this.directorState.zoom) || 1.0, 0.54, 1.0);
-    // Slightly flatten pitch during close-up cut-ins so heavy-ink character silhouettes dominate
-    var pitchDrop = (1.0 - zoom) * 2.1;
+    this.camFovPunch *= Math.exp(-11.5 * realDt);
+    if (Math.abs(this.camFovPunch) < 0.02) this.camFovPunch = 0;
 
-    // Subtle three-quarter oblique offset (-2.0m X) gives architectural piers, booths, AFC gates & escalators 3-face diorama depth
-    this.camera.position.set(
-      this.camPos.x - 2.0 * zoom + sx + this.camKickX,
-      Math.max(4.8, CAMERA_25D_SPEC.offsetY * zoom - pitchDrop) + sy,
-      this.camPos.z + CAMERA_25D_SPEC.offsetZ * zoom + this.camKickZ
-    );
-    this.camera.lookAt(
-      this.camLook.x + this.camKickX * 0.35,
-      CAMERA_25D_SPEC.lookAtY + (1.0 - zoom) * 0.45,
-      this.camLook.z + this.camKickZ * 0.35
-    );
+    if (this.camera.isOrthographicCamera) {
+      // Maintain exact constant viewing ray (-16.0, +12.1, +13.3) so unified orthographic dioramas
+      // and ray-extruded Z-Buffer occluders stay 100.00% pixel-locked across all pan & zoom levels!
+      var isoScale = 1.25;
+      var lookX = this.camLook.x + this.camKickX * 0.45 + sx;
+      var lookZ = this.camLook.z + this.camKickZ * 0.45 + sy;
+      this.camera.position.set(
+        lookX + CAMERA_25D_SPEC.isoOffsetX * isoScale,
+        CAMERA_25D_SPEC.lookAtY + CAMERA_25D_SPEC.isoOffsetY * isoScale,
+        lookZ + CAMERA_25D_SPEC.isoOffsetZ * isoScale
+      );
+      this.camera.lookAt(lookX, CAMERA_25D_SPEC.lookAtY, lookZ);
+
+      var fovRatio = CAMERA_25D_SPEC.fov / (((this.slowMo || this.inputPaused) ? 35.8 : (p.overclockTimer > 0 ? 40.5 : CAMERA_25D_SPEC.fov)) + this.camFovPunch);
+      var targetOrthoZoom = clamp((1.0 / zoom) * fovRatio, 0.88, 1.85);
+      if (Math.abs(this.camera.zoom - targetOrthoZoom) > 0.002) {
+        this.camera.zoom = lerp(this.camera.zoom, targetOrthoZoom, 1 - Math.exp(-9.5 * realDt));
+        this.camera.updateProjectionMatrix();
+      }
+    } else {
+      // Slightly flatten pitch during close-up cut-ins so heavy-ink character silhouettes dominate
+      var pitchDrop = (1.0 - zoom) * 2.1;
+      this.camera.position.set(
+        this.camPos.x - 2.0 * zoom + sx + this.camKickX,
+        Math.max(4.8, CAMERA_25D_SPEC.offsetY * zoom - pitchDrop) + sy,
+        this.camPos.z + CAMERA_25D_SPEC.offsetZ * zoom + this.camKickZ
+      );
+      this.camera.lookAt(
+        this.camLook.x + this.camKickX * 0.35,
+        CAMERA_25D_SPEC.lookAtY + (1.0 - zoom) * 0.45,
+        this.camLook.z + this.camKickZ * 0.35
+      );
+      var targetFov = ((this.slowMo || this.inputPaused) ? 35.8 : (p.overclockTimer > 0 ? 40.5 : CAMERA_25D_SPEC.fov)) + this.camFovPunch;
+      if (Math.abs(this.camera.fov - targetFov) > 0.04) {
+        this.camera.fov = lerp(this.camera.fov, targetFov, 1 - Math.exp(-9.5 * realDt));
+        this.camera.updateProjectionMatrix();
+      }
+    }
 
     if (this._cutawayFocus && this._cutawayFocus.value && p) {
       this._cutawayFocus.value.set(p.x, 0, p.z);
-    }
-
-    // Subtle dynamic FOV modulation for Bullet-Time / Overclock + impact zoom punch
-    this.camFovPunch *= Math.exp(-11.5 * realDt);
-    if (Math.abs(this.camFovPunch) < 0.02) this.camFovPunch = 0;
-    var targetFov = ((this.slowMo || this.inputPaused) ? 35.8 : (p.overclockTimer > 0 ? 40.5 : CAMERA_25D_SPEC.fov)) + this.camFovPunch;
-    if (Math.abs(this.camera.fov - targetFov) > 0.04) {
-      this.camera.fov = lerp(this.camera.fov, targetFov, 1 - Math.exp(-9.5 * realDt));
-      this.camera.updateProjectionMatrix();
     }
   };
 
@@ -4937,8 +5037,18 @@
       this.spawnAfterimage(p.x, p.z, 'player', p.facingLeft, p.dashColor || semanticInt('dashTrailInt', 0x52e5ff), 0.28, 'dash');
     } else if (mx !== 0 || mz !== 0) {
       var len = Math.sqrt(mx * mx + mz * mz);
-      p.vx = (mx / len) * speed;
-      p.vz = (mz / len) * speed;
+      var nxIn = mx / len;
+      var nzIn = mz / len;
+      if (this.camera && this.camera.isOrthographicCamera) {
+        // Screen-aligned isometric WASD: right = (+0.639, +0.769), screen-up (-mz) = (+0.769, -0.639)
+        var crX = 0.63932, crZ = 0.76894;
+        var cfX = 0.76894, cfZ = -0.63932;
+        p.vx = (nxIn * crX - nzIn * cfX) * speed;
+        p.vz = (nxIn * crZ - nzIn * cfZ) * speed;
+      } else {
+        p.vx = nxIn * speed;
+        p.vz = nzIn * speed;
+      }
     } else {
       p.vx = 0;
       p.vz = 0;
@@ -8973,6 +9083,8 @@
     });
     var mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, dim.height * 0.5 + 0.04, z);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = CAMERA_25D_SPEC.isoYaw || 0;
     mesh.rotation.x = -CAMERA_25D_SPEC.spriteTiltRad;
     mesh.scale.x = facingLeft ? -1 : 1;
     this.scene.add(mesh);
