@@ -182,11 +182,13 @@
 
   function selectExamEntry() {
     const bridge = window.BlackwaterSave && window.BlackwaterSave.readBridge();
+    const bridge2 = window.FallingTrainSave && window.FallingTrainSave.readExam2Bridge();
     draw("SEASON 01 DEPLOYMENT", "选择入场考场", `
-      <p>第一季从零分纯凡人起步，经两场死考确立「古典不杀守御剑道」，最终汇入深红漩涡主终端。</p>
+      <p>第一季从零分纯凡人起步，经三场死考确立「古典不杀守御剑道」并与严辞、陆烬、许檀正式建队，汇入深红漩涡主终端。</p>
       <div class="menu-sheet__choices">
         <button type="button" data-launch="game/exam1_white_mist.html#new">第一场 · 《白雾古宅 · 裴宅买命契》<span aria-hidden="true">→</span></button>
         <button type="button" data-launch="game/exam2_blackwater_dock.html#${bridge ? 'inherit' : 'new'}">第二场 · 《黑水船坞 · 暗礁黑潮》${bridge ? '（可继承首考存档）' : ''}<span aria-hidden="true">→</span></button>
+        <button type="button" data-launch="game/exam3_falling_train.html#${bridge2 ? 'inherit' : 'new'}">第三场 · 《坠星列车 · 轨道折环》${bridge2 ? '（可继承船坞存档）' : ''}<span aria-hidden="true">→</span></button>
         <button type="button" data-launch="index.html">前往深红漩涡主终端 · 2.5D《零号回廊》<span aria-hidden="true">↗</span></button>
       </div>`);
   }
@@ -199,6 +201,7 @@
       <div class="menu-sheet__actions">
         <button class="menu-sheet__secondary" type="button" data-action="rules">白雾古宅 · 考核规则</button>
         <button class="menu-sheet__secondary" type="button" data-launch="game/exam2_blackwater_dock.html#new">进入第2场 · 黑水船坞</button>
+        <button class="menu-sheet__secondary" type="button" data-launch="game/exam3_falling_train.html#new">进入第3场 · 坠星列车</button>
         <button class="menu-sheet__secondary" type="button" data-action="hall-record">回归大厅</button>
       </div>`);
     content.querySelector("details").open = true;
@@ -226,6 +229,10 @@
   }
 
   document.addEventListener("menu:open", (event) => {
+    if (event.detail === "continue" && window.FallingTrainSave && window.FallingTrainSave.read()) {
+      location.assign("game/exam3_falling_train.html#continue");
+      return;
+    }
     if (event.detail === "continue" && window.BlackwaterSave && window.BlackwaterSave.read()) {
       location.assign("game/exam2_blackwater_dock.html#continue");
       return;
@@ -332,6 +339,8 @@
       document.dispatchEvent(new Event("menu:save"));
     }
     if (event.key === WhiteMistSave.key) document.dispatchEvent(new Event("menu:save"));
+    if (window.BlackwaterSave && event.key === window.BlackwaterSave.key) document.dispatchEvent(new Event("menu:save"));
+    if (window.FallingTrainSave && event.key === window.FallingTrainSave.key) document.dispatchEvent(new Event("menu:save"));
     if (event.key === null || Object.values(preferenceKeys).includes(event.key)) {
       document.dispatchEvent(new Event("menu:preferences"));
     }

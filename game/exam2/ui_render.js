@@ -777,6 +777,9 @@
               <button type="button" onclick="window.UI.spaceRest('arrival')" ${S.restAP <= 0 ? 'disabled' : ''} class="e2-choice-btn">
                 ✨ 72小时归零 · 见证五道白光降临（严辞、陆烬、许檀入驻）(-1 AP)
               </button>
+              <button type="button" onclick="window.UI.enterExam3()" class="e2-btn e2-btn-amber" style="padding:12px 16px;justify-content:center;font-size:13px;">
+                🚄 携本场世界线与剑修构筑 · 直入第三场《坠星列车》（迎战严辞、陆烬、许檀）→
+              </button>
               <button type="button" onclick="window.UI.syncAndEnterMainHall()" class="e2-btn e2-btn-crimson" style="padding:12px 16px;justify-content:center;font-size:13px;">
                 🌀 同步剑修构筑与积分 · 踏入深红漩涡主终端（会合严辞小队）→
               </button>
@@ -945,6 +948,26 @@
       SRef().hallEdition = ed;
       try { localStorage.setItem('death_exam_hall_edition', ed); } catch {}
       render();
+    },
+    enterExam3() {
+      const S = SRef();
+      if (S && S.settlement) {
+        try {
+          localStorage.setItem('DEATH_EXAM_S1E2_RESULT', JSON.stringify({
+            exam2_cleared: true,
+            ending_id: S.settlement.endingId,
+            worldline: S.settlement.worldline,
+            survivors: S.settlement.survivors,
+            points_remaining: S.points,
+            c_tier_unlocked: true,
+            shop_owned: S.shopOwned,
+            vow_taken: S.flags.vow_taken
+          }));
+        } catch {}
+      }
+      if (typeof location !== 'undefined') {
+        location.assign('exam3_falling_train.html#inherit');
+      }
     },
     syncAndEnterMainHall() {
       E().syncToMainSimulator();
