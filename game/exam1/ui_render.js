@@ -818,7 +818,9 @@
             <button type="button" onclick="window.UI.spaceRest('tea')" ${S.restAP <= 0 ? 'disabled' : ''} class="text-left px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 disabled:opacity-40">大厅复盘首考得失与队友余波 <span class="float-right text-stone-400">-1 AP</span></button>
             <button type="button" onclick="window.UI.spaceRest('train')" ${S.restAP <= 0 ? 'disabled' : ''} class="text-left px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 disabled:opacity-40">进入私人房门适应装备与体魄训练 <span class="float-right text-stone-400">-1 AP</span></button>
             <button type="button" onclick="window.UI.spaceRest('watch')" ${S.restAP <= 0 ? 'disabled' : ''} class="text-left px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 disabled:opacity-40">触碰旋涡核对第2场《黑水船坞》前兆 <span class="float-right text-stone-400">-1 AP</span></button>
-            <button type="button" onclick="window.UI.spaceRest('finish')" ${S.spaceEnded ? 'disabled' : ''} class="text-left px-3.5 py-2 rounded-xl bg-red-700/85 hover:bg-red-600/85 border border-red-500/50 text-white font-semibold disabled:opacity-40">结束休整 · 写入跨场存档踏入《黑水船坞》 →</button>
+            ${S.spaceEnded
+              ? `<a href="exam2_blackwater_dock.html#inherit" class="block text-left px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-400/60 text-white font-bold">⚡ 跨场档案已就绪 · 立即载入第 2 场《黑水船坞》 →</a>`
+              : `<button type="button" onclick="window.UI.spaceRest('finish')" class="text-left px-3.5 py-2 rounded-xl bg-red-700/85 hover:bg-red-600/85 border border-red-500/50 text-white font-semibold">结束休整 · 写入跨场存档踏入《黑水船坞》 →</button>`}
           </div>
           <div class="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex gap-1.5">

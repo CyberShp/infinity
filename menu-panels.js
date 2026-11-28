@@ -180,13 +180,25 @@
     ["超脱", "第四场以星体危机为背景。地球考生与其他文明的考生进入同一场团战。"]
   ];
 
+  function selectExamEntry() {
+    const bridge = window.BlackwaterSave && window.BlackwaterSave.readBridge();
+    draw("SEASON 01 DEPLOYMENT", "选择入场考场", `
+      <p>第一季从零分纯凡人起步，经两场死考确立「古典不杀守御剑道」，最终汇入深红漩涡主终端。</p>
+      <div class="menu-sheet__choices">
+        <button type="button" data-launch="game/exam1_white_mist.html#new">第一场 · 《白雾古宅 · 裴宅买命契》<span aria-hidden="true">→</span></button>
+        <button type="button" data-launch="game/exam2_blackwater_dock.html#${bridge ? 'inherit' : 'new'}">第二场 · 《黑水船坞 · 暗礁黑潮》${bridge ? '（可继承首考存档）' : ''}<span aria-hidden="true">→</span></button>
+        <button type="button" data-launch="index.html">前往深红漩涡主终端 · 2.5D《零号回廊》<span aria-hidden="true">↗</span></button>
+      </div>`);
+  }
+
   function archive() {
     draw("FIELD ARCHIVE", "考场图鉴", `
-      <p>原著前四场考试的入场记录。</p>
+      <p>原著前四场考试与第一季原创考场记录。</p>
       <div class="menu-sheet__archive">${exams.map(([title, description]) => `
         <details><summary>${title}</summary><p>${description}</p></details>`).join("")}</div>
       <div class="menu-sheet__actions">
         <button class="menu-sheet__secondary" type="button" data-action="rules">白雾古宅 · 考核规则</button>
+        <button class="menu-sheet__secondary" type="button" data-launch="game/exam2_blackwater_dock.html#new">进入第2场 · 黑水船坞</button>
         <button class="menu-sheet__secondary" type="button" data-action="hall-record">回归大厅</button>
       </div>`);
     content.querySelector("details").open = true;
@@ -214,11 +226,15 @@
   }
 
   document.addEventListener("menu:open", (event) => {
-    if (event.detail === "new" || (event.detail === "continue" && WhiteMistSave.read())) {
-      location.assign("game/exam1_white_mist.html#" + event.detail);
+    if (event.detail === "continue" && window.BlackwaterSave && window.BlackwaterSave.read()) {
+      location.assign("game/exam2_blackwater_dock.html#continue");
       return;
     }
-    if (!["continue", "archive", "rules", "settings", "exchange"].includes(event.detail)) return;
+    if (event.detail === "continue" && WhiteMistSave.read()) {
+      location.assign("game/exam1_white_mist.html#continue");
+      return;
+    }
+    if (!["new", "continue", "archive", "rules", "settings", "exchange"].includes(event.detail)) return;
     dialog.classList.toggle("from-vortex", event.detail === "exchange");
     if (!dialog.open) {
       opener = document.activeElement;
@@ -226,6 +242,9 @@
     }
     pendingName = "";
     switch (event.detail) {
+      case "new":
+        selectExamEntry();
+        break;
       case "exchange":
         draw("EXCHANGE", "兑换光幕", `<p>${options.exchange.result}</p><button class="menu-sheet__secondary" type="button" data-action="close">收起光幕</button>`);
         break;
@@ -278,6 +297,10 @@
     }
     const button = event.target.closest("button");
     if (!button) return;
+    if (button.dataset.launch) {
+      location.assign(button.dataset.launch);
+      return;
+    }
     switch (button.dataset.action) {
       case "close": dialog.close(); return;
       case "edit": newCandidate(); return;

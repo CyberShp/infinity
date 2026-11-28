@@ -54,13 +54,14 @@
 
   function syncSave() {
     const exam = WhiteMistSave.read();
+    const exam2 = window.BlackwaterSave && window.BlackwaterSave.read();
     const hall = window.InfinityMenu.saveLocation();
-    const available = Boolean(exam || hall);
+    const available = Boolean(exam || exam2 || hall);
     const firstCheck = resume.dataset.checked !== 'true';
     resume.disabled = !available;
     resume.dataset.checked = 'true';
-    resume.title = exam ? '继续白雾古宅考核' : hall ? '打开大厅考生档案' : '开始考核后可继续';
-    saveLabel.textContent = exam ? '白雾古宅 · 已有进度' : hall === 'session' ? '大厅档案 · 仅本次有效' : hall ? '已有大厅档案' : '暂无本地档案';
+    resume.title = exam2 ? '继续黑水船坞考核' : exam ? '继续白雾古宅考核' : hall ? '打开大厅考生档案' : '开始考核后可继续';
+    saveLabel.textContent = exam2 ? '黑水船坞 · 已有进度' : exam ? '白雾古宅 · 已有进度' : hall === 'session' ? '大厅档案 · 仅本次有效' : hall ? '已有大厅档案' : '暂无本地档案';
     saveLabel.parentElement.classList.toggle('has-save', available);
     if ((firstCheck && available) || selected.disabled) select(available ? resume : entries[0]);
   }
