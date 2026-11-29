@@ -1,0 +1,2132 @@
+{
+  "sliceId": "station_zero_full",
+  "kitAsset": "station_zero_kit",
+  "version": 1,
+  "bounds": {
+    "x0": 4,
+    "z0": 4,
+    "x1": 219,
+    "z1": 144
+  },
+  "moduleNames": [
+    "mod_pier_ceramic_2x2",
+    "mod_afc_turnstile",
+    "mod_afc_turnstile_breached",
+    "mod_service_booth",
+    "mod_security_xray",
+    "mod_clock_totem",
+    "mod_bench_iron",
+    "mod_vending_kiosk",
+    "mod_overhead_sign",
+    "mod_tactile_strip_4m",
+    "mod_drain_grate_2m",
+    "mod_clue_briefcase",
+    "mod_platform_pillar",
+    "mod_waiting_shelter",
+    "mod_boarding_barricade",
+    "mod_stationmaster_cabin",
+    "mod_rail_track_8m",
+    "mod_signal_mast",
+    "mod_freight_pallet",
+    "mod_ghost_train_car",
+    "mod_ghost_train_head",
+    "mod_ticket_office",
+    "mod_tvm_bank",
+    "mod_luggage_cluster",
+    "mod_transit_arch",
+    "mod_server_console",
+    "mod_hv_transformer",
+    "mod_industrial_barricade"
+  ],
+  "replacedObstacles": [
+    {
+      "kind": "pillar",
+      "x0": 26,
+      "z0": 25,
+      "x1": 27,
+      "z1": 25
+    },
+    {
+      "kind": "pillar",
+      "x0": 26,
+      "z0": 51,
+      "x1": 27,
+      "z1": 51
+    },
+    {
+      "kind": "pillar",
+      "x0": 55,
+      "z0": 25,
+      "x1": 56,
+      "z1": 25
+    },
+    {
+      "kind": "pillar",
+      "x0": 55,
+      "z0": 51,
+      "x1": 56,
+      "z1": 51
+    },
+    {
+      "kind": "pillar",
+      "x0": 41,
+      "z0": 28,
+      "x1": 41,
+      "z1": 28
+    },
+    {
+      "kind": "cover",
+      "x0": 30,
+      "z0": 31,
+      "x1": 32,
+      "z1": 31
+    },
+    {
+      "kind": "cover",
+      "x0": 50,
+      "z0": 31,
+      "x1": 52,
+      "z1": 31
+    },
+    {
+      "kind": "cover",
+      "x0": 30,
+      "z0": 45,
+      "x1": 32,
+      "z1": 45
+    },
+    {
+      "kind": "cover",
+      "x0": 50,
+      "z0": 45,
+      "x1": 52,
+      "z1": 45
+    },
+    {
+      "kind": "cover",
+      "x0": 27,
+      "z0": 62,
+      "x1": 29,
+      "z1": 62
+    },
+    {
+      "kind": "cover",
+      "x0": 53,
+      "z0": 62,
+      "x1": 55,
+      "z1": 62
+    },
+    {
+      "kind": "partition",
+      "x0": 38,
+      "z0": 11,
+      "x1": 44,
+      "z1": 13
+    },
+    {
+      "kind": "pillar",
+      "x0": 18,
+      "z0": 13,
+      "x1": 19,
+      "z1": 13
+    },
+    {
+      "kind": "pillar",
+      "x0": 63,
+      "z0": 13,
+      "x1": 64,
+      "z1": 13
+    },
+    {
+      "kind": "cover",
+      "x0": 10,
+      "z0": 31,
+      "x1": 13,
+      "z1": 32
+    },
+    {
+      "kind": "cover",
+      "x0": 10,
+      "z0": 48,
+      "x1": 13,
+      "z1": 49
+    },
+    {
+      "kind": "partition",
+      "x0": 73,
+      "z0": 27,
+      "x1": 76,
+      "z1": 32
+    },
+    {
+      "kind": "partition",
+      "x0": 73,
+      "z0": 40,
+      "x1": 76,
+      "z1": 45
+    },
+    {
+      "kind": "cover",
+      "x0": 65,
+      "z0": 33,
+      "x1": 67,
+      "z1": 33
+    },
+    {
+      "kind": "cover",
+      "x0": 65,
+      "z0": 48,
+      "x1": 67,
+      "z1": 48
+    },
+    {
+      "kind": "pillar",
+      "x0": 94,
+      "z0": 62,
+      "x1": 95,
+      "z1": 62
+    },
+    {
+      "kind": "pillar",
+      "x0": 94,
+      "z0": 86,
+      "x1": 95,
+      "z1": 86
+    },
+    {
+      "kind": "pillar",
+      "x0": 115,
+      "z0": 62,
+      "x1": 116,
+      "z1": 62
+    },
+    {
+      "kind": "pillar",
+      "x0": 115,
+      "z0": 86,
+      "x1": 116,
+      "z1": 86
+    },
+    {
+      "kind": "pillar",
+      "x0": 138,
+      "z0": 62,
+      "x1": 139,
+      "z1": 62
+    },
+    {
+      "kind": "pillar",
+      "x0": 138,
+      "z0": 86,
+      "x1": 139,
+      "z1": 86
+    },
+    {
+      "kind": "pillar",
+      "x0": 149,
+      "z0": 62,
+      "x1": 150,
+      "z1": 62
+    },
+    {
+      "kind": "pillar",
+      "x0": 149,
+      "z0": 86,
+      "x1": 150,
+      "z1": 86
+    },
+    {
+      "kind": "cover",
+      "x0": 101,
+      "z0": 69,
+      "x1": 103,
+      "z1": 69
+    },
+    {
+      "kind": "cover",
+      "x0": 101,
+      "z0": 79,
+      "x1": 103,
+      "z1": 79
+    },
+    {
+      "kind": "cover",
+      "x0": 141,
+      "z0": 69,
+      "x1": 143,
+      "z1": 69
+    },
+    {
+      "kind": "cover",
+      "x0": 141,
+      "z0": 79,
+      "x1": 143,
+      "z1": 79
+    },
+    {
+      "kind": "cover",
+      "x0": 115,
+      "z0": 56,
+      "x1": 116,
+      "z1": 56
+    },
+    {
+      "kind": "cover",
+      "x0": 115,
+      "z0": 92,
+      "x1": 116,
+      "z1": 92
+    },
+    {
+      "kind": "cover",
+      "x0": 128,
+      "z0": 56,
+      "x1": 129,
+      "z1": 56
+    },
+    {
+      "kind": "cover",
+      "x0": 128,
+      "z0": 92,
+      "x1": 129,
+      "z1": 92
+    },
+    {
+      "kind": "cover",
+      "x0": 89,
+      "z0": 73,
+      "x1": 90,
+      "z1": 75
+    },
+    {
+      "kind": "cover",
+      "x0": 154,
+      "z0": 73,
+      "x1": 155,
+      "z1": 75
+    },
+    {
+      "kind": "cover",
+      "x0": 90,
+      "z0": 12,
+      "x1": 91,
+      "z1": 18
+    },
+    {
+      "kind": "cover",
+      "x0": 98,
+      "z0": 12,
+      "x1": 99,
+      "z1": 18
+    },
+    {
+      "kind": "pillar",
+      "x0": 112,
+      "z0": 20,
+      "x1": 113,
+      "z1": 20
+    },
+    {
+      "kind": "pillar",
+      "x0": 131,
+      "z0": 20,
+      "x1": 132,
+      "z1": 20
+    },
+    {
+      "kind": "cover",
+      "x0": 114,
+      "z0": 14,
+      "x1": 117,
+      "z1": 15
+    },
+    {
+      "kind": "cover",
+      "x0": 127,
+      "z0": 14,
+      "x1": 130,
+      "z1": 15
+    },
+    {
+      "kind": "cover",
+      "x0": 147,
+      "z0": 23,
+      "x1": 151,
+      "z1": 25
+    },
+    {
+      "kind": "cover",
+      "x0": 121,
+      "z0": 36,
+      "x1": 123,
+      "z1": 36
+    },
+    {
+      "kind": "pillar",
+      "x0": 18,
+      "z0": 94,
+      "x1": 19,
+      "z1": 95
+    },
+    {
+      "kind": "pillar",
+      "x0": 18,
+      "z0": 124,
+      "x1": 19,
+      "z1": 125
+    },
+    {
+      "kind": "pillar",
+      "x0": 40,
+      "z0": 94,
+      "x1": 41,
+      "z1": 95
+    },
+    {
+      "kind": "pillar",
+      "x0": 40,
+      "z0": 124,
+      "x1": 41,
+      "z1": 125
+    },
+    {
+      "kind": "pillar",
+      "x0": 62,
+      "z0": 94,
+      "x1": 63,
+      "z1": 95
+    },
+    {
+      "kind": "pillar",
+      "x0": 62,
+      "z0": 124,
+      "x1": 63,
+      "z1": 125
+    },
+    {
+      "kind": "cover",
+      "x0": 31,
+      "z0": 102,
+      "x1": 33,
+      "z1": 102
+    },
+    {
+      "kind": "cover",
+      "x0": 31,
+      "z0": 117,
+      "x1": 33,
+      "z1": 117
+    },
+    {
+      "kind": "cover",
+      "x0": 31,
+      "z0": 134,
+      "x1": 33,
+      "z1": 134
+    },
+    {
+      "kind": "cover",
+      "x0": 49,
+      "z0": 102,
+      "x1": 51,
+      "z1": 102
+    },
+    {
+      "kind": "cover",
+      "x0": 49,
+      "z0": 117,
+      "x1": 51,
+      "z1": 117
+    },
+    {
+      "kind": "cover",
+      "x0": 49,
+      "z0": 134,
+      "x1": 51,
+      "z1": 134
+    },
+    {
+      "kind": "cover",
+      "x0": 102,
+      "z0": 113,
+      "x1": 104,
+      "z1": 113
+    },
+    {
+      "kind": "cover",
+      "x0": 121,
+      "z0": 113,
+      "x1": 123,
+      "z1": 113
+    },
+    {
+      "kind": "cover",
+      "x0": 140,
+      "z0": 113,
+      "x1": 142,
+      "z1": 113
+    },
+    {
+      "kind": "cover",
+      "x0": 113,
+      "z0": 136,
+      "x1": 115,
+      "z1": 136
+    },
+    {
+      "kind": "cover",
+      "x0": 129,
+      "z0": 136,
+      "x1": 131,
+      "z1": 136
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 20,
+      "x1": 179,
+      "z1": 20
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 38,
+      "x1": 179,
+      "z1": 38
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 56,
+      "x1": 179,
+      "z1": 56
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 74,
+      "x1": 179,
+      "z1": 74
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 92,
+      "x1": 179,
+      "z1": 92
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 110,
+      "x1": 179,
+      "z1": 110
+    },
+    {
+      "kind": "pillar",
+      "x0": 178,
+      "z0": 128,
+      "x1": 179,
+      "z1": 128
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 29,
+      "x1": 195,
+      "z1": 29
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 49,
+      "x1": 195,
+      "z1": 49
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 65,
+      "x1": 195,
+      "z1": 65
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 83,
+      "x1": 195,
+      "z1": 83
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 101,
+      "x1": 195,
+      "z1": 101
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 119,
+      "x1": 195,
+      "z1": 119
+    },
+    {
+      "kind": "cover",
+      "x0": 194,
+      "z0": 135,
+      "x1": 195,
+      "z1": 135
+    },
+    {
+      "kind": "cover",
+      "x0": 182,
+      "z0": 103,
+      "x1": 194,
+      "z1": 103
+    },
+    {
+      "kind": "partition",
+      "x0": 186,
+      "z0": 53,
+      "x1": 186,
+      "z1": 55
+    },
+    {
+      "kind": "partition",
+      "x0": 186,
+      "z0": 91,
+      "x1": 186,
+      "z1": 93
+    },
+    {
+      "kind": "partition",
+      "x0": 171,
+      "z0": 13,
+      "x1": 175,
+      "z1": 17
+    }
+  ],
+  "placements": [
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 27.0,
+      "y": 0.0,
+      "z": 25.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 56.0,
+      "y": 0.0,
+      "z": 25.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 27.0,
+      "y": 0.0,
+      "z": 51.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 56.0,
+      "y": 0.0,
+      "z": 51.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_service_booth",
+      "x": 31.5,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_security_xray",
+      "x": 31.5,
+      "y": 0.0,
+      "z": 45.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_vending_kiosk",
+      "x": 51.5,
+      "y": 0.0,
+      "z": 45.5,
+      "rotY": 3.1416,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 50.2,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 51.4,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 52.6,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile_breached",
+      "x": 49.0,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "walkable_edge"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 33.8,
+      "y": 0.0,
+      "z": 22.85,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 35.0,
+      "y": 0.0,
+      "z": 22.85,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 47.6,
+      "y": 0.0,
+      "z": 22.85,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 48.8,
+      "y": 0.0,
+      "z": 22.85,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_clock_totem",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 28.5,
+      "rotY": 0.0,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 28.5,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 54.5,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 24.2,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 52.0,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 36.0,
+      "y": 0.0,
+      "z": 37.5,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 47.0,
+      "y": 0.0,
+      "z": 37.5,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 43.5,
+      "rotY": 1.5708,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 48.0,
+      "rotY": 1.5708,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_drain_grate_2m",
+      "x": 37.2,
+      "y": 0.0,
+      "z": 33.8,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_drain_grate_2m",
+      "x": 46.2,
+      "y": 0.0,
+      "z": 42.2,
+      "rotY": 1.5708,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_clue_briefcase",
+      "x": 48.5,
+      "y": 0.0,
+      "z": 32.7,
+      "rotY": 0.35,
+      "collision": "walkable_prop"
+    },
+    {
+      "module": "mod_clue_briefcase",
+      "x": 18.5,
+      "y": 0.0,
+      "z": 40.5,
+      "rotY": -0.45,
+      "collision": "clue_anchor"
+    },
+    {
+      "module": "mod_ticket_office",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 12.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 19.0,
+      "y": 0.0,
+      "z": 13.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 64.0,
+      "y": 0.0,
+      "z": 13.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_tvm_bank",
+      "x": 30.5,
+      "y": 0.0,
+      "z": 13.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_tvm_bank",
+      "x": 52.5,
+      "y": 0.0,
+      "z": 13.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 19.2,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 16.8,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 21.4,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 61.7,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 66.3,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_security_xray",
+      "x": 11.8,
+      "y": 0.0,
+      "z": 32.0,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_security_xray",
+      "x": 12.2,
+      "y": 0.0,
+      "z": 49.0,
+      "rotY": 3.141592653589793,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_vending_kiosk",
+      "x": 75.0,
+      "y": 0.0,
+      "z": 30.0,
+      "rotY": 1.5707963267948966,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_vending_kiosk",
+      "x": 75.0,
+      "y": 0.0,
+      "z": 43.0,
+      "rotY": 1.5707963267948966,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 66.5,
+      "y": 0.0,
+      "z": 33.5,
+      "rotY": 3.141592653589793,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 66.5,
+      "y": 0.0,
+      "z": 48.5,
+      "rotY": 0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_luggage_cluster",
+      "x": 7.5,
+      "y": 0.0,
+      "z": 30.0,
+      "rotY": 0.29,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_luggage_cluster",
+      "x": 17.4,
+      "y": 0.0,
+      "z": 46.2,
+      "rotY": -0.34,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_luggage_cluster",
+      "x": 70.2,
+      "y": 0.0,
+      "z": 31.0,
+      "rotY": 0.62,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_luggage_cluster",
+      "x": 69.7,
+      "y": 0.0,
+      "z": 49.1,
+      "rotY": -0.45,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_transit_arch",
+      "x": 86.5,
+      "y": 0.0,
+      "z": 74.5,
+      "rotY": 1.5707963267948966,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 95.0,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 95.0,
+      "y": 0.0,
+      "z": 86.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 116.0,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 116.0,
+      "y": 0.0,
+      "z": 86.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 139.0,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 139.0,
+      "y": 0.0,
+      "z": 86.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 150.0,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 150.0,
+      "y": 0.0,
+      "z": 86.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 102.5,
+      "y": 0.0,
+      "z": 69.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 102.5,
+      "y": 0.0,
+      "z": 79.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 142.5,
+      "y": 0.0,
+      "z": 69.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 142.5,
+      "y": 0.0,
+      "z": 79.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 116.0,
+      "y": 0.0,
+      "z": 56.5,
+      "rotY": 3.141592653589793,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 116.0,
+      "y": 0.0,
+      "z": 92.5,
+      "rotY": 0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 129.0,
+      "y": 0.0,
+      "z": 56.5,
+      "rotY": 3.141592653589793,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 129.0,
+      "y": 0.0,
+      "z": 92.5,
+      "rotY": 0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 90.0,
+      "y": 0.0,
+      "z": 74.5,
+      "rotY": 1.5707963267948966,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 155.0,
+      "y": 0.0,
+      "z": 74.5,
+      "rotY": 1.5707963267948966,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_transit_arch",
+      "x": 107.5,
+      "y": 0.0,
+      "z": 56.5,
+      "rotY": 1.5707963267948966,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_transit_arch",
+      "x": 107.5,
+      "y": 0.0,
+      "z": 94.5,
+      "rotY": 1.5707963267948966,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_transit_arch",
+      "x": 137.5,
+      "y": 0.0,
+      "z": 56.5,
+      "rotY": 1.5707963267948966,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_transit_arch",
+      "x": 137.5,
+      "y": 0.0,
+      "z": 94.5,
+      "rotY": 1.5707963267948966,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_signal_mast",
+      "x": 92.5,
+      "y": 0.0,
+      "z": 34.5,
+      "rotY": 0.0,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 91.0,
+      "y": 0.0,
+      "z": 13.65,
+      "rotY": 1.5707963267948966,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 91.0,
+      "y": 0.0,
+      "z": 17.35,
+      "rotY": 1.5707963267948966,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 99.0,
+      "y": 0.0,
+      "z": 13.65,
+      "rotY": 1.5707963267948966,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 99.0,
+      "y": 0.0,
+      "z": 17.35,
+      "rotY": 1.5707963267948966,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 113.0,
+      "y": 0.0,
+      "z": 20.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 132.0,
+      "y": 0.0,
+      "z": 20.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 116.0,
+      "y": 0.0,
+      "z": 15.0,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 129.0,
+      "y": 0.0,
+      "z": 15.0,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 149.5,
+      "y": 0.0,
+      "z": 24.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_server_console",
+      "x": 122.5,
+      "y": 0.0,
+      "z": 36.1,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 122.5,
+      "y": 0.0,
+      "z": 28.2,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 70.5,
+      "y": 0.0,
+      "z": 84.5,
+      "rotY": 0.0,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 19.0,
+      "y": 0.0,
+      "z": 95.0,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 19.0,
+      "y": 0.0,
+      "z": 125.0,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 41.0,
+      "y": 0.0,
+      "z": 95.0,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 41.0,
+      "y": 0.0,
+      "z": 125.0,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 63.0,
+      "y": 0.0,
+      "z": 95.0,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_hv_transformer",
+      "x": 63.0,
+      "y": 0.0,
+      "z": 125.0,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 32.5,
+      "y": 0.0,
+      "z": 102.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 32.5,
+      "y": 0.0,
+      "z": 117.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 32.5,
+      "y": 0.0,
+      "z": 134.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 50.5,
+      "y": 0.0,
+      "z": 102.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 50.5,
+      "y": 0.0,
+      "z": 117.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 50.5,
+      "y": 0.0,
+      "z": 134.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 92.5,
+      "y": 0.0,
+      "z": 136.5,
+      "rotY": 1.5707963267948966,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 103.5,
+      "y": 0.0,
+      "z": 113.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 122.5,
+      "y": 0.0,
+      "z": 113.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 141.5,
+      "y": 0.0,
+      "z": 113.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 114.5,
+      "y": 0.0,
+      "z": 136.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_industrial_barricade",
+      "x": 130.5,
+      "y": 0.0,
+      "z": 136.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 20.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 38.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 56.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 74.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 92.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 110.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_platform_pillar",
+      "x": 179.0,
+      "y": 0.04,
+      "z": 128.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 29.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 49.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 65.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 83.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 101.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 119.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 195.0,
+      "y": 0.04,
+      "z": 135.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 183.625,
+      "y": 0.04,
+      "z": 103.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 186.875,
+      "y": 0.04,
+      "z": 103.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 190.125,
+      "y": 0.04,
+      "z": 103.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_boarding_barricade",
+      "x": 193.375,
+      "y": 0.04,
+      "z": 103.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_waiting_shelter",
+      "x": 186.5,
+      "y": 0.04,
+      "z": 54.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_waiting_shelter",
+      "x": 186.5,
+      "y": 0.04,
+      "z": 92.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_stationmaster_cabin",
+      "x": 173.5,
+      "y": 0.04,
+      "z": 15.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_signal_mast",
+      "x": 172.5,
+      "y": 0.04,
+      "z": 136.5,
+      "rotY": 0.0,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_signal_mast",
+      "x": 205.6,
+      "y": 0.04,
+      "z": 11.5,
+      "rotY": 3.141592653589793,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_freight_pallet",
+      "x": 173.5,
+      "y": 0.04,
+      "z": 114.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_freight_pallet",
+      "x": 174.5,
+      "y": 0.04,
+      "z": 122.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_freight_pallet",
+      "x": 182.5,
+      "y": 0.04,
+      "z": 133.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 188.5,
+      "y": 0.04,
+      "z": 23.5,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 188.5,
+      "y": 0.04,
+      "z": 63.5,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 188.5,
+      "y": 0.04,
+      "z": 108.5,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 8,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 12,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 16,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 20,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 24,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 28,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 32,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 36,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 40,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 44,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 48,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 52,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 56,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 60,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 64,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 68,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 72,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 76,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 80,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 84,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 88,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 92,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 96,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 100,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 104,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 108,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 112,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 116,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 120,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 124,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 128,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 132,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 136,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 206.3,
+      "y": 0.04,
+      "z": 140,
+      "rotY": 1.5707963267948966,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 12,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 20,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 28,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 36,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 44,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 52,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 60,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 68,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 76,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 84,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 92,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 100,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 108,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 116,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 124,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    },
+    {
+      "module": "mod_rail_track_8m",
+      "x": 213.5,
+      "y": -0.58,
+      "z": 132,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0,
+      "creaseLines": false
+    }
+  ]
+}

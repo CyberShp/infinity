@@ -1,48 +1,27 @@
 #!/usr/bin/env python3
-"""
-Infinity Headless Blender 5.2 Modular Scene Kit Builder — Z-01B Metro Concourse
-===============================================================================
-Generates `sim/assets/kits/z01b_metro_kit.glb` and `sim/assets/kits/z01b_layout.json`
-plus a high-resolution orthographic verification sheet.
+"""Build the 28-module Station Zero GLB and its two scene layouts.
 
-12 Reusable Heavy-Ink 3D Modules (1.0 Blender unit = 1.0 Three.js meter, bottom pivot Z=0):
-  - mod_pier_ceramic_2x2      : Chamfered glazed subway structural pier + illuminated route lightbox
-  - mod_afc_turnstile         : Stainless AFC ticket gate with sloped reader + crimson barrier wings
-  - mod_afc_turnstile_breached: Sheared sparking AFC gate with snapped barrier arm on floor
-  - mod_service_booth         : Octagonal chamfered glass-and-steel customer service booth + desk lamp
-  - mod_security_xray         : Baggage X-ray tunnel + dual-monitor console + metal detector arch
-  - mod_clock_totem           : Monumental 4-faced "00:00 Dead-Time" transit clock totem
-  - mod_bench_iron            : Cast-iron curved subway bench with bolted dark slats
-  - mod_vending_kiosk         : Half-shuttered convenience kiosk + glowing cyan transit vending unit
-  - mod_overhead_sign         : Ceiling-hung steel gantry + illuminated transit header board
-  - mod_tactile_strip_4m      : Raised amber tactile warning stud strip (4.0m)
-  - mod_drain_grate_2m        : Recessed iron subway floor drainage grate
-  - mod_clue_briefcase        : Forensic cracked leather commuter briefcase + spilled stubs + stanchion
+Use --layouts-only with standard Python to regenerate the JSON layouts.
+Blender geometry uses meters and Z-up. glTF exports (x, z, -y) in Three.js.
 """
 
+import argparse
 import json
 import math
+import sys
 from pathlib import Path
-
-import bpy
-import bmesh
-import numpy as np
-from mathutils import Euler, Matrix, Vector
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_GLB = REPO_ROOT / "sim" / "assets" / "kits" / "z01b_metro_kit.glb"
 OUT_LAYOUT = REPO_ROOT / "sim" / "assets" / "kits" / "z01b_layout.json"
-
-
-def clear_scene():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+OUT_STATION_LAYOUT = OUT_LAYOUT.with_name("station_zero_layout.json")
 
 
 def build_metro_ink_atlases():
     """
     Synthesize 1024x1024 Albedo + Emissive Mignola Heavy-Ink Texture Atlases
-    organized as a 4x2 grid of 256x512 / 256x256 regions:
+    organized as a 4x2 grid of 256x512 regions:
       Cell (0,0) u[0.00..0.25], v[0.50..1.00]: Glazed dark-teal subway ceramic tiles + heavy black mortar
       Cell (1,0) u[0.25..0.50], v[0.50..1.00]: Brushed dark gunmetal steel + inked rivets & edge wear
       Cell (2,0) u[0.50..0.75], v[0.50..1.00]: Cast dark concrete + Mignola shadow blocks & cracks
@@ -52,6 +31,9 @@ def build_metro_ink_atlases():
       Cell (2,1) u[0.50..0.75], v[0.00..0.50]: Dark tinted booth glass + diagonal graphic comic reflection
       Cell (3,1) u[0.75..1.00], v[0.00..0.50]: Weathered dark timber / leather + brass trim & warm lamp glow
     """
+    import bpy
+    import numpy as np
+
     S = 1024
     alb = np.zeros((S, S, 4), dtype=np.float32)
     emi = np.zeros((S, S, 4), dtype=np.float32)
@@ -159,6 +141,45 @@ def build_metro_ink_atlases():
     fill_rect(alb, 780, 12, 1012, 108, (0.86, 0.80, 0.68))
     fill_rect(emi, 780, 12, 1012, 108, (0.18, 0.15, 0.10))
 
+    # New swatches use the gutters between the original UV rectangles.
+    def swatch(rect, color, emission=(0.0, 0.0, 0.0)):
+        fill_rect(alb, *rect, color)
+        fill_rect(emi, *rect, emission)
+
+    swatch((780, 232, 1016, 264), (0.025, 0.031, 0.038))
+    for row in range(232, 264):
+        for x in range(744, 1016, 32):
+            left = x + abs(row - 248)
+            if left < 1016 and left + 16 > 780:
+                fill_rect(alb, max(780, left), row, min(1016, left + 16), row + 1, (0.93, 0.65, 0.16))
+
+    swatch((780, 105, 1016, 121), (0.41, 0.17, 0.075))
+    for row in (107, 112, 117):
+        fill_rect(alb, 780, row, 1016, row + 1, (0.79, 0.38, 0.13))
+
+    swatch((12, 490, 156, 512), (0.23, 0.021, 0.045), (0.25, 0.01, 0.021))
+    swatch((12, 496, 156, 508), (0.51, 0.045, 0.095), (0.65, 0.025, 0.07))
+    for x in (42, 84, 126):
+        for row in range(493, 511):
+            fill_rect(alb, x - row + 493, row, x - row + 497, row + 1, (0.75, 0.19, 0.23))
+
+    swatch((168, 490, 324, 512), (0.018, 0.07, 0.052), (0.0, 0.06, 0.032))
+    for row in (495, 501, 507):
+        fill_rect(alb, 168, row, 324, row + 1, (0.05, 0.15, 0.11))
+    for x in range(170, 322):
+        beat = x % 40
+        row = 500 + round(7 * max(0, 1 - abs(beat - 18) / 4) - 4 * max(0, 1 - abs(beat - 25) / 4))
+        swatch((x, row, x + 1, row + 2), (0.27, 0.93, 0.57), (0.16, 0.83, 0.42))
+
+    swatch((336, 490, 504, 512), (0.075, 0.042, 0.018))
+    digit = ("111", "101", "101", "101", "111")
+    for start in (386, 426):
+        for row, pixels in enumerate(reversed(digit)):
+            for col, pixel in enumerate(pixels):
+                if pixel == "1":
+                    x, y = start + col * 9, 493 + row * 3
+                    swatch((x, y, x + 9, y + 3), (1.0, 0.76, 0.29), (0.94, 0.62, 0.15))
+
     img_alb = bpy.data.images.new("MetroHeavyInkAlbedo", width=S, height=S, alpha=True)
     img_alb.pixels.foreach_set(alb.ravel())
     img_alb.pack()
@@ -209,8 +230,21 @@ UV_WOOD     = (0.77, 0.26, 0.98, 0.48)
 UV_LAMP     = (0.77, 0.12, 0.98, 0.22)
 UV_PAPER    = (0.77, 0.02, 0.98, 0.10)
 
+# Pixel coordinates leave filtering margins inside the added atlas swatches.
+UV_HAZARD = tuple(p / 1024 for p in (784, 235, 1012, 261))
+UV_COPPER = tuple(p / 1024 for p in (784, 107, 1012, 119))
+UV_TRAIN_WINDOW = tuple(p / 1024 for p in (15, 492, 153, 510))
+UV_CRT = tuple(p / 1024 for p in (171, 492, 321, 510))
+UV_PLATFORM_00 = tuple(p / 1024 for p in (339, 492, 501, 510))
+UV_INK = tuple(p / 1024 for p in (280, 514, 484, 520))
+UV_AMBER_LED = tuple(p / 1024 for p in (276, 28, 492, 84))
+UV_RED_LED = tuple(p / 1024 for p in (286, 149, 482, 213))
+
 
 def add_beveled_box(bm, uv_layer, size_xyz, center_xyz, uv_rect, bevel_amt=0.025, rot_euler=(0.0, 0.0, 0.0)):
+    import bmesh
+    from mathutils import Euler
+
     sx, sy, sz = size_xyz
     ret = bmesh.ops.create_cube(bm, size=1.0)
     verts = ret["verts"]
@@ -251,6 +285,9 @@ def add_beveled_box(bm, uv_layer, size_xyz, center_xyz, uv_rect, bevel_amt=0.025
 
 
 def add_cylinder_part(bm, uv_layer, radius, depth, segments, center_xyz, uv_rect, rot_euler=(0.0, 0.0, 0.0)):
+    import bmesh
+    from mathutils import Euler
+
     ret = bmesh.ops.create_cone(
         bm,
         cap_ends=True,
@@ -280,6 +317,8 @@ def clamp01(x):
 
 
 def finalize_module(name, bm, mat, offset_x=0.0):
+    import bpy
+
     me = bpy.data.meshes.new(name + "_Mesh")
     bm.normal_update()
     bm.to_mesh(me)
@@ -295,6 +334,9 @@ def finalize_module(name, bm, mat, offset_x=0.0):
 
 
 def build_all_modules(mat):
+    import bmesh
+    import numpy as np
+
     modules = []
 
     # 1. mod_pier_ceramic_2x2 (Blender Z-up -> exported glTF Y-up automatically!)
@@ -447,7 +489,437 @@ def build_all_modules(mat):
     add_cylinder_part(bm, uv, 0.042, 0.88, 10, (-0.24, -0.42, 0.09), UV_AMBER, rot_euler=(1.46, 0.25, -0.45))
     modules.append(finalize_module("mod_clue_briefcase", bm, mat))
 
+    modules.extend(geometry.to_blender(name, mat) for name, geometry in build_new_module_meshes())
     return modules
+
+
+class ModuleMesh:
+    """Flat faces and per-part UVs. Geometry stays inspectable without Blender."""
+
+    def __init__(self):
+        self.vertices = []
+        self.faces = []
+        self.face_uvs = []
+
+    def add_rings(self, rings, center, uv_rect, rotation):
+        # Rings wind counterclockwise from below to above. The UVs are
+        # projected in part space, so a tilted screen shows the whole graphic.
+        vertices = [point for ring in rings for point in ring]
+        sides = len(rings[0])
+        last = len(vertices) - sides
+        faces = [tuple(reversed(range(sides)))]
+        for lower in range(0, last, sides):
+            for i in range(sides):
+                j = (i + 1) % sides
+                faces.append((lower + i, lower + j, lower + j + sides, lower + i + sides))
+        faces.append(tuple(range(last, len(vertices))))
+
+        start = len(self.vertices)
+        minima = tuple(map(min, zip(*vertices)))
+        maxima = tuple(map(max, zip(*vertices)))
+        for face in faces:
+            self.faces.append(tuple(start + i for i in face))
+            self.face_uvs.append(self.project_uvs(vertices, face, minima, maxima, uv_rect))
+
+        (sx, sy, sz), (cx, cy, cz) = (tuple(f(a) for a in rotation) for f in (math.sin, math.cos))
+        px, py, pz = center
+        for x, y, z in vertices:
+            y, z = y * cx - z * sx, y * sx + z * cx
+            x, z = x * cy + z * sy, z * cy - x * sy
+            self.vertices.append((px + x * cz - y * sz, py + x * sz + y * cz, pz + z))
+
+    @staticmethod
+    def project_uvs(vertices, face, minima, maxima, rect):
+        a, b, c = (vertices[i] for i in face[:3])
+        ax, ay, az = (v - u for u, v in zip(a, b))
+        bx, by, bz = (v - u for u, v in zip(a, c))
+        nx, ny, nz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+        if abs(nz) >= max(abs(nx), abs(ny)):
+            u_axis, v_axis, flip = 0, 1, nz < 0
+        elif abs(nx) >= abs(ny):
+            u_axis, v_axis, flip = 1, 2, nx < 0
+        else:
+            u_axis, v_axis, flip = 0, 2, ny > 0
+        u0, v0, u1, v1 = rect
+        coords = []
+        for i in face:
+            point = vertices[i]
+            u = (point[u_axis] - minima[u_axis]) / (maxima[u_axis] - minima[u_axis])
+            v = (point[v_axis] - minima[v_axis]) / (maxima[v_axis] - minima[v_axis])
+            coords.append((u0 + (u1 - u0) * (1 - u if flip else u), v0 + (v1 - v0) * v))
+        return coords
+
+    def box(self, size, center, uv_rect, chamfer=0.025, rotation=(0, 0, 0), rim=0, top_offset=(0, 0)):
+        """Clip the vertical corners, optionally beveling the top and bottom rims."""
+        w, d, h = size
+        hx, hy, hz = w / 2, d / 2, h / 2
+
+        def ring(x, y, z, dx=0, dy=0):
+            cut = min(chamfer, x * 0.6, y * 0.6)
+            if cut:
+                outline = (
+                    (-x + cut, -y), (x - cut, -y), (x, -y + cut), (x, y - cut),
+                    (x - cut, y), (-x + cut, y), (-x, y - cut), (-x, -y + cut),
+                )
+            else:
+                outline = ((-x, -y), (x, -y), (x, y), (-x, y))
+            return [(vx + dx, vy + dy, z) for vx, vy in outline]
+
+        if rim:
+            rings = [
+                ring(hx - rim, hy - rim, -hz),
+                ring(hx, hy, -hz + rim),
+                ring(hx, hy, hz - rim),
+                ring(hx - rim, hy - rim, hz),
+            ]
+        else:
+            rings = [ring(hx, hy, -hz), ring(hx, hy, hz, *top_offset)]
+        self.add_rings(rings, center, uv_rect, rotation)
+
+    def round_part(self, profile, center, uv_rect, sides=8, rotation=(0, 0, 0)):
+        """Build a faceted part from bottom-up (height, radius) pairs."""
+        angles = [math.tau * i / sides for i in range(sides)]
+        rings = [
+            [(radius * math.cos(a), radius * math.sin(a), z) for a in angles]
+            for z, radius in profile
+        ]
+        self.add_rings(rings, center, uv_rect, rotation)
+
+    def cylinder(self, radius, depth, center, uv_rect, sides=8, rotation=(0, 0, 0)):
+        self.round_part(((-depth / 2, radius), (depth / 2, radius)), center, uv_rect, sides, rotation)
+
+    def to_blender(self, name, mat):
+        import bpy
+
+        mesh = bpy.data.meshes.new(name + "_Mesh")
+        mesh.from_pydata(self.vertices, [], self.faces)
+        uv = mesh.uv_layers.new(name="UVMap")
+        for face, coords in zip(mesh.polygons, self.face_uvs):
+            face.use_smooth = False
+            for index, coord in zip(face.loop_indices, coords):
+                uv.data[index].uv = coord
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(obj)
+        return obj
+
+
+def build_platform_pillar(mesh):
+    mesh.box((1.92, 1.06, 0.24), (0, 0, 0.12), UV_CONCRETE, 0.09, rim=0.025)
+    mesh.box((1.16, 0.80, 2.98), (0, 0, 1.70), UV_STEEL, 0.06)
+    mesh.box((1.27, 0.91, 0.30), (0, 0, 0.52), UV_HAZARD, 0.045)
+    for direction in (-1, 1):
+        mesh.box((0.25, 0.68, 0.52), (direction * 0.49, 0, 2.96), UV_STEEL,
+                 top_offset=(direction * 0.31, 0))
+    mesh.box((1.92, 1.06, 0.18), (0, 0, 3.33), UV_STEEL, 0.055, rim=0.022)
+    for side in (-1, 1):
+        mesh.box((0.80, 0.11, 0.38), (0, side * 0.45, 2.42), UV_INK)
+        mesh.box((0.68, 0.03, 0.27), (0, side * 0.515, 2.42), UV_PLATFORM_00, 0)
+        for x in (-0.46, 0.46):
+            for z in (0.84, 2.96):
+                mesh.cylinder(0.043, 0.035, (x, side * 0.401, z), UV_COPPER, 6, (math.pi / 2, 0, 0))
+
+
+def build_waiting_shelter(mesh):
+    # The rear glazing is on the -X side. The bench faces the rails to +X.
+    mesh.box((1.08, 2.94, 0.075), (0, 0, 0.0375), UV_CONCRETE, 0.06)
+    mesh.box((0.09, 2.82, 1.94), (-0.465, 0, 1.18), UV_GLASS)
+    for y in (-1.39, 0, 1.39):
+        mesh.box((0.13, 0.075, 2.32), (-0.445, y, 1.17), UV_STEEL, 0.008)
+    for y in (-1.38, 1.38):
+        mesh.box((0.84, 0.10, 0.16), (0, y, 2.32), UV_STEEL)
+        mesh.box((0.42, 0.065, 1.13), (-0.24, y, 1.50), UV_GLASS, 0.008)
+        mesh.box((0.29, 0.14, 0.46), (-0.14, y * 0.73, 0.23), UV_STEEL)
+    mesh.box((1.08, 2.94, 0.19), (0, 0, 2.425), UV_STEEL, 0.055, rim=0.022)
+    mesh.box((0.036, 2.78, 0.036), (0.522, 0, 2.40), UV_AMBER_LED, 0)
+    mesh.box((0.42, 2.18, 0.08), (-0.16, 0, 0.48), UV_WOOD)
+    mesh.box((0.075, 2.18, 0.26), (-0.343, 0, 0.68), UV_WOOD)
+    mesh.box((0.07, 0.68, 0.56), (-0.382, -0.55, 1.67), UV_INK)
+    mesh.box((0.018, 0.59, 0.46), (-0.342, -0.55, 1.67), UV_SIGN_CYN, 0)
+
+
+def build_boarding_barricade(mesh):
+    mesh.box((1.88, 0.94, 0.16), (0, 0, 0.08), UV_STEEL, 0.09, rim=0.02)
+    mesh.box((1.76, 0.76, 0.77), (0, 0, 0.50), UV_CONCRETE, 0.12, rim=0.05)
+    mesh.box((1.8, 0.78, 0.19), (0, 0, 0.79), UV_HAZARD, 0.08)
+    for x in (-0.70, 0.54):
+        mesh.box((0.18, 0.26, 0.09), (x, 0, 0.92), UV_STEEL)
+        mesh.cylinder(0.04, 0.16, (x, 0, 1.025), UV_STEEL, 6)
+        for y in (-0.27, 0.27):
+            mesh.cylinder(0.034, 0.024, (x, y, 0.169), UV_COPPER, 6)
+    mesh.cylinder(0.058, 1.46, (-0.08, 0, 1.10), UV_STEEL, 8, (0, math.pi / 2, 0))
+    mesh.cylinder(0.12, 0.085, (0.72, -0.22, 0.90), UV_INK)
+    mesh.round_part(((0, 0.093), (0.21, 0.093), (0.28, 0.064)),
+                    (0.72, -0.22, 0.94), UV_AMBER_LED)
+
+
+def build_stationmaster_cabin(mesh):
+    mesh.box((4.50, 4.50, 0.96), (0, 0, 0.48), UV_STEEL, 0.38, rim=0.04)
+    mesh.box((4.44, 4.44, 0.13), (0, 0, 0.99), UV_STEEL, 0.37)
+    mesh.box((4.38, 0.12, 1.43), (0, 2.11, 1.69), UV_GLASS, 0.04)
+    for side in (-1, 1):
+        mesh.box((0.16, 3.98, 1.42), (side * 2.10, 0, 1.69), UV_GLASS, 0.04)
+        for y in (-2.05, 2.05):
+            mesh.box((0.22, 0.23, 1.42), (side * 2.02, y, 1.69), UV_STEEL, 0)
+        mesh.box((0.20, 2.52, 0.72), (side * 2.11, 0.13, 1.42), UV_INK)
+        for z in (1.20, 1.36, 1.52, 1.68):
+            mesh.box((0.095, 2.42, 0.062), (side * 2.216, 0.13, z), UV_STEEL, 0)
+        mesh.box((1.35, 0.14, 1.38), (side * 1.36, -2.11, 1.69), UV_GLASS, 0.055)
+        mesh.box((0.13, 0.19, 1.40), (side * 0.68, -2.14, 1.70), UV_STEEL)
+    # Recess the CRT into the central observation bay, between the opaque panes.
+    mesh.box((1.40, 0.20, 1.32), (0, -1.57, 1.65), UV_GLASS)
+    mesh.box((0.50, 0.25, 0.40), (0.27, -1.78, 1.36), UV_INK)
+    mesh.box((0.40, 0.018, 0.29), (0.27, -1.916, 1.37), UV_CRT, 0)
+    mesh.box((4.50, 0.17, 0.25), (0, -2.16, 2.30), UV_STEEL, 0.085)
+    mesh.box((4.03, 0.024, 0.145), (0, -2.258, 2.30), UV_AMBER_LED, 0)
+    mesh.box((1.48, 0.025, 0.185), (0, -2.278, 2.30), UV_PLATFORM_00, 0)
+    mesh.box((4.65, 4.65, 0.20), (0, 0, 2.49), UV_STEEL, 0.43, rim=0.035)
+    for x in (-1.55, -0.78, 0, 0.78, 1.55):
+        mesh.box((0.08, 3.98, 0.08), (x, 0, 2.62), UV_STEEL, 0)
+
+
+def build_rail_track(mesh):
+    mesh.box((3.60, 7.96, 0.085), (0, 0, 0.0425), UV_CONCRETE, 0.07)
+    for i in range(12):
+        y = (i - 5.5) * 0.65
+        mesh.box((2.93, 0.25, 0.102), (0, y, 0.131), UV_WOOD if i % 3 else UV_CONCRETE)
+        if i % 2 == 0:
+            mesh.box((0.35, 0.25, 0.09), (1.25, y, 0.215), UV_CERAMIC)
+    for x in (-0.77, 0.77):
+        mesh.box((0.24, 7.96, 0.065), (x, 0, 0.215), UV_INK, 0.014)
+        mesh.box((0.12, 7.96, 0.126), (x, 0, 0.257), UV_STEEL, 0.014)
+    mesh.box((0.18, 7.96, 0.065), (1.25, 0, 0.283), UV_STEEL, 0.012)
+    mesh.box((0.11, 7.96, 0.03), (1.25, 0, 0.305), UV_RED_LED, 0)
+
+
+def build_signal_mast(mesh):
+    mesh.box((1.28, 1.28, 0.15), (0, 0, 0.075), UV_CONCRETE, 0.12, rim=0.025)
+    mesh.box((0.67, 0.63, 0.69), (-0.19, 0.13, 0.48), UV_STEEL, 0.06)
+    mesh.box((0.48, 0.046, 0.48), (-0.19, -0.198, 0.50), UV_INK)
+    for x in (-0.38, 0):
+        mesh.cylinder(0.034, 0.035, (x, -0.225, 0.66), UV_COPPER, 6, (math.pi / 2, 0, 0))
+    mesh.cylinder(0.114, 2.18, (-0.22, 0.13, 1.86), UV_STEEL)
+    mesh.box((1.02, 0.20, 0.16), (0, 0.13, 2.81), UV_STEEL, 0.035)
+    mesh.box((0.23, 0.21, 0.085), (-0.22, 0.13, 2.9175), UV_STEEL)
+    for z in (0.94, 1.22, 1.50, 1.78, 2.06, 2.34):
+        mesh.box((0.32, 0.067, 0.045), (-0.22, -0.055, z), UV_STEEL, 0)
+    mesh.box((0.42, 0.34, 0.83), (0.41, 0.045, 2.40), UV_INK, 0.07, rim=0.025)
+    facing = (math.pi / 2, 0, 0)
+    for z, glass in ((2.61, UV_RED_LED), (2.22, UV_AMBER_LED)):
+        mesh.cylinder(0.16, 0.10, (0.41, -0.146, z), UV_STEEL, 8, facing)
+        mesh.cylinder(0.108, 0.03, (0.41, -0.205, z), glass, 8, facing)
+        mesh.box((0.33, 0.28, 0.08), (0.41, -0.22, z + 0.14), UV_INK, 0.035)
+
+
+def build_freight_pallet(mesh):
+    for y in (-0.38, 0.38):
+        mesh.box((1.92, 0.28, 0.13), (0, y, 0.065), UV_STEEL, 0.038)
+    mesh.box((1.86, 1.06, 0.14), (0, 0, 0.183), UV_STEEL, 0.055, rim=0.016)
+    for y in (-0.35, -0.12, 0.12, 0.35):
+        mesh.box((1.77, 0.21, 0.27), (0, y, 0.386), UV_WOOD)
+    for x in (-0.63, 0.63):
+        mesh.box((0.085, 0.93, 0.04), (x, 0, 0.534), UV_COPPER, 0)
+        for y in (-0.459, 0.459):
+            mesh.box((0.085, 0.026, 0.30), (x, y, 0.387), UV_COPPER, 0)
+    mesh.box((0.64, 0.58, 0.35), (-0.14, 0.12, 0.69), UV_STEEL, 0.045)
+    mesh.box((0.44, 0.023, 0.08), (-0.14, -0.179, 0.71), UV_HAZARD, 0)
+    mesh.cylinder(0.13, 0.047, (0.54, -0.08, 0.5465), UV_INK)
+    mesh.cylinder(0.097, 0.40, (0.54, -0.08, 0.765), UV_AMBER_LED)
+    mesh.cylinder(0.133, 0.101, (0.54, -0.08, 1.0095), UV_STEEL)
+
+
+def build_ghost_train(mesh, lead=False):
+    # The locomotive nose is on Blender -Y, which exports to Three.js +Z.
+    # The positive-Y coupler points to the trailing cars at -i * 6.75 in Three.js.
+    width = 2.46 if lead else 2.44
+    length = 6.56 if lead else 6.24
+    mesh.box((2.2, 5.72, 0.28), (0, 0, 0.52), UV_INK, 0)
+    for y in (-1.88, 1.88):
+        mesh.box((1.30, 1.18, 0.27), (0, y, 0.34), UV_STEEL, 0)
+        for axle in (y - 0.37, y + 0.37):
+            for x in (-0.77, 0.77):
+                mesh.cylinder(0.28, 0.17, (x, axle, 0.28), UV_STEEL, 6, (0, math.pi / 2, 0))
+    coupler_ends = (1,) if lead else (-1, 1)
+    for end in coupler_ends:
+        mesh.box((0.58, 0.45, 0.20), (0, end * (length / 2 - 0.225), 0.49), UV_STEEL, 0.055)
+
+    mesh.box((width, 5.95 if lead else 5.92, 0.77), (0, 0, 0.95), UV_STEEL, 0.16)
+    mesh.box((2.28, 5.48 if lead else 5.90, 1.15), (0, 0, 1.83), UV_INK, 0.14)
+    mesh.box((width, 5.78 if lead else 5.98, 0.28), (0, 0, 2.47), UV_STEEL, 0.17, rim=0.045)
+    for y in (-1.54, -0.76, 0.76, 1.54):
+        mesh.box((1.98, 0.053, 0.045), (0, y, 2.6225), UV_STEEL, 0)
+    pod_height = 0.37 if lead else 0.35
+    pod_positions = (0.42,) if lead else (-1.11, 1.11)
+    for y in pod_positions:
+        mesh.box((1.27, 0.82, pod_height), (0, y, 2.61 + pod_height / 2), UV_STEEL, 0.095)
+
+    window_ys = (-1.67, 0.87, 2.12) if lead else (-2.24, -0.79, 0.79, 2.24)
+    for side in (-1, 1):
+        # The steel belt lips and the doors sit proud of the red window band.
+        for z in (1.40, 2.25):
+            mesh.box((0.095, 5.68, 0.105), (side * 1.16, 0, z), UV_STEEL, 0)
+        for y in window_ys:
+            mesh.box((0.032, 0.83, 0.60), (side * 1.151, y, 1.84), UV_TRAIN_WINDOW, 0)
+        for y in (-0.28, 0.28):
+            mesh.box((0.10, 0.52, 0.96), (side * 1.167, y, 1.81), UV_STEEL, 0)
+    if lead:
+        mesh.box((2.46, 0.40, 0.45), (0, -3.08, 0.67), UV_STEEL, 0.13)
+        mesh.box((2.07, 0.22, 0.55), (0, -2.985, 1.21), UV_STEEL, 0)
+        rake = (-0.37, 0, 0)
+        mesh.box((2.07, 0.20, 0.83), (0, -2.88, 1.92), UV_STEEL, 0.06, rotation=rake)
+        mesh.box((1.81, 0.034, 0.60), (0, -2.982, 1.959), UV_GLASS, 0, rotation=rake)
+        mesh.box((1.53, 0.063, 0.24), (0, -2.91, 2.39), UV_PLATFORM_00, 0)
+        # Square armored bezels keep the budget available for the working bogies.
+        for x in (-0.76, 0.76):
+            mesh.box((0.30, 0.13, 0.26), (x, -3.126, 1.24), UV_INK, 0)
+            mesh.box((0.22, 0.035, 0.17), (x, -3.202, 1.24), UV_RED_LED, 0)
+    else:
+        for end in (-1, 1):
+            mesh.box((1.18, 0.12, 1.69), (0, end * 2.975, 1.48), UV_STEEL, 0.06)
+            mesh.box((0.63, 0.025, 0.73), (0, end * 3.041, 1.73), UV_GLASS, 0)
+
+
+def build_ticket_office(mesh):
+    mesh.box((6.39, 2.55, 0.99), (0, 0, 0.495), UV_CERAMIC, 0.18, rim=0.045)
+    mesh.box((6.49, 2.63, 0.13), (0, 0, 1.02), UV_STEEL, 0.09)
+    mesh.box((6.33, 0.17, 1.28), (0, 1.14, 1.67), UV_INK, 0.08)
+    for side in (-1, 1):
+        mesh.box((0.25, 2.47, 1.39), (side * 3.045, 0, 1.67), UV_STEEL, 0.08)
+        mesh.box((1.64, 0.12, 1.07), (side * 2.19, -1.04, 1.69), UV_GLASS, 0.08)
+        mesh.box((0.68, 0.12, 1.07), (side * 0.44, -1.04, 1.69), UV_GLASS, 0.05)
+        mesh.box((0.22, 0.20, 1.30), (side * 1.58, -1.17, 1.68), UV_STEEL)
+        mesh.box((0.81, 0.27, 0.04), (side * 1.07, -1.22, 1.10), UV_STEEL, 0.02)
+        mesh.box((0.58, 0.28, 0.39), (side * 1.07, -0.87, 1.39), UV_INK)
+        mesh.box((0.49, 0.026, 0.30), (side * 1.07, -1.026, 1.39), UV_SIGN_CYN, 0)
+    mesh.box((0.17, 0.23, 1.34), (0, -1.19, 1.68), UV_STEEL)
+    mesh.box((6.65, 2.75, 0.39), (0, 0, 2.445), UV_STEEL, 0.16, rim=0.033)
+    mesh.box((5.92, 0.038, 0.245), (0, -1.355, 2.44), UV_SIGN_CYN, 0)
+
+
+def build_tvm_bank(mesh):
+    mesh.box((2.16, 0.78, 0.14), (0, 0, 0.07), UV_CONCRETE, 0.075, rim=0.018)
+    for x in (-0.53, 0.53):
+        mesh.box((0.99, 0.68, 1.81), (x, 0.023, 1.005), UV_STEEL, 0.071, rim=0.035)
+        mesh.box((0.77, 0.065, 0.68), (x, -0.311, 1.41), UV_INK, 0.04)
+        mesh.box((0.66, 0.024, 0.51), (x, -0.352, 1.44), UV_SIGN_CYN, 0)
+        for z in (0.96, 0.79):
+            mesh.box((0.52, 0.034, 0.065), (x, -0.334, z), UV_INK)
+        mesh.box((0.17, 0.02, 0.034), (x + 0.16, -0.354, 0.968), UV_AMBER_LED, 0)
+    mesh.box((2.10, 0.76, 0.22), (0, 0, 1.97), UV_STEEL, 0.052, rim=0.029)
+    mesh.box((1.87, 0.025, 0.12), (0, -0.365, 1.99), UV_SIGN_CYN, 0, rotation=(-0.20, 0, 0))
+
+
+def build_luggage_cluster(mesh):
+    mesh.box((0.42, 0.31, 0.64), (-0.31, 0.12, 0.39), UV_WOOD, 0.065, rim=0.022)
+    for x in (-0.45, -0.17):
+        mesh.cylinder(0.065, 0.065, (x, 0.19, 0.065), UV_INK, 6, (0, math.pi / 2, 0))
+        mesh.box((0.033, 0.038, 0.12), (x, 0.12, 0.745), UV_STEEL, 0)
+    mesh.box((0.31, 0.060, 0.033), (-0.31, 0.12, 0.8035), UV_STEEL, 0.012)
+    mesh.box((0.55, 0.44, 0.44), (0.245, 0.16, 0.24), UV_STEEL, 0.06, rim=0.025)
+    mesh.box((0.41, 0.36, 0.022), (0.245, 0.16, 0.465), UV_HAZARD, 0.04)
+    for x in (0.066, 0.424):
+        mesh.cylinder(0.045, 0.052, (x, 0.28, 0.045), UV_INK, 6, (0, math.pi / 2, 0))
+    mesh.box((0.64, 0.34, 0.28), (0.12, -0.21, 0.15), UV_WOOD, 0.105, rim=0.045)
+    for x in (-0.056, 0.285):
+        mesh.box((0.055, 0.34, 0.25), (x, -0.21, 0.15), UV_INK, 0.018)
+    for x, y, angle in ((-0.39, -0.18, 0.18), (0.31, -0.03, -0.27)):
+        mesh.box((0.17, 0.10, 0.012), (x, y, 0.006), UV_PAPER, 0, rotation=(0, 0, angle))
+
+
+def build_transit_arch(mesh):
+    for side in (-1, 1):
+        x = side * 0.65
+        mesh.box((0.32, 0.64, 0.24), (x, 0, 0.12), UV_CONCRETE, 0.062, rim=0.02)
+        mesh.box((0.26, 0.50, 2.20), (x, 0, 1.26), UV_STEEL, 0.06)
+        mesh.box((0.16, 0.045, 1.79), (x, -0.267, 1.32), UV_SIGN_CYN, 0)
+        mesh.box((0.23, 0.06, 0.38), (x, -0.28, 0.51), UV_CONCRETE, 0.019)
+    mesh.box((1.62, 0.64, 0.46), (0, 0, 2.49), UV_STEEL, 0.12, rim=0.04)
+    mesh.box((1.31, 0.036, 0.28), (0, -0.301, 2.49), UV_SIGN_CYN, 0)
+    mesh.box((1.14, 0.32, 0.044), (0, 0, 2.25), UV_AMBER_LED, 0)
+
+
+def build_server_console(mesh):
+    mesh.box((3.38, 1.37, 0.14), (0, 0, 0.07), UV_INK, 0.07, rim=0.025)
+    for x in (-1.16, 1.16):
+        mesh.box((0.96, 1.33, 0.90), (x, 0.04, 0.53), UV_STEEL, 0.055)
+        for z in (0.42, 0.56, 0.70):
+            mesh.box((0.74, 0.035, 0.052), (x, -0.635, z), UV_INK, 0)
+    mesh.box((3.55, 1.55, 0.20), (0, 0, 1.01), UV_STEEL, 0.14, rim=0.03)
+    for x in (-1.09, 0, 1.09):
+        mesh.box((0.77, 0.52, 0.20), (x, -0.38, 1.13), UV_STEEL, 0.045, rotation=(0.16, 0, 0))
+        mesh.box((0.64, 0.38, 0.022), (x, -0.399, 1.24), UV_SIGN_CYN, 0, rotation=(0.16, 0, 0))
+        mesh.box((0.93, 0.69, 0.58), (x, 0.25, 1.55), UV_INK, 0.09, rim=0.025)
+        mesh.box((0.81, 0.06, 0.44), (x, -0.114, 1.55), UV_CRT, 0.019, rotation=(-0.19, 0, 0))
+
+
+def build_hv_transformer(mesh):
+    mesh.box((1.92, 1.92, 0.23), (0, 0, 0.115), UV_CONCRETE, 0.12, rim=0.036)
+    mesh.box((1.55, 1.65, 1.83), (0, 0, 1.09), UV_STEEL, 0.09, rim=0.036)
+    for side in (-1, 1):
+        for y in (-0.61, -0.37, -0.12, 0.12, 0.37, 0.61):
+            mesh.box((0.30, 0.09, 1.60), (side * 0.80, y, 1.12), UV_STEEL, 0)
+    mesh.box((1.92, 1.92, 0.20), (0, 0, 2.09), UV_STEEL, 0.095, rim=0.032)
+    mesh.box((0.99, 0.045, 0.24), (0, -0.842, 1.72), UV_HAZARD, 0)
+    for x in (-0.48, 0.48):
+        mesh.cylinder(0.237, 0.79, (x, 0, 2.51), UV_COPPER, 8)
+        for z in (2.28, 2.44, 2.60, 2.76, 2.89):
+            mesh.cylinder(0.33, 0.075, (x, 0, z), UV_CERAMIC, 6)
+        mesh.cylinder(0.16, 0.22, (x, 0, 2.97), UV_COPPER, 8)
+        mesh.round_part(((-0.18, 0.045), (-0.08, 0.17), (0.08, 0.17), (0.18, 0.045)),
+                        (x, 0, 3.27), UV_SIGN_CYN, 6)
+
+
+def build_industrial_barricade(mesh):
+    mesh.box((2.42, 0.90, 0.16), (0, 0, 0.08), UV_CONCRETE, 0.12, rim=0.025)
+    mesh.box((1.31, 0.66, 0.54), (-0.48, 0, 0.41), UV_STEEL, 0.075)
+    mesh.box((1.21, 0.068, 0.17), (-0.48, -0.35, 0.54), UV_HAZARD, 0)
+    across = (0, math.pi / 2, 0)
+    mesh.cylinder(0.18, 1.33, (-0.45, 0, 0.78), UV_STEEL, 8, across)
+    for x in (-0.92, -0.32, 0.13):
+        mesh.cylinder(0.216, 0.065, (x, 0, 0.78), UV_COPPER, 8, across)
+    mesh.cylinder(0.078, 0.23, (-0.32, 0, 0.96), UV_STEEL)
+    mesh.cylinder(0.187, 0.075, (-0.32, 0, 1.1825), UV_COPPER)
+    mesh.box((0.34, 0.038, 0.035), (-0.32, 0, 1.199), UV_INK, 0)
+    mesh.box((0.038, 0.34, 0.035), (-0.32, 0, 1.199), UV_INK, 0)
+    mesh.cylinder(0.30, 0.85, (0.78, 0, 0.58), UV_STEEL, 10)
+    for z in (0.27, 0.89):
+        mesh.cylinder(0.316, 0.091, (0.78, 0, z), UV_HAZARD, 10)
+    mesh.cylinder(0.102, 0.058, (0.72, -0.07, 1.012), UV_COPPER)
+
+
+NEW_MODULES = (
+    ("mod_platform_pillar", build_platform_pillar, (1.92, 1.06, 3.42)),
+    ("mod_waiting_shelter", build_waiting_shelter, (1.08, 2.94, 2.52)),
+    ("mod_boarding_barricade", build_boarding_barricade, (1.88, 0.94, 1.22)),
+    ("mod_stationmaster_cabin", build_stationmaster_cabin, (4.65, 4.65, 2.66)),
+    ("mod_rail_track_8m", build_rail_track, (3.60, 7.96, 0.32)),
+    ("mod_signal_mast", build_signal_mast, (1.28, 1.28, 2.96)),
+    ("mod_freight_pallet", build_freight_pallet, (1.92, 1.06, 1.06)),
+    ("mod_ghost_train_car", build_ghost_train, (2.44, 6.24, 2.96)),
+    ("mod_ghost_train_head", lambda mesh: build_ghost_train(mesh, lead=True), (2.46, 6.56, 2.98)),
+    ("mod_ticket_office", build_ticket_office, (6.65, 2.75, 2.64)),
+    ("mod_tvm_bank", build_tvm_bank, (2.16, 0.78, 2.08)),
+    ("mod_luggage_cluster", build_luggage_cluster, (1.04, 0.76, 0.82)),
+    ("mod_transit_arch", build_transit_arch, (1.62, 0.64, 2.72)),
+    ("mod_server_console", build_server_console, (3.55, 1.55, 1.84)),
+    ("mod_hv_transformer", build_hv_transformer, (1.92, 1.92, 3.45)),
+    ("mod_industrial_barricade", build_industrial_barricade, (2.42, 0.90, 1.22)),
+)
+
+
+def build_new_module_meshes():
+    for name, build, (width, depth, height) in NEW_MODULES:
+        mesh = ModuleMesh()
+        build(mesh)
+        axes = tuple(zip(*mesh.vertices))
+        bounds = tuple((min(axis), max(axis)) for axis in axes)
+        expected = ((-width / 2, width / 2), (-depth / 2, depth / 2), (0, height))
+        if any(abs(a - b) > 1e-5 for pair, target in zip(bounds, expected) for a, b in zip(pair, target)):
+            raise ValueError(f"{name} bounds {bounds} do not match {expected}")
+        triangles = sum(len(face) - 2 for face in mesh.faces)
+        if not 150 <= triangles <= 750:
+            raise ValueError(f"{name} has {triangles} triangles, expected 150–750")
+        yield name, mesh
 
 
 def build_z01b_layout():
@@ -526,10 +998,152 @@ def build_z01b_layout():
     }
 
 
-def main():
-    clear_scene()
+def build_station_zero_layout():
+    atrium = build_z01b_layout()
+    placements = atrium["placements"]
+    replaced = []
+    side_on = math.pi / 2
+
+    def place(module, x, z, *, y=0.0, rot=0.0, collision=None, **style):
+        item = {"module": module, "x": x, "y": y, "z": z, "rotY": rot}
+        if collision:
+            item["collision"] = collision
+        placements.append({**item, **style})
+
+    def replace(kind, rect, module=None, *, at=None, **settings):
+        x0, z0, x1, z1 = rect
+        replaced.append({"kind": kind, "x0": x0, "z0": z0, "x1": x1, "z1": z1})
+        if module:
+            x, z = at if at is not None else ((x0 + x1 + 1) / 2, (z0 + z1 + 1) / 2)
+            place(module, x, z, collision=kind, **settings)
+
+    # Z-01B is the foundation. Set its north AFC row just inside the atrium
+    # so it borders the retained glazed divider instead of intersecting it.
+    for item in placements:
+        if item.get("collision") == "partition" and item["z"] == 21.5:
+            item["z"] = 22.85
+        elif item.get("module") == "mod_clue_briefcase" and item.get("collision") == "walkable_prop":
+            item["x"] = 48.5
+            item["z"] = 32.7
+    for x0 in (26, 55):
+        for z in (25, 51):
+            replace("pillar", (x0, z, x0 + 1, z))
+    replace("pillar", (41, 28, 41, 28))
+    for x0, z in ((30, 31), (50, 31), (30, 45), (50, 45), (27, 62), (53, 62)):
+        replace("cover", (x0, z, x0 + 2, z))
+
+    # Z-01A ticket lobby, Z-01C security bay, Z-01D shopping and waiting lounge.
+    replace("partition", (38, 11, 44, 13), "mod_ticket_office")
+    for x in (18, 63):
+        replace("pillar", (x, 13, x + 1, 13), "mod_pier_ceramic_2x2")
+    for x in (30.5, 52.5):
+        place("mod_tvm_bank", x, 13.5, collision="partition")
+    place("mod_overhead_sign", 41.5, 19.2, castShadow=False)
+    for x in (16.8, 21.4, 61.7, 66.3):
+        place("mod_afc_turnstile", x, 21.5, collision="partition")
+    replace("cover", (10, 31, 13, 32), "mod_security_xray", at=(11.8, 32.0))
+    replace("cover", (10, 48, 13, 49), "mod_security_xray", at=(12.2, 49.0), rot=math.pi)
+    for z0 in (27, 40):
+        replace("partition", (73, z0, 76, z0 + 5), "mod_vending_kiosk", rot=side_on)
+    for z in (33, 48):
+        replace("cover", (65, z, 67, z), "mod_bench_iron", rot=math.pi if z == 33 else 0)
+    for x, z, angle in ((7.5, 30.0, 0.29), (17.4, 46.2, -0.34),
+                        (70.2, 31.0, 0.62), (69.7, 49.1, -0.45)):
+        place("mod_luggage_cluster", x, z, rot=angle, collision="cover")
+
+    # Z-02 transfer galleries and approach halls.
+    place("mod_transit_arch", 86.5, 74.5, rot=side_on, collision="landmark")
+    for x in (94, 115, 138, 149):
+        for z in (62, 86):
+            replace("pillar", (x, z, x + 1, z), "mod_pier_ceramic_2x2")
+    for x in (101, 141):
+        for z in (69, 79):
+            replace("cover", (x, z, x + 2, z), "mod_industrial_barricade")
+    for x in (115, 128):
+        for z in (56, 92):
+            replace("cover", (x, z, x + 1, z), "mod_bench_iron", rot=math.pi if z == 56 else 0)
+    for x in (89, 154):
+        replace("cover", (x, 73, x + 1, 75), "mod_industrial_barricade", rot=side_on)
+    for x in (107.5, 137.5):
+        for z in (56.5, 94.5):
+            place("mod_transit_arch", x, z, rot=side_on, collision="partition")
+
+    # Z-03 vault racks, archive table, and dispatch deck.
+    place("mod_signal_mast", 92.5, 34.5, collision="landmark")
+    for x in (90, 98):
+        replace("cover", (x, 12, x + 1, 18))
+        for z in (13.65, 17.35):
+            place("mod_server_console", x + 1.0, z, rot=side_on, collision="cover")
+    for x in (112, 131):
+        replace("pillar", (x, 20, x + 1, 20), "mod_pier_ceramic_2x2")
+    for x in (114, 127):
+        replace("cover", (x, 14, x + 3, 15), "mod_server_console")
+    replace("cover", (147, 23, 151, 25), "mod_server_console")
+    replace("cover", (121, 36, 123, 36), "mod_server_console", at=(122.5, 36.1))
+    place("mod_overhead_sign", 122.5, 28.2, castShadow=False)
+
+    # Z-04 transformer hall and Z-05 pressure gallery.
+    place("mod_hv_transformer", 70.5, 84.5, collision="landmark")
+    for x in (18, 40, 62):
+        for z in (94, 124):
+            replace("pillar", (x, z, x + 1, z + 1), "mod_hv_transformer")
+    for x in (31, 49):
+        for z in (102, 117, 134):
+            replace("cover", (x, z, x + 2, z), "mod_industrial_barricade")
+
+    place("mod_industrial_barricade", 92.5, 136.5, rot=side_on, collision="landmark")
+    for x, z in ((102, 113), (121, 113), (140, 113), (113, 136), (129, 136)):
+        replace("cover", (x, z, x + 2, z), "mod_industrial_barricade")
+
+    # Z-06 platform furniture stays 4cm above the main floor. The train
+    # templates are used by the moving train, so only track segments are placed here.
+    for z in (20, 38, 56, 74, 92, 110, 128):
+        replace("pillar", (178, z, 179, z), "mod_platform_pillar", y=0.04)
+    for z in (29, 49, 65, 83, 101, 119, 135):
+        replace("cover", (194, z, 195, z), "mod_boarding_barricade", y=0.04)
+    replace("cover", (182, 103, 194, 103))
+    for x in (183.625, 186.875, 190.125, 193.375):
+        place("mod_boarding_barricade", x, 103.5, y=0.04, collision="cover")
+    for z in (53, 91):
+        replace("partition", (186, z, 186, z + 2), "mod_waiting_shelter", y=0.04)
+    replace("partition", (171, 13, 175, 17), "mod_stationmaster_cabin", y=0.04)
+    place("mod_signal_mast", 172.5, 136.5, y=0.04, collision="landmark")
+    place("mod_signal_mast", 205.6, 11.5, y=0.04, rot=math.pi, collision="landmark")
+    for x, z in ((173.5, 114.5), (174.5, 122.5), (182.5, 133.5)):
+        place("mod_freight_pallet", x, z, y=0.04, collision="cover")
+    for z in (23.5, 63.5, 108.5):
+        place("mod_overhead_sign", 188.5, z, y=0.04, castShadow=False)
+    for z in range(8, 141, 4):
+        place("mod_tactile_strip_4m", 206.3, z, y=0.04, rot=side_on, castShadow=False, outlineThickness=0.0)
+    for z in range(12, 133, 8):
+        place("mod_rail_track_8m", 213.5, z, y=-0.58, castShadow=False, outlineThickness=0.0, creaseLines=False)
+
+    return {
+        "sliceId": "station_zero_full",
+        "kitAsset": "station_zero_kit",
+        "version": 1,
+        "bounds": {"x0": 4, "z0": 4, "x1": 219, "z1": 144},
+        "moduleNames": atrium["moduleNames"] + [name for name, _, _ in NEW_MODULES],
+        "replacedObstacles": replaced,
+        "placements": placements,
+    }
+
+
+def export_kit(module_names):
+    import bpy
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     mat = build_metro_ink_atlases()
     modules = build_all_modules(mat)
+
+    if [module.name for module in modules] != module_names:
+        raise ValueError("GLB object names do not match the layout module order")
+    total_tris = 0
+    for module in modules:
+        module.data.calc_loop_triangles()
+        total_tris += len(module.data.loop_triangles)
+    if total_tris >= 15_000:
+        raise ValueError(f"Metro kit has {total_tris} triangles, budget is below 15000")
 
     OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -540,19 +1154,26 @@ def main():
         export_materials="EXPORT",
     )
 
-    layout = build_z01b_layout()
-    OUT_LAYOUT.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"METRO_KIT_OK modules={len(modules)} total_tris={total_tris} glb_bytes={OUT_GLB.stat().st_size}")
 
-    total_tris = 0
-    for m in modules:
-        m.data.calc_loop_triangles()
-        total_tris += len(m.data.loop_triangles)
 
-    print(
-        f"METRO_KIT_OK modules={len(modules)} total_tris={total_tris} "
-        f"glb_bytes={OUT_GLB.stat().st_size} placements={len(layout['placements'])}"
-    )
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--layouts-only", action="store_true", help="write both JSON layouts without Blender")
+    args = parser.parse_args(argv)
+    atrium = build_z01b_layout()
+    station = build_station_zero_layout()
+    if not args.layouts_only:
+        export_kit(station["moduleNames"])
+    for path, layout in ((OUT_LAYOUT, atrium), (OUT_STATION_LAYOUT, station)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"METRO_LAYOUTS_OK atrium={len(atrium['placements'])} station={len(station['placements'])}")
 
 
 if __name__ == "__main__":
-    main()
+    # Blender owns the arguments up to its optional "--" separator.
+    if "--python" in sys.argv:
+        main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    else:
+        main()

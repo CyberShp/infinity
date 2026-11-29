@@ -449,7 +449,7 @@
         parseEmbedded(resolve, reject);
         return;
       }
-      var fetchUrl = (/^(data:|blob:)/i.test(url) || url.indexOf('?') !== -1) ? url : (url + '?v=7');
+      var fetchUrl = (/^(data:|blob:)/i.test(url) || url.indexOf('?') !== -1) ? url : (url + '?v=8');
       loader.load(
         fetchUrl,
         function (gltf) {
@@ -732,6 +732,47 @@
   /* --------------------------------------------------------------------------
    * 6. Modular 3D Scene Kit Assembler (Z-01B & Reusable Exam Rooms)
    * -------------------------------------------------------------------------- */
+  function moduleLocalBounds(THREE, root) {
+    var bounds = new THREE.Box3();
+    var meshBounds = new THREE.Box3();
+    function visit(node, localToRoot) {
+      if (node.userData._isInkHelper) return;
+      if (node.isMesh && node.geometry) {
+        if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+        bounds.union(meshBounds.copy(node.geometry.boundingBox).applyMatrix4(localToRoot));
+      }
+      node.children.forEach(function (child) {
+        if (child.matrixAutoUpdate) child.updateMatrix();
+        visit(child, new THREE.Matrix4().multiplyMatrices(localToRoot, child.matrix));
+      });
+    }
+    visit(root, new THREE.Matrix4());
+    return bounds;
+  }
+
+  function buildStyledTrainCars(THREE, kitGltf, carCount, carSpacing) {
+    if (!THREE || !kitGltf || !kitGltf.scene || !Number.isInteger(carCount) || carCount < 1) return null;
+    var cars = new THREE.Group();
+    cars.name = 'GhostTrainCars';
+    var prototypes = ['mod_ghost_train_head', 'mod_ghost_train_car'].slice(0, carCount).map(function (name) {
+      var template = kitGltf.scene.getObjectByName(name);
+      if (!template) return null;
+      var proto = template.clone(true);
+      styleHeavyInkHierarchy(THREE, proto, {
+        isActor: false, outlineThickness: 0.014, creaseLines: true, creaseAngle: 24,
+        castShadow: false, receiveShadow: true
+      });
+      return proto;
+    });
+    if (prototypes.some(function (proto) { return !proto; })) return null;
+    for (var i = 0; i < carCount; i++) {
+      var car = prototypes[i === 0 ? 0 : 1].clone(true);
+      car.position.set(0, 0, i === 0 ? 0 : -i * carSpacing);
+      cars.add(car);
+    }
+    return cars;
+  }
+
   function mountModularSceneKit(THREE, parentGroup, kitGltf, layoutData, opts) {
     if (!THREE || !parentGroup || !kitGltf || !kitGltf.scene || !layoutData) return null;
     var cfg = opts || {};
@@ -740,6 +781,8 @@
     kitRoot.name = layoutData.sliceId || 'ModularSceneSlice';
 
     var templateCache = Object.create(null);
+    var localBoundsCache = Object.create(null);
+    var styledPrototypes = new Map();
     function getModuleTemplate(moduleId) {
       if (templateCache[moduleId] !== undefined) return templateCache[moduleId];
       var obj = kitGltf.scene.getObjectByName(moduleId) || null;
@@ -751,6 +794,31 @@
     var byModule = Object.create(null);
     var collisionBounds = [];
     var solidCount = 0;
+    var solidResolved = 0;
+
+    function moduleCollisionBoxes(moduleId, tpl) {
+      if (localBoundsCache[moduleId]) return localBoundsCache[moduleId];
+      var full = moduleLocalBounds(THREE, tpl);
+      if (full.isEmpty()) {
+        localBoundsCache[moduleId] = [];
+        return localBoundsCache[moduleId];
+      }
+      if (moduleId === 'mod_transit_arch') {
+        localBoundsCache[moduleId] = [
+          new THREE.Box3(
+            new THREE.Vector3(full.min.x, full.min.y, full.min.z),
+            new THREE.Vector3(full.min.x + 0.32, full.max.y, full.max.z)
+          ),
+          new THREE.Box3(
+            new THREE.Vector3(full.max.x - 0.32, full.min.y, full.min.z),
+            new THREE.Vector3(full.max.x, full.max.y, full.max.z)
+          )
+        ];
+        return localBoundsCache[moduleId];
+      }
+      localBoundsCache[moduleId] = [full];
+      return localBoundsCache[moduleId];
+    }
 
     for (var i = 0; i < placements.length; i++) {
       var item = placements[i];
@@ -759,7 +827,23 @@
       var tpl = getModuleTemplate(item.module);
       if (!tpl) continue;
 
-      var inst = tpl.clone(true);
+      var style = {
+        isActor: false,
+        outlineThickness: item.outlineThickness !== undefined
+          ? item.outlineThickness : (cfg.outlineThickness !== undefined ? cfg.outlineThickness : 0.013),
+        creaseLines: item.creaseLines !== undefined ? item.creaseLines !== false : cfg.creaseLines !== false,
+        creaseAngle: item.creaseAngle || cfg.creaseAngle || 24,
+        castShadow: item.castShadow !== undefined ? item.castShadow !== false : cfg.castShadow !== false,
+        receiveShadow: true
+      };
+      var styleKey = JSON.stringify([item.module, style.outlineThickness, style.creaseLines, style.creaseAngle, style.castShadow]);
+      var proto = styledPrototypes.get(styleKey);
+      if (!proto) {
+        proto = tpl.clone(true);
+        styleHeavyInkHierarchy(THREE, proto, style);
+        styledPrototypes.set(styleKey, proto);
+      }
+      var inst = proto.clone(true);
       inst.position.set(Number(item.x) || 0, Number(item.y) || 0, Number(item.z) || 0);
       inst.rotation.set(0, Number(item.rotY) || 0, 0);
       var sc = item.scale !== undefined ? Number(item.scale) : 1.0;
@@ -771,23 +855,20 @@
 
       kitRoot.add(inst);
       if (solid) {
-        var box = new THREE.Box3().setFromObject(inst);
-        if (!box.isEmpty()) {
-          collisionBounds.push({
-            minX: box.min.x, minZ: box.min.z, maxX: box.max.x, maxZ: box.max.z,
-            opaque: item.collision === 'pillar' || item.collision === 'landmark'
-          });
+        var localBoxes = moduleCollisionBoxes(item.module, tpl);
+        if (localBoxes.length > 0) {
+          inst.updateMatrix();
+          var isOpaque = item.collision === 'pillar' || (item.collision === 'landmark' && item.module !== 'mod_transit_arch');
+          for (var bi = 0; bi < localBoxes.length; bi++) {
+            var box = localBoxes[bi].clone().applyMatrix4(inst.matrix);
+            collisionBounds.push({
+              minX: box.min.x, minZ: box.min.z, maxX: box.max.x, maxZ: box.max.z,
+              opaque: isOpaque
+            });
+          }
+          solidResolved++;
         }
       }
-
-      styleHeavyInkHierarchy(THREE, inst, {
-        isActor: false,
-        outlineThickness: item.outlineThickness !== undefined ? item.outlineThickness : 0.013,
-        creaseLines: item.creaseLines !== false,
-        creaseAngle: item.creaseAngle || 24,
-        castShadow: item.castShadow !== false,
-        receiveShadow: true
-      });
 
       inst.userData.moduleId = item.module;
       inst.userData.collision = item.collision || 'none';
@@ -801,7 +882,7 @@
       spawnedCount: spawnedCount,
       byModule: byModule,
       collisionBounds: collisionBounds,
-      collisionReady: collisionBounds.length === solidCount,
+      collisionReady: solidResolved === solidCount,
       bounds: layoutData.bounds || null
     };
   }
@@ -821,6 +902,7 @@
     getCachedGlb: getCachedGlb,
     mapLegacyFrameToCanonicalAction: mapLegacyFrameToCanonicalAction,
     createRiggedActorController: createRiggedActorController,
-    mountModularSceneKit: mountModularSceneKit
+    mountModularSceneKit: mountModularSceneKit,
+    buildStyledTrainCars: buildStyledTrainCars
   };
 })(typeof window !== 'undefined' ? window : globalThis);
