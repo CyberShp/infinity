@@ -8,3 +8,14 @@ __pycache__/
 # Raw source assets dropped into assets_inbox (keep README & .gitkeep only)
 assets_inbox/*/*
 !assets_inbox/*/.gitkeep
+
+# Godot local import cache and auto-extracted GLB textures (regenerated via `Godot --headless --import`)
+godot/.godot/
+godot/assets/b2_props/active/*.png
+godot/assets/b2_props/active/*.png.import
+
+# Temporary A/B staging copies, unnormalized cloud downloads, and regenerable procedural PBR textures
+godot/assets/b2_props/blender/
+godot/assets/b2_props/cloud/
+design/b2_platform_assets/models_meta/raw_glbs/
+tools/b2_blender_builders/textures/

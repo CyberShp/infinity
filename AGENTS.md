@@ -16,3 +16,17 @@
   - `node --test sim/world25d/*.test.mjs`
   - `npm run build`
 - For any 3D actor, weapon grip, shader, or scene layout change, inspect `sim/world25d/asset_studio.html` in `28% 细节特写` (`closeup`) via the `browser` subagent and verify the captured PNGs directly with `read_file` before delivery.
+
+## 4. Godot 4.6 B2 Vertical Slice & Asset Pipeline
+- **Engine & Render Backend**: The playable 3D action RPG vertical slice lives in `godot/` and targets Godot 4.6.3 (Metal 4.0 Forward+ on macOS). Run `/Applications/Godot.app/Contents/MacOS/Godot` from the coordinator shell (never inside `codex-worker`'s `sandbox-exec` for GUI/Metal captures).
+- **B2 Architectural & Asset Pipeline**:
+  - Author bespoke architectural props (`C01`–`C11`) from 3-view turnaround sheets (`design/b2_platform_assets/turnarounds/`) and detail crops (`design/b2_platform_assets/crops/`) using Blender 5.2 scripts in `tools/b2_blender_builders/` (or approved TokenHub `hy-3d-3.6` tasks), then promote final `.glb` assets into `godot/assets/b2_props/active/`.
+  - Keep `godot/.godot/`, auto-extracted `.glb` PNGs under `godot/assets/b2_props/active/`, A/B staging copies (`blender/`, `cloud/`), `design/b2_platform_assets/models_meta/raw_glbs/`, and regenerable `tools/b2_blender_builders/textures/` git-ignored; run `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --import` after fresh checkout or asset updates.
+  - Strip all presigned COS URLs (`q-signature=`, `X-Amz-Signature=`) from `design/b2_platform_assets/models_meta/*.json` before committing.
+- **Audio, Capture & Verification Invariants**:
+  - Compute WAV loop endpoints via `SfxSynth.compute_loop_end(wav)` (`roundi(wav.get_length() * float(wav.mix_rate))`) on a duplicated stream so Godot 4.6 QOA-compressed imports loop at the full track duration.
+  - Write capture PNGs and JSON reports through `AtomicFileWriter.write_exclusive_bytes()` (post-close byte-length verification + OS-native exclusive hard-link publish) paired with directory lock files so captures never overwrite existing files.
+  - Zero-disk-mutation Godot guard command:
+    - `/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --script res://tests/test_combat_math.gd`
+  - Visual verification command (inspect all 4 PNGs directly with `read_file` before delivery):
+    - `/Applications/Godot.app/Contents/MacOS/Godot --path godot -- --verify-capture <fresh_output_dir>`

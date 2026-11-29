@@ -1,0 +1,150 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/tools/b2_compare_studio.gd" id="1_studio"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_studio"]
+sky_top_color = Color(0.18, 0.24, 0.32, 1)
+sky_horizon_color = Color(0.41, 0.48, 0.55, 1)
+ground_bottom_color = Color(0.08, 0.10, 0.13, 1)
+ground_horizon_color = Color(0.41, 0.48, 0.55, 1)
+
+[sub_resource type="Sky" id="Sky_studio"]
+sky_material = SubResource("ProceduralSkyMaterial_studio")
+
+[sub_resource type="Environment" id="Environment_studio"]
+background_mode = 1
+background_color = Color(0.075, 0.09, 0.12, 1)
+sky = SubResource("Sky_studio")
+ambient_light_source = 3
+ambient_light_color = Color(0.43, 0.53, 0.66, 1)
+ambient_light_sky_contribution = 0.65
+ambient_light_energy = 0.55
+reflected_light_source = 2
+tonemap_mode = 3
+ssr_enabled = true
+ssr_max_steps = 48
+ssr_fade_in = 0.15
+ssr_fade_out = 1.8
+glow_enabled = true
+glow_intensity = 0.23
+glow_strength = 0.65
+glow_bloom = 0.04
+glow_blend_mode = 1
+
+[sub_resource type="Shader" id="Shader_deck"]
+code = "shader_type spatial;
+
+uniform vec4 deck_color : source_color = vec4(0.16, 0.19, 0.22, 1.0);
+uniform vec4 grid_color : source_color = vec4(0.33, 0.40, 0.45, 1.0);
+varying vec2 deck_xz;
+
+void vertex() {
+	deck_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+}
+
+void fragment() {
+	vec2 pixel_width = max(fwidth(deck_xz), vec2(0.001));
+	vec2 from_grid = abs(fract(deck_xz + 0.5) - 0.5);
+	vec2 line = 1.0 - smoothstep(vec2(0.008), vec2(0.008) + pixel_width, from_grid);
+	float grid = max(line.x, line.y) * (1.0 - smoothstep(0.06, 0.22, length(pixel_width)));
+
+	vec2 chip = floor(deck_xz * 42.0);
+	float grain = fract(sin(dot(chip, vec2(127.1, 311.7))) * 43758.5453);
+	float grain_visibility = 1.0 - smoothstep(0.008, 0.025, length(pixel_width));
+	float moisture = 0.5 + 0.5 * sin(deck_xz.x * 0.7 + cos(deck_xz.y * 1.1));
+	vec3 terrazzo = deck_color.rgb * (0.93 + (grain - 0.45) * 0.34 * grain_visibility);
+	ALBEDO = mix(terrazzo, grid_color.rgb, grid * 0.48);
+	ROUGHNESS = mix(0.76, 0.56, moisture);
+	METALLIC = 0.02;
+}"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_deck"]
+shader = SubResource("Shader_deck")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_deck"]
+size = Vector2(240, 240)
+
+[sub_resource type="Theme" id="Theme_hud"]
+default_font_size = 18
+Label/colors/font_color = Color(0.90, 0.94, 0.97, 1)
+HBoxContainer/constants/separation = 16
+
+[node name="B2CompareStudio" type="Node3D"]
+script = ExtResource("1_studio")
+
+[node name="CaptureViewport" type="SubViewport" parent="."]
+own_world_3d = true
+size = Vector2i(1600, 900)
+render_target_update_mode = 4
+msaa_3d = 2
+mesh_lod_threshold = 0.0
+
+[node name="StationLight" type="WorldEnvironment" parent="CaptureViewport"]
+environment = SubResource("Environment_studio")
+
+[node name="Key" type="DirectionalLight3D" parent="CaptureViewport"]
+rotation = Vector3(-0.7853982, -0.5235988, 0)
+light_color = Color(0.93, 0.96, 1, 1)
+light_energy = 1.55
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Rim" type="DirectionalLight3D" parent="CaptureViewport"]
+rotation = Vector3(-0.62, 2.5307274, 0)
+light_color = Color(0.42, 0.78, 0.94, 1)
+light_energy = 0.52
+
+[node name="WetTerrazzo" type="MeshInstance3D" parent="CaptureViewport"]
+material_override = SubResource("ShaderMaterial_deck")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_deck")
+
+[node name="Stage" type="Node3D" parent="CaptureViewport"]
+
+[node name="StudioCamera" type="Camera3D" parent="CaptureViewport"]
+position = Vector3(0, 3, 9)
+rotation = Vector3(-0.25, 0, 0)
+current = true
+near = 0.05
+far = 160.0
+
+[node name="HUD" type="CanvasLayer" parent="CaptureViewport"]
+
+[node name="Header" type="ColorRect" parent="CaptureViewport/HUD"]
+anchor_right = 1.0
+offset_bottom = 62.0
+mouse_filter = 2
+color = Color(0.025, 0.035, 0.046, 0.96)
+theme = SubResource("Theme_hud")
+
+[node name="Titles" type="HBoxContainer" parent="CaptureViewport/HUD/Header"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_right = -24.0
+mouse_filter = 2
+
+[node name="Blender" type="Label" parent="CaptureViewport/HUD/Header/Titles"]
+size_flags_horizontal = 3
+vertical_alignment = 1
+clip_text = true
+
+[node name="Prop" type="Label" parent="CaptureViewport/HUD/Header/Titles"]
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.18
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+
+[node name="Cloud" type="Label" parent="CaptureViewport/HUD/Header/Titles"]
+size_flags_horizontal = 3
+horizontal_alignment = 2
+vertical_alignment = 1
+clip_text = true
+
+[node name="Preview" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5

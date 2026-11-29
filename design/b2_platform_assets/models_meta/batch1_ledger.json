@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "tasks": {
+    "C05_overhead_sign": {
+      "id": "C05_overhead_sign",
+      "model": "hy-3d-3.6",
+      "task_id": "1518601628516655104",
+      "status": "completed",
+      "submitted_at": "2026-11-29T13:00:42.610Z",
+      "raw_glb": "/Volumes/Media/infinity/godot/assets/b2_props/cloud/C05_overhead_sign_raw.glb",
+      "glb_bytes": 13518752,
+      "preview_path": "/Volumes/Media/infinity/design/b2_platform_assets/models_meta/C05_overhead_sign_preview.png",
+      "completed_at": "2026-11-29T13:04:42.123Z"
+    },
+    "C02_platform_column": {
+      "id": "C02_platform_column",
+      "model": "hy-3d-3.6",
+      "task_id": "1518601629456154624",
+      "status": "completed",
+      "submitted_at": "2026-11-29T13:00:42.841Z",
+      "raw_glb": "/Volumes/Media/infinity/godot/assets/b2_props/cloud/C02_platform_column_raw.glb",
+      "glb_bytes": 14141724,
+      "preview_path": "/Volumes/Media/infinity/design/b2_platform_assets/models_meta/C02_platform_column_preview.png",
+      "completed_at": "2026-11-29T13:04:17.568Z"
+    },
+    "C03_subway_track": {
+      "id": "C03_subway_track",
+      "model": "hy-3d-3.6",
+      "task_id": "1518601629397450752",
+      "status": "completed",
+      "submitted_at": "2026-11-29T13:00:42.869Z",
+      "raw_glb": "/Volumes/Media/infinity/godot/assets/b2_props/cloud/C03_subway_track_raw.glb",
+      "glb_bytes": 14945600,
+      "preview_path": "/Volumes/Media/infinity/design/b2_platform_assets/models_meta/C03_subway_track_preview.png",
+      "completed_at": "2026-11-29T13:05:00.116Z"
+    },
+    "C06_metro_train_head": {
+      "id": "C06_metro_train_head",
+      "model": "hy-3d-3.6",
+      "task_id": "1518602916956504064",
+      "status": "completed",
+      "submitted_at": "2026-11-29T13:05:49.795Z",
+      "raw_glb": "/Volumes/Media/infinity/godot/assets/b2_props/cloud/C06_metro_train_head_raw.glb",
+      "glb_bytes": 14280592,
+      "preview_path": "/Volumes/Media/infinity/design/b2_platform_assets/models_meta/C06_metro_train_head_preview.png",
+      "completed_at": "2026-11-29T13:08:49.341Z"
+    },
+    "C04_iron_bench": {
+      "id": "C04_iron_bench",
+      "model": "hy-3d-3.6",
+      "task_id": "1518602919187881984",
+      "status": "completed",
+      "submitted_at": "2026-11-29T13:05:50.386Z",
+      "raw_glb": "/Volumes/Media/infinity/godot/assets/b2_props/cloud/C04_iron_bench_raw.glb",
+      "glb_bytes": 20687668,
+      "preview_path": "/Volumes/Media/infinity/design/b2_platform_assets/models_meta/C04_iron_bench_preview.png",
+      "completed_at": "2026-11-29T13:10:17.199Z"
+    },
+    "C01_screen_door": {
+      "id": "C01_screen_door",
+      "model": "hy-3d-3.6",
+      "task_id": "1518602920932556800",
+      "status": "completed",
+      "submitted_at": "2026-11-29T13:05:50.828Z",
+      "raw_glb": "/Volumes/Media/infinity/godot/assets/b2_props/cloud/C01_screen_door_raw.glb",
+      "glb_bytes": 20857848,
+      "preview_path": "/Volumes/Media/infinity/design/b2_platform_assets/models_meta/C01_screen_door_preview.png",
+      "completed_at": "2026-11-29T13:11:26.340Z"
+    }
+  }
+}
