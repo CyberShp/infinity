@@ -22,7 +22,8 @@ function parseGlbJsonChunk(relPath) {
 function loadClassicRuntime() {
   const sandbox = {
     Math, Number, String, Object, Array, Boolean, Promise, JSON,
-    Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array,
+    ArrayBuffer, Float32Array, Uint8Array, Uint16Array, Uint32Array, Int32Array,
+    Blob, URL, TextDecoder, atob,
     console, Set, Map, WeakMap, RegExp, parseInt, parseFloat, isNaN, isFinite,
     setTimeout, clearTimeout
   };
@@ -57,6 +58,8 @@ function loadClassicRuntime() {
 const runtime = loadClassicRuntime();
 const { THREE } = runtime;
 const { HeavyInk3D, ASSETS, StationMap, SceneArchitect, World25D } = runtime.INFINITY;
+const kitPath = 'sim/assets/kits/z01b_metro_kit.glb';
+const stationLayout = JSON.parse(fs.readFileSync('sim/assets/kits/station_zero_layout.json', 'utf8'));
 
 test('Three.js r147 offline GLTFLoader, SkeletonUtils & HeavyInk3D attach cleanly in classic non-module mode', () => {
   assert.equal(typeof THREE.GLTFLoader, 'function');
@@ -70,7 +73,7 @@ test('GLB Binary Guard: player_male_48h, boss_inspector, weapons_pack & z01b_met
   const playerGlb = parseGlbJsonChunk('sim/assets/models/player_male_48h.glb');
   const bossGlb = parseGlbJsonChunk('sim/assets/models/boss_inspector.glb');
   const weaponsGlb = parseGlbJsonChunk('sim/assets/models/weapons_pack.glb');
-  const kitGlb = parseGlbJsonChunk('sim/assets/kits/z01b_metro_kit.glb');
+  const kitGlb = parseGlbJsonChunk(kitPath);
 
   // 1. Both actors must be true high-res cloud-rigged SkinnedMeshes (>=20k verts) with 23 humanoid joints + RightHandSocket/LeftHandSocket & all 10 NLA clips
   for (const [label, glb] of [['player', playerGlb], ['inspector', bossGlb]]) {
@@ -110,13 +113,26 @@ test('GLB Binary Guard: player_male_48h, boss_inspector, weapons_pack & z01b_met
     assert.ok(weaponNodes.has(nodeName), `weapons_pack.glb missing ${nodeName}`);
   }
 
-  // 3. Z-01B Metro Kit must expose all 12 modular architectural & prop pieces
-  const layoutDisk = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'sim/assets/kits/z01b_layout.json'), 'utf8'));
-  const kitNodes = new Set((kitGlb.nodes || []).map((n) => n.name));
-  assert.equal(layoutDisk.moduleNames.length, 12);
-  for (const modName of layoutDisk.moduleNames) {
-    assert.ok(kitNodes.has(modName), `z01b_metro_kit.glb missing module: ${modName}`);
+  // 3. Full station and Z-01B share one textured, low-poly GLB.
+  const kitNodes = kitGlb.nodes.filter(node => node.name.startsWith('mod_'));
+  assert.equal(stationLayout.moduleNames.length, 28);
+  assert.deepEqual(kitNodes.map(node => node.name).sort(), [...stationLayout.moduleNames].sort());
+  let triangles = 0;
+  for (const mesh of kitGlb.meshes) {
+    for (const primitive of mesh.primitives) {
+      assert.equal(primitive.mode ?? 4, 4);
+      const pos = kitGlb.accessors[primitive.attributes.POSITION];
+      const normal = kitGlb.accessors[primitive.attributes.NORMAL];
+      const uv = kitGlb.accessors[primitive.attributes.TEXCOORD_0];
+      assert.ok(pos && pos.type === 'VEC3' && pos.count > 0);
+      assert.ok(normal && normal.type === 'VEC3' && normal.count === pos.count);
+      assert.ok(uv && uv.type === 'VEC2' && uv.count === pos.count);
+      const indexCount = primitive.indices === undefined ? pos.count : kitGlb.accessors[primitive.indices].count;
+      assert.equal(indexCount % 3, 0);
+      triangles += indexCount / 3;
+    }
   }
+  assert.ok(triangles > 0 && triangles < 15000, `Kit uses ${triangles} triangles`);
 
   // 4. Forbid hand-cut 2D diorama occluder residue in sim/assets/scenes
   const sceneFiles = fs.readdirSync(path.resolve(process.cwd(), 'sim/assets/scenes'));
@@ -271,6 +287,197 @@ test('Mounted Z-01B modules replace fallback collision and preserve spawn cleara
   assert.equal(from.z, 64.5);
 });
 
+function makeStationSession(THREE, mapApi) {
+  return {
+    THREE, mapApi, scene: new THREE.Scene(), _dummy: new THREE.Object3D(),
+    getTileTex: () => new THREE.Texture(),
+    trackGeo: value => value, trackMat: value => value, trackTex: value => value
+  };
+}
+
+test('Full station layout and GLB resolve from the asset manifest and embedded bundle', async () => {
+  assert.equal(stationLayout.placements.length, 181);
+  assert.equal(stationLayout.replacedObstacles.length, 81);
+  const urls = ASSETS.getSceneKitUrls('station_zero_kit');
+  assert.equal(urls.glb, ASSETS.getSceneKitUrls('z01b_metro_kit').glb);
+  assert.equal(urls.glb, kitPath);
+  assert.equal(urls.layout, 'sim/assets/kits/station_zero_layout.json');
+  assert.deepEqual(JSON.parse(JSON.stringify(SceneArchitect.STATION_ZERO_MODULAR_LAYOUT)), stationLayout);
+  const bundle = fs.readFileSync('sim/assets/bundles/heavy_ink_embedded_assets.js', 'utf8');
+  assert.equal([...bundle.matchAll(/["']z01b_metro_kit\.glb["']\s*:/g)].length, 1);
+  assert.deepEqual(Buffer.from(runtime.INFINITY.EMBEDDED_GLB_B64['z01b_metro_kit.glb'], 'base64'), fs.readFileSync(kitPath));
+  const offline = await HeavyInk3D.loadSceneLayout('station_zero_kit', urls.layout);
+  assert.equal(offline, runtime.INFINITY.EMBEDDED_SCENE_LAYOUTS.station_zero_kit);
+});
+
+test('Module instances share ink resources by style and use only unstyled geometry for collision', () => {
+  const kit = new THREE.Group();
+  const template = new THREE.Group();
+  template.name = 'module';
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshStandardMaterial());
+  mesh.position.x = 1;
+  template.add(mesh);
+  kit.add(template);
+  const inkHelper = new THREE.Mesh(new THREE.BoxGeometry(200, 200, 200), new THREE.MeshBasicMaterial());
+  inkHelper.userData._isInkHelper = true;
+  template.add(inkHelper);
+
+  const placement = { module: 'module', collision: 'pillar', x: 10, z: 20, rotY: Math.PI / 2, sx: 2, sz: 0.5 };
+  const mounted = HeavyInk3D.mountModularSceneKit(THREE, new THREE.Group(), { scene: kit }, {
+    placements: [placement, { ...placement }, { ...placement, outlineThickness: 0.8, castShadow: false }]
+  });
+  const [a, b, c] = mounted.group.children.map(instance => instance.children[0]);
+  assert.equal(a.material, b.material);
+  assert.equal(a.children[0].geometry, b.children[0].geometry);
+  assert.notEqual(a.material, c.material);
+  assert.notEqual(a.children[0].material, c.children[0].material);
+  assert.equal(c.castShadow, false);
+  assert.equal(mesh.children.length, 0, 'styling leaves the template untouched');
+  for (const box of mounted.collisionBounds) {
+    for (const [key, expected] of Object.entries({ minX: 9, maxX: 11, minZ: 16, maxZ: 20 })) {
+      assert.ok(Math.abs(box[key] - expected) < 1e-8, key);
+    }
+  }
+});
+
+test('Full station replaces the geometry and collision for all three obstacle kinds and keeps all navigation goals reachable', async () => {
+  const { INFINITY, THREE } = loadClassicRuntime();
+  const { SceneArchitect, StationMap, HeavyInk3D, World25D, ASSETS } = INFINITY;
+  // Use the real GLTFLoader and mesh buffers. Only image decoding needs a browser.
+  THREE.TextureLoader.prototype.load = function (_url, onLoad) {
+    const texture = new THREE.Texture();
+    queueMicrotask(() => onLoad(texture));
+    return texture;
+  };
+  const kit = fs.readFileSync(kitPath);
+  const kitGltf = await new Promise((resolve, reject) => {
+    new THREE.GLTFLoader().parse(Uint8Array.from(kit).buffer, '', resolve, reject);
+  });
+  let finishLoad;
+  const pendingKit = new Promise(resolve => { finishLoad = resolve; });
+  const requestedGlbs = [];
+  HeavyInk3D.loadGlb = (_THREE, url) => {
+    requestedGlbs.push(url);
+    return pendingKit;
+  };
+  const session = makeStationSession(THREE, StationMap);
+  const replaced = { pillar: new Set(), cover: new Set(), partition: new Set() };
+  const originalMask = StationMap.getPillarMask();
+  for (const rect of stationLayout.replacedObstacles) {
+    for (let z = rect.z0; z <= rect.z1; z++) {
+      for (let x = rect.x0; x <= rect.x1; x++) {
+        if (originalMask[z][x] === ({ pillar: 1, cover: 2, partition: 3 })[rect.kind]) replaced[rect.kind].add(`${x},${z}`);
+      }
+    }
+  }
+
+  SceneArchitect.buildStation(session);
+  const train = SceneArchitect.buildGhostTrain(session);
+  const matrix = new THREE.Matrix4();
+  const replacedInstances = [];
+  const partitionRails = new Map();
+  for (const mesh of session.scene.children.filter(child => child.isInstancedMesh)) {
+    if (mesh.geometry.type === 'PlaneGeometry' && mesh.geometry.parameters.width !== 1.85) continue;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      const [x, y, z] = matrix.elements.slice(12, 15);
+      // Structural obstacle pieces are positioned at tile centers, above the floor.
+      if (y < 0.01 || x % 1 !== 0.5 || z % 1 !== 0.5) continue;
+      const tile = `${Math.floor(x)},${Math.floor(z)}`;
+      const kind = Object.keys(replaced).find(key => replaced[key].has(tile));
+      if (kind && y < 3.3) {
+        replacedInstances.push({ mesh, i, kind });
+        if (kind === 'partition' && mesh.geometry.parameters?.width === 1.02 && mesh.geometry.parameters.height === 0.12) {
+          partitionRails.set(tile, (partitionRails.get(tile) || 0) + 1);
+        }
+      }
+    }
+  }
+  assert.equal(session._stationZeroFallbackHidden, undefined);
+  // Simulate player walking into an asynchronous GLB turnstile/partition pinch pocket before GLB resolves
+  session.player = { id: 'player', x: 47.68, z: 22.425, vis: { group: new THREE.Group() } };
+  assert.equal(session.mapApi.isWalkable(session.player.x, session.player.z), true);
+  assert.equal(train.z, -72);
+  assert.equal(train.speed, 0);
+  assert.equal(train.light.parent, train.group);
+  assert.ok(train.group.children.some(child => child.geometry?.type === 'ConeGeometry'));
+  assert.deepEqual(requestedGlbs, Array(2).fill(ASSETS.getSceneKitUrls('station_zero_kit').glb));
+  finishLoad(kitGltf);
+  await new Promise(setImmediate);
+
+  const mounted = session._stationZeroKitMounted;
+  assert.equal(mounted?.spawnedCount, 181);
+  assert.equal(mounted.collisionBounds.length, 120);
+  assert.equal(session._stationZeroFallbackHidden, true);
+  assert.equal(session._z01bFallbackHidden, true);
+  const map = session.mapApi;
+  assert.equal(map.isWalkable(session.player.x, session.player.z), true);
+  assert.equal(map.resolveCircleWallCollision(session.player.x, session.player.z, 0.42).hit, false);
+  const escapeStep = World25D.resolveSweptMovement(map, session.player.x, session.player.z, session.player.x, session.player.z + 1.0, 0.42);
+  assert.ok(Math.hypot(escapeStep.x - session.player.x, escapeStep.z - session.player.z) > 0.5, 'relocated player moves freely after async GLB mount');
+
+  // Portal arch opening stays passable along z=74.5 while side posts block off-center collisions
+  const archOpen = World25D.resolveSweptMovement(map, 85.5, 74.5, 87.5, 74.5, 0.38);
+  assert.equal(archOpen.hit, false, 'mod_transit_arch doorway opening must remain walkable');
+  const archPost = World25D.resolveSweptMovement(map, 85.5, 73.85, 87.5, 73.85, 0.38);
+  assert.equal(archPost.hit, true, 'mod_transit_arch steel side post must collide');
+  const mask = map.getPillarMask();
+  assert.equal(partitionRails.size, replaced.partition.size);
+  assert.ok([...partitionRails.values()].every(count => count === 2));
+  for (const [kind, tiles] of Object.entries(replaced)) {
+    assert.ok(tiles.size > 0, kind);
+    assert.ok(replacedInstances.some(instance => instance.kind === kind), kind);
+    for (const tile of tiles) {
+      const [x, z] = tile.split(',').map(Number);
+      assert.equal(mask[z][x], 0, `${kind} at ${tile}`);
+      assert.equal(map.getGrid()[z][x], x >= 168 && x < 207 ? 2 : 0, tile);
+    }
+  }
+  for (const { mesh, i, kind } of replacedInstances) {
+    mesh.getMatrixAt(i, matrix);
+    assert.equal(matrix.elements[0], 0, `${kind} instance ${i} should be hidden`);
+    assert.equal(matrix.elements[5], 0, `${kind} instance ${i} should be hidden`);
+    assert.equal(matrix.elements[10], 0, `${kind} instance ${i} should be hidden`);
+  }
+
+  const start = { x: 41.5, z: 37.5 };
+  assert.equal(map.resolveCircleWallCollision(start.x, start.z, 0.42).hit, false);
+  const zones = Object.keys(map.ZONES);
+  const subZones = map.getSubZones();
+  const interactables = map.getInteractables();
+  assert.equal(zones.length, 6);
+  assert.equal(subZones.length, 24);
+  assert.equal(interactables.length, 9);
+  const goals = [
+    ...zones.map(id => ({ id, ...map.getZoneCenter(id) })),
+    ...subZones.map(zone => ({ id: zone.id, x: zone.cx + 0.5, z: zone.cz + 0.5 })),
+    ...interactables
+  ];
+  for (const goal of goals) {
+    assert.equal(map.isWalkable(goal.x, goal.z), true, goal.id);
+    const path = map.findPath(start.x, start.z, goal.x, goal.z);
+    assert.ok(path.length > 0, goal.id);
+    assert.ok(Math.hypot(path.at(-1).x - goal.x, path.at(-1).z - goal.z) < 1e-8, goal.id);
+  }
+  let from = start;
+  const bossPlatform = { x: 188.5, z: 74.5 };
+  for (const next of map.findPath(start.x, start.z, bossPlatform.x, bossPlatform.z)) {
+    const sweep = World25D.resolveSweptMovement(map, from.x, from.z, next.x, next.z, 0.42);
+    assert.equal(sweep.hit, false, `snag from (${from.x}, ${from.z}) to (${next.x}, ${next.z})`);
+    assert.ok(Math.hypot(sweep.x - next.x, sweep.z - next.z) < 1e-8);
+    from = sweep;
+  }
+  assert.ok(Math.hypot(from.x - bossPlatform.x, from.z - bossPlatform.z) < 1e-8);
+
+  const cars = train.group.getObjectByName('GhostTrainCars');
+  assert.ok(cars);
+  assert.deepEqual(Array.from(cars.children, car => car.name), ['mod_ghost_train_head', ...Array(9).fill('mod_ghost_train_car')]);
+  cars.children.forEach((car, i) => assert.equal(car.position.z, i === 0 ? 0 : -i * 6.75));
+  assert.equal(cars.children[1].material, cars.children[2].material, 'trailers share styled materials');
+  assert.equal(cars.children[1].children[0].geometry, cars.children[2].children[0].geometry, 'trailers share ink geometry');
+  assert.equal(cars.parent.children.length, 1, 'fallback cars were removed');
+});
+
 test('Regression Guards: inbox stem/overwrite collision abort, server allowlist, file:// embedded GLB loader, RightHandSocket, aimYaw & shader', async () => {
   const crypto = await import('node:crypto');
 
@@ -381,8 +588,8 @@ print("COLLISION_AND_OVERWRITE_GUARDS_OK")
   assert.ok(engSrc.includes('!canHalfFloat') && engSrc.includes('rtOpts.samples = 4'),
     'Half-float render targets must keep samples=0 to avoid incomplete multisample RGBA16F framebuffers');
   const archSrc = fs.readFileSync(path.resolve(process.cwd(), 'sim/world25d/scene_architect.js'), 'utf8');
-  assert.ok(archSrc.includes('session._hideZ01BFallbackObstacles(mounted.collisionBounds)') && archSrc.includes('mounted && mounted.spawnedCount > 0'),
-    'Z-01B fallback obstacles must stay visible until GLB kit mounts');
+  assert.ok(archSrc.includes('session._hideReplacedFallbackObstacles(layout, mounted.collisionBounds)') && archSrc.includes('!mounted.collisionReady'),
+    'Fallback obstacles must stay visible until the GLB kit provides collision bounds');
 
   // 6. Clock Totem at (41.5, 28.5) blocks movement through its plinth while outer bench aisle stays walkable
   const totemSweep = World25D.resolveSweptMovement(StationMap, 41.5, 30.2, 41.5, 27.0, 0.42);

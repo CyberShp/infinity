@@ -148,6 +148,10 @@
     z01b_metro_kit: {
       glb: 'assets/kits/z01b_metro_kit.glb',
       layout: 'assets/kits/z01b_layout.json'
+    },
+    station_zero_kit: {
+      glb: 'assets/kits/z01b_metro_kit.glb',
+      layout: 'assets/kits/station_zero_layout.json'
     }
   };
 

@@ -641,7 +641,7 @@
       var dx = cx - Math.max(minX, Math.min(maxX, cx));
       var dz = cz - Math.max(minZ, Math.min(maxZ, cz));
       var distSq = dx * dx + dz * dz;
-      if (distSq >= r2) return;
+      if (distSq >= r2) return false;
       hit = true;
       moved = true;
       if (distSq > 1e-8) {
@@ -660,6 +660,44 @@
         else if (minD === dTop) cz = minZ - r;
         else cz = maxZ + r;
       }
+      return true;
+    }
+
+    function pushFromModularBounds() {
+      var lastIndex = -1;
+      var pushed;
+      do {
+        var nearby = null;
+        var x0 = Math.max(0, Math.floor(cx - r) - 1);
+        var x1 = Math.min(GRID_W - 1, Math.floor(cx + r) + 1);
+        var z0 = Math.max(0, Math.floor(cz - r) - 1);
+        var z1 = Math.min(GRID_H - 1, Math.floor(cz + r) + 1);
+        for (var z = z0; z <= z1; z++) {
+          for (var x = x0; x <= x1; x++) {
+            var obstacles = modular.obstaclesAt(x, z);
+            for (var j = 0; j < obstacles.length; j++) {
+              var candidate = obstacles[j];
+              if (modular.boxOrder.get(candidate) <= lastIndex) continue;
+              if (!nearby) nearby = new Set();
+              nearby.add(candidate);
+            }
+          }
+        }
+        if (!nearby) return;
+        var ordered = Array.from(nearby).sort(function (a, b) {
+          return modular.boxOrder.get(a) - modular.boxOrder.get(b);
+        });
+        pushed = false;
+        for (var i = 0; i < ordered.length; i++) {
+          var box = ordered[i];
+          if (pushFromBounds(box.minX, box.minZ, box.maxX, box.maxZ)) {
+            // A push can expose a new neighbor. Resume at the next box in layout order.
+            lastIndex = modular.boxOrder.get(box);
+            pushed = true;
+            break;
+          }
+        }
+      } while (pushed);
     }
 
     for (var pass = 0; pass < 3; pass++) {
@@ -676,12 +714,7 @@
           pushFromBounds(gx, gz, gx + 1, gz + 1);
         }
       }
-      if (modular) {
-        for (var i = 0; i < modular.boxes.length; i++) {
-          var box = modular.boxes[i];
-          pushFromBounds(box.minX, box.minZ, box.maxX, box.maxZ);
-        }
-      }
+      if (modular) pushFromModularBounds();
       if (!moved) break;
     }
 
@@ -1044,13 +1077,16 @@
     var activeMask = pillarMask.map(function (row) { return row.slice(); });
     replacedTiles.forEach(function (tile) {
       var x = tile.gx, z = tile.gz;
-      if (activeGrid[z][x] === T_WALL && activeMask[z][x] === (tile.isCover ? 2 : 1)) {
-        activeGrid[z][x] = T_FLOOR;
+      var expectedMask = tile.isPartition ? 3 : (tile.isCover ? 2 : 1);
+      if (activeGrid[z][x] === T_WALL && activeMask[z][x] === expectedMask) {
+        activeGrid[z][x] = x >= PLATFORM_START_X && x < HAZARD_X ? T_PLATFORM : T_FLOOR;
         activeMask[z][x] = 0;
       }
     });
     var byCell = new Map();
-    boxes.forEach(function (box) {
+    var boxOrder = new Map();
+    boxes.forEach(function (box, i) {
+      boxOrder.set(box, i);
       // Index adjacent cells for navigation edges and their clearance radius.
       for (var z = Math.max(0, Math.floor(box.minZ) - 1); z <= Math.min(GRID_H - 1, Math.floor(box.maxZ) + 1); z++) {
         for (var x = Math.max(0, Math.floor(box.minX) - 1); x <= Math.min(GRID_W - 1, Math.floor(box.maxX) + 1); x++) {
@@ -1065,6 +1101,7 @@
       grid: activeGrid,
       pillarMask: activeMask,
       boxes: boxes,
+      boxOrder: boxOrder,
       obstaclesAt: function (x, z) { return byCell.get(z * GRID_W + x) || empty; }
     };
     modular.wallPenalty = buildWallPenalty(modular);

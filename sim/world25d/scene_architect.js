@@ -547,85 +547,6 @@
     return tex;
   }
 
-  function createSwitchgearFaceTexture(THREE, session) {
-    var W = 256, H = 512;
-    var c = makeCanvas(W, H);
-    var ctx = c.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#1b2432';
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#070a0f';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(4, 4, W - 8, H - 8);
-
-      // Top louver vents
-      ctx.fillStyle = '#0c1118';
-      for (var vy = 22; vy < 92; vy += 14) {
-        ctx.fillRect(24, vy, W - 48, 7);
-      }
-
-      // 3 Analog Voltmeter Dials
-      for (var mi = 0; mi < 3; mi++) {
-        var mx = 48 + mi * 80;
-        ctx.fillStyle = '#0d1520';
-        ctx.fillRect(mx - 28, 114, 56, 52);
-        ctx.strokeStyle = '#6e9eff';
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(mx - 28, 114, 56, 52);
-        ctx.strokeStyle = '#d4e8ff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(mx, 156, 20, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-        ctx.strokeStyle = mi === 1 ? '#ffaa3b' : '#5ce8c8';
-        ctx.beginPath();
-        ctx.moveTo(mx, 156);
-        ctx.lineTo(mx + (mi - 1) * 12, 132);
-        ctx.stroke();
-      }
-
-      // High-voltage warning triangle plate
-      ctx.fillStyle = '#e0a234';
-      ctx.beginPath();
-      ctx.moveTo(W * 0.5, 198);
-      ctx.lineTo(W * 0.5 + 38, 260);
-      ctx.lineTo(W * 0.5 - 38, 260);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#070a0f';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.fillStyle = '#070a0f';
-      ctx.font = 'bold 34px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('⚡', W * 0.5, 250);
-
-      // Indicator lamps (blue/green/amber)
-      var lampCols = ['#5ce8c8', '#6e9eff', '#ffaa3b', '#5ce8c8'];
-      for (var li = 0; li < 4; li++) {
-        ctx.fillStyle = lampCols[li];
-        ctx.beginPath();
-        ctx.arc(46 + li * 54, 296, 10, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Heavy rotary breaker handle & lower panel door
-      ctx.strokeStyle = '#0c1118';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(20, 326, W - 40, 162);
-      ctx.fillStyle = '#2d3b4e';
-      ctx.fillRect(W * 0.5 - 12, 360, 24, 72);
-      ctx.fillStyle = '#c88c38';
-      ctx.fillRect(W * 0.5 - 24, 386, 48, 16);
-    }
-    var tex = session.trackTex(new THREE.CanvasTexture(c));
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
   function createFloorGrateTexture(THREE, session, accentCss) {
     var W = 256, H = 256;
     var c = makeCanvas(W, H);
@@ -695,48 +616,6 @@
       ctx.lineTo(394, 106);
       ctx.closePath();
       ctx.fill();
-    }
-    var tex = session.trackTex(new THREE.CanvasTexture(c));
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  function createTrackMapTableTexture(THREE, session) {
-    var W = 512, H = 256;
-    var c = makeCanvas(W, H);
-    var ctx = c.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#081a17';
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(82, 196, 162, 0.22)';
-      ctx.lineWidth = 1.5;
-      for (var gx = 16; gx < W; gx += 24) {
-        ctx.beginPath(); ctx.moveTo(gx, 8); ctx.lineTo(gx, H - 8); ctx.stroke();
-      }
-      for (var gy = 16; gy < H; gy += 24) {
-        ctx.beginPath(); ctx.moveTo(8, gy); ctx.lineTo(W - 8, gy); ctx.stroke();
-      }
-      // Luminous track interlock lines
-      ctx.strokeStyle = '#52c4a2';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(34, 88); ctx.lineTo(476, 88);
-      ctx.moveTo(34, 168); ctx.lineTo(476, 168);
-      ctx.moveTo(156, 88); ctx.lineTo(224, 168);
-      ctx.moveTo(316, 168); ctx.lineTo(384, 88);
-      ctx.stroke();
-      // Amber locked switch nodes
-      ctx.fillStyle = '#ffaa3b';
-      var pts = [[156, 88], [224, 168], [316, 168], [384, 88]];
-      for (var pi = 0; pi < pts.length; pi++) {
-        ctx.beginPath(); ctx.arc(pts[pi][0], pts[pi][1], 9, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.fillStyle = '#9cf5d8';
-      ctx.font = 'bold 20px "JetBrains Mono",monospace';
-      ctx.fillText('DISPATCH ARCHIVE // TRACK INTERLOCK BLUEPRINT', 26, 36);
     }
     var tex = session.trackTex(new THREE.CanvasTexture(c));
     tex.minFilter = THREE.LinearFilter;
@@ -1431,6 +1310,7 @@
     var gridH = mapApi.GRID_H || 152;
     var grid = (typeof mapApi.getGrid === 'function' ? mapApi.getGrid() : null) || [];
     var walls = (typeof mapApi.getWalls === 'function' ? mapApi.getWalls() : null) || [];
+    var pillarMask = typeof mapApi.getPillarMask === 'function' ? mapApi.getPillarMask() : null;
     var dummy = session._dummy;
 
     function readCell(gx, gz) {
@@ -1446,8 +1326,13 @@
       for (var gx = 0; gx < gridW; gx++) {
         var cell = readCell(gx, gz);
         if (cell === 1) {
-          if (walls.length === 0) {
-            wallTileMap[gx + ',' + gz] = { gx: gx, gz: gz, neon: false, h: WALL_HEIGHT, isPillar: false, isCover: false };
+          var kind = pillarMask && pillarMask[gz] && pillarMask[gz][gx];
+          if (kind || walls.length === 0) {
+            wallTileMap[gx + ',' + gz] = {
+              gx: gx, gz: gz, neon: false,
+              h: kind === 1 ? 2.6 : kind === 2 ? 1.25 : kind === 3 ? 2.35 : WALL_HEIGHT,
+              isPillar: kind === 1, isCover: kind === 2, isPartition: kind === 3
+            };
           }
         } else {
           var bKey = (cell === 2 || cell === 3 || cell === 4) ? cell : 0;
@@ -1497,6 +1382,15 @@
         }
       }
     }
+
+    // Obstacle tiles still need a floor when a narrower kit module replaces their fallback.
+    Object.keys(wallTileMap).forEach(function (key) {
+      var tile = wallTileMap[key];
+      if ((tile.isPillar || tile.isCover || tile.isPartition) && readCell(tile.gx, tile.gz) === 1) {
+        var floorType = tile.gx >= PLATFORM_START_X && tile.gx < (mapApi.HAZARD_X || 207) ? 2 : 0;
+        floorBuckets[floorType].push(tile);
+      }
+    });
 
     var spritesApi = INFINITY.PixelSprites || null;
     function getNormal(name) {
@@ -1867,8 +1761,9 @@
         concreteWalls.push(wt);
       }
     }
-    var z01bPillarMeshes = null;
-    var z01bCoverMeshes = null;
+    var pillarMeshes = [];
+    var partitionMeshes = [];
+    var coverMeshes = [];
 
     var ZONE_ACCENT_HEX = {
       concourse:  0x68c8de,
@@ -2088,7 +1983,7 @@
       pAo.instanceMatrix.needsUpdate = true;
       if (pRing.instanceColor) pRing.instanceColor.needsUpdate = true;
       session.scene.add(pMesh, pPlinth, pInkCollar, pBand, pRing, pCap, pAo);
-      z01bPillarMeshes = [pMesh, pPlinth, pInkCollar, pBand, pRing, pCap, pAo];
+      pillarMeshes = [pMesh, pPlinth, pInkCollar, pBand, pRing, pCap, pAo];
     }
 
     // Glazed Steel-and-Glass Architectural Interior Partition Walls (pillarMask === 3, h=2.35m, 5 InstancedMesh draw calls!)
@@ -2178,6 +2073,7 @@
       if (partTrimInst.instanceColor) partTrimInst.instanceColor.needsUpdate = true;
       if (partGlassInst.instanceColor) partGlassInst.instanceColor.needsUpdate = true;
       session.scene.add(partDadoInst, partGlassInst, partRailInst, partMullionInst, partTrimInst, partAoInst);
+      partitionMeshes = [partDadoInst, partGlassInst, partRailInst, partMullionInst, partTrimInst, partAoInst];
     }
 
     // Waist-High Style-1 Reinforced Tactical Cover Barricades (h=1.25m, 4 InstancedMesh draw calls!)
@@ -2228,45 +2124,97 @@
       covRailInst.instanceMatrix.needsUpdate = true;
       covAoInst.instanceMatrix.needsUpdate = true;
       session.scene.add(covBodyInst, covStripeInst, covRailInst, covAoInst);
-      z01bCoverMeshes = [covBodyInst, covStripeInst, covRailInst, covAoInst];
+      coverMeshes = [covBodyInst, covStripeInst, covRailInst, covAoInst];
     }
 
-    session._hideZ01BFallbackObstacles = function (collisionBounds) {
+    session._hideReplacedFallbackObstacles = function (layout, collisionBounds) {
+      var hasReplacements = Array.isArray(layout.replacedObstacles);
+      var replacedTiles = [];
+      var zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+
+      function hideInstances(tiles, meshes, kind, legacyIndices, doubleRail) {
+        var indices = legacyIndices;
+        if (hasReplacements) {
+          var rects = layout.replacedObstacles.filter(function (rect) { return rect.kind === kind; });
+          indices = [];
+          tiles.forEach(function (tile, index) {
+            if (rects.some(function (rect) {
+              return tile.gx >= rect.x0 && tile.gx <= rect.x1 && tile.gz >= rect.z0 && tile.gz <= rect.z1;
+            })) indices.push(index);
+          });
+        }
+        if (indices.length === 0) return;
+        meshes.forEach(function (mesh) {
+          indices.forEach(function (index) {
+            if (mesh === doubleRail) {
+              mesh.setMatrixAt(index * 2, zeroMat);
+              mesh.setMatrixAt(index * 2 + 1, zeroMat);
+            } else {
+              mesh.setMatrixAt(index, zeroMat);
+            }
+          });
+          mesh.instanceMatrix.needsUpdate = true;
+        });
+        indices.forEach(function (index) {
+          var tile = tiles[index];
+          replacedTiles.push({ gx: tile.gx, gz: tile.gz, isCover: kind === 'cover', isPartition: kind === 'partition' });
+        });
+      }
+
+      hideInstances(pillars, pillarMeshes, 'pillar', z01bPillarIndices);
+      hideInstances(lowCovers, coverMeshes, 'cover', z01bCoverIndices);
+      hideInstances(partitions, partitionMeshes, 'partition', [], partRailInst);
       if (typeof mapApi.withModularObstacles === 'function') {
-        var replacedTiles = z01bCoverIndices.map(function (index) { return lowCovers[index]; })
-          .concat(z01bPillarIndices.map(function (index) { return pillars[index]; }));
         session.mapApi = mapApi.withModularObstacles(replacedTiles, collisionBounds);
         if (session.fogGrid) session.fogGrid = session.mapApi.getGrid();
-      }
-      var zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
-      var i, mIdx, instMesh;
-      if (z01bPillarMeshes && z01bPillarIndices.length > 0) {
-        for (mIdx = 0; mIdx < z01bPillarMeshes.length; mIdx++) {
-          instMesh = z01bPillarMeshes[mIdx];
-          for (i = 0; i < z01bPillarIndices.length; i++) {
-            instMesh.setMatrixAt(z01bPillarIndices[i], zeroMat);
+
+        var relocateActorToClearance = function (actor, defaultRadius) {
+          if (!actor || typeof actor.x !== 'number' || typeof actor.z !== 'number') return;
+          var rad = (typeof actor.radius === 'number' && actor.radius > 0) ? actor.radius : defaultRadius;
+          var m = session.mapApi;
+          if (!m || typeof m.isWalkable !== 'function' || typeof m.resolveCircleWallCollision !== 'function') return;
+          if (m.isWalkable(actor.x, actor.z) && !m.resolveCircleWallCollision(actor.x, actor.z, rad).hit) return;
+          var pushed = m.resolveCircleWallCollision(actor.x, actor.z, rad);
+          if (m.isWalkable(pushed.x, pushed.z) && !m.resolveCircleWallCollision(pushed.x, pushed.z, rad + 0.01).hit) {
+            actor.x = pushed.x;
+            actor.z = pushed.z;
+            if (actor.vis && actor.vis.group) actor.vis.group.position.set(actor.x, 0, actor.z);
+            return;
           }
-          instMesh.instanceMatrix.needsUpdate = true;
-        }
-      }
-      if (z01bCoverMeshes && z01bCoverIndices.length > 0) {
-        for (mIdx = 0; mIdx < z01bCoverMeshes.length; mIdx++) {
-          instMesh = z01bCoverMeshes[mIdx];
-          for (i = 0; i < z01bCoverIndices.length; i++) {
-            instMesh.setMatrixAt(z01bCoverIndices[i], zeroMat);
+          for (var ring = 1; ring <= 20; ring++) {
+            var d = ring * 0.25;
+            for (var k = 0; k < 16; k++) {
+              var ang = (Math.PI * 2 * k) / 16;
+              var tx = actor.x + Math.cos(ang) * d;
+              var tz = actor.z + Math.sin(ang) * d;
+              if (m.isWalkable(tx, tz) && !m.resolveCircleWallCollision(tx, tz, rad + 0.01).hit) {
+                actor.x = tx;
+                actor.z = tz;
+                if (actor.vis && actor.vis.group) actor.vis.group.position.set(actor.x, 0, actor.z);
+                return;
+              }
+            }
           }
-          instMesh.instanceMatrix.needsUpdate = true;
+        };
+
+        relocateActorToClearance(session.player, 0.42);
+        if (Array.isArray(session.squad)) {
+          for (var si = 0; si < session.squad.length; si++) {
+            relocateActorToClearance(session.squad[si], 0.38);
+          }
         }
+        relocateActorToClearance(session.inspector, 0.48);
       }
       session._z01bFallbackHidden = true;
+      if (hasReplacements) session._stationZeroFallbackHidden = true;
     };
 
-    // --- 1D. PAINTED SCENE-A B1 CONCOURSE OVERLAY & Z-01B 3D HEAVY-INK MODULAR KIT ---
+    // --- 1D. CONCOURSE SURFACES & STATION ZERO HEAVY-INK KIT ---
     buildConcoursePaintedStage(session, {
       WALL_HEIGHT: WALL_HEIGHT,
       FLOOR_Y: FLOOR_Y
     });
-    mountZ01BHeavyInkKit(session);
+    mountStationZeroHeavyInkKit(session);
 
     // --- 1E. ZONE-SPECIFIC 3D / PAINTED 2.5D ARCHITECTURAL STORYTELLING PROPS (INSTANCED FOR 224x152) ---
     buildZoneProps(session, propSpecs);
@@ -2344,28 +2292,7 @@
     plateMesh.position.set(centerX, FLOOR_Y + 0.012, centerZ);
     session.scene.add(plateMesh);
 
-    // 2. Heavy Mignola perimeter ink-shadow skirt & AO texture shared by painted props
-    var aoCanvas = makeCanvas(128, 128);
-    var aoCtx = aoCanvas.getContext('2d');
-    if (aoCtx) {
-      var ag = aoCtx.createRadialGradient(64, 64, 14, 64, 64, 62);
-      ag.addColorStop(0, 'rgba(3, 5, 9, 0.92)');
-      ag.addColorStop(0.58, 'rgba(4, 7, 13, 0.56)');
-      ag.addColorStop(1, 'rgba(4, 7, 13, 0.0)');
-      aoCtx.fillStyle = ag;
-      aoCtx.fillRect(0, 0, 128, 128);
-    }
-    var aoTex = session.trackTex(new THREE.CanvasTexture(aoCanvas));
-    var aoGeo = session.trackGeo(new THREE.PlaneGeometry(1, 1));
-    aoGeo.rotateX(-Math.PI / 2);
-    var aoMat = session.trackMat(new THREE.MeshBasicMaterial({
-      map: aoTex,
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false
-    }));
-
-    // 3. Hand-inked subway wall elevations facing into B1 Concourse north & west perimeters
+    // 2. Hand-inked subway wall elevations facing into B1 Concourse north & west perimeters
     if (wallTex) {
       var makeWallStrip = function (w, h, px, py, pz, rotY, rx) {
         var stripTex = wallTex.clone();
@@ -2402,53 +2329,7 @@
       makeWallStrip(spanD, WALL_H, bounds.x0 + 0.025, WALL_H * 0.5, centerZ, Math.PI * 0.5, Math.round(spanD / 5.5));
     }
 
-    session._sceneAAoGeo = aoGeo;
-    session._sceneAAoMat = aoMat;
     session._sceneAConcourseBounds = bounds;
-    session._sceneAEnabled = true;
-  }
-
-  function createPaintedPropBillboard(THREE, session, assetKey, x, z, width, height, opts) {
-    var tex = loadSceneTextureSafe(THREE, session, assetKey, true, 0, 0);
-    if (!tex) return null;
-    var o = opts || {};
-    var group = new THREE.Group();
-    group.position.set(x, 0, z);
-
-    // Grounded contact shadow ellipse
-    if (session._sceneAAoGeo && session._sceneAAoMat) {
-      var sh = new THREE.Mesh(session._sceneAAoGeo, session._sceneAAoMat);
-      sh.position.set(0, 0.028, 0.06);
-      sh.scale.set(width * (o.shadowScaleX || 1.12), 1, width * (o.shadowScaleZ || 0.72));
-      group.add(sh);
-    }
-
-    var mat = session.trackMat(new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      alphaTest: 0.14,
-      roughness: 0.82,
-      metalness: 0.16,
-      side: THREE.DoubleSide
-    }));
-    var mesh = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(width, height)), mat);
-    mesh.position.set(0, height * 0.48 + (o.yOffset || 0.02), 0);
-    mesh.rotation.x = -(o.tiltRad !== undefined ? o.tiltRad : 0.34);
-    if (o.flipX) mesh.scale.x = -1;
-    group.add(mesh);
-
-    if (o.emissiveColor) {
-      var led = new THREE.Mesh(
-        session.trackGeo(new THREE.SphereGeometry(0.055, 8, 8)),
-        session.trackMat(new THREE.MeshBasicMaterial({ color: o.emissiveColor }))
-      );
-      led.position.set(o.ledX || 0, o.ledY || (height * 0.72), o.ledZ || 0.14);
-      group.add(led);
-      group.userData.ledMat = led.material;
-    }
-
-    session.scene.add(group);
-    return group;
   }
 
   function buildConcourseAmbientDynamics(session) {
@@ -2463,8 +2344,7 @@
       trainSweepMesh: null,
       trainSweepMat: null,
       trainSweepTimer: 7.5,
-      trainSweepActive: 0,
-      ledGroups: session._sceneALedGroups || []
+      trainSweepActive: 0
     };
 
     // 1. Ceiling water drips falling onto B1 concourse puddles (anchors around concourse center on 224x152 or 56x38)
@@ -2657,18 +2537,7 @@
       dyn.dustPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // 4. Turnstile / kiosk LED glitch pulse
-    if (dyn.ledGroups && dyn.ledGroups.length) {
-      for (var li = 0; li < dyn.ledGroups.length; li++) {
-        var lg = dyn.ledGroups[li];
-        if (lg && lg.userData && lg.userData.ledMat) {
-          var flk = Math.sin(t * 19.0 + li * 2.7) > -0.78;
-          lg.userData.ledMat.color.setHex(flk ? (li % 2 === 0 ? 0x5ce8ff : 0xff3b52) : 0x101822);
-        }
-      }
-    }
-
-    // 5. Subterranean Ghost Train rumble light-band sweep across B1 floor
+    // 4. Subterranean Ghost Train rumble light-band sweep across B1 floor
     if (dyn.trainSweepMesh && dyn.trainSweepMat) {
       if (dyn.trainSweepActive > 0) {
         dyn.trainSweepActive -= dt;
@@ -2698,12 +2567,8 @@
     var dummy = session._dummy || new THREE.Object3D();
     var steelMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x344052, roughness: 0.62, metalness: 0.44 }));
     var darkMetalMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x161c26, roughness: 0.68, metalness: 0.36 }));
-    var woodSlatMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x45372e, roughness: 0.86, metalness: 0.06 }));
     var copperMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0xaa6436, roughness: 0.48, metalness: 0.62 }));
-    var cyanLedMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0x5aeaff }));
-    var amberLedMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0xffaa40 }));
     var redLedMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b52 }));
-    var greenLedMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0x4af2a1 }));
 
     // Helper to position an instanced child offset in local (lx, ly, lz) rotated around Y
     function setLocalInstance(inst, idx, wx, wy, wz, rotY, lx, ly, lz) {
@@ -2720,126 +2585,7 @@
       inst.setMatrixAt(idx, dummy.matrix);
     }
 
-    var cbnd = session._sceneAConcourseBounds || { x0: 2, z0: 2, x1: 20, z1: 19 };
-    var inConcourse = function (px, pz) {
-      return px >= cbnd.x0 - 1 && px <= cbnd.x1 + 1 && pz >= cbnd.z0 - 1 && pz <= cbnd.z1 + 1;
-    };
-
-    // 1. B1 Concourse Ticket Turnstiles (Painted 30-deg Scene-A sprites inside B1 + Instanced Batch elsewhere)
-    session._sceneALedGroups = [];
-    var turnstilesAll = specs.turnstiles || [];
-    var turnstiles = [];
-    for (var tsi = 0; tsi < turnstilesAll.length; tsi++) {
-      var tsCand = turnstilesAll[tsi];
-      if (session._sceneAEnabled && inConcourse(tsCand.x, tsCand.z)) {
-        var tsCard = createPaintedPropBillboard(THREE, session, 'prop_turnstile', tsCand.x, tsCand.z, 1.48, 1.48, {
-          emissiveColor: tsi % 2 === 0 ? 0x5aeaff : 0xff3b52,
-          ledX: 0.18,
-          ledY: 0.92,
-          ledZ: 0.18
-        });
-        if (tsCard) {
-          session._sceneALedGroups.push(tsCard);
-          continue;
-        }
-      }
-      turnstiles.push(tsCand);
-    }
-    if (turnstiles.length > 0) {
-      var tsBodyGeo = session.trackGeo(new THREE.BoxGeometry(0.28, 0.96, 1.12));
-      var tsTopGeo = session.trackGeo(new THREE.BoxGeometry(0.32, 0.08, 1.16));
-      var tsGlassGeo = session.trackGeo(new THREE.BoxGeometry(0.46, 0.48, 0.05));
-      var tsGlassMat = session.trackMat(new THREE.MeshBasicMaterial({
-        color: 0xff4058,
-        transparent: true,
-        opacity: 0.36,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      }));
-      var tsLedGeo = session.trackGeo(new THREE.BoxGeometry(0.18, 0.10, 0.04));
-
-      var tsBodyInst = new THREE.InstancedMesh(tsBodyGeo, steelMat, turnstiles.length);
-      var tsTopInst = new THREE.InstancedMesh(tsTopGeo, darkMetalMat, turnstiles.length);
-      var tsGlassInst = new THREE.InstancedMesh(tsGlassGeo, tsGlassMat, turnstiles.length);
-      var tsLedInst = new THREE.InstancedMesh(tsLedGeo, cyanLedMat, turnstiles.length);
-      var ledCol = new THREE.Color();
-
-      for (var ti = 0; ti < turnstiles.length; ti++) {
-        var ts = turnstiles[ti];
-        setLocalInstance(tsBodyInst, ti, ts.x, 0, ts.z, ts.rotY, 0, 0.48, 0);
-        setLocalInstance(tsTopInst, ti, ts.x, 0, ts.z, ts.rotY, 0, 0.98, 0);
-        setLocalInstance(tsGlassInst, ti, ts.x, 0, ts.z, ts.rotY, 0.35, 0.56, 0);
-        setLocalInstance(tsLedInst, ti, ts.x, 0, ts.z, ts.rotY, 0, 0.82, 0.57);
-        if (typeof tsLedInst.setColorAt === 'function') {
-          ledCol.setHex(ti % 2 === 0 ? 0x5aeaff : 0xff3b52);
-          tsLedInst.setColorAt(ti, ledCol);
-        }
-      }
-      tsBodyInst.instanceMatrix.needsUpdate = true;
-      tsTopInst.instanceMatrix.needsUpdate = true;
-      tsGlassInst.instanceMatrix.needsUpdate = true;
-      tsLedInst.instanceMatrix.needsUpdate = true;
-      if (tsLedInst.instanceColor) tsLedInst.instanceColor.needsUpdate = true;
-      session.scene.add(tsBodyInst, tsTopInst, tsGlassInst, tsLedInst);
-    }
-
-    // 2. Subway Waiting Benches (Painted 30-deg Scene-A sprites inside B1 + Instanced Batch across all 224x152 zones)
-    var benchesAll = specs.benches || [];
-    var benches = [];
-    for (var bni = 0; bni < benchesAll.length; bni++) {
-      var bnCand = benchesAll[bni];
-      if (session._sceneAEnabled && inConcourse(bnCand.x, bnCand.z)) {
-        if (createPaintedPropBillboard(THREE, session, 'prop_bench', bnCand.x, bnCand.z, 2.25, 1.45, {
-          flipX: bnCand.x < (cbnd.x0 + cbnd.x1) * 0.5,
-          shadowScaleX: 1.05,
-          shadowScaleZ: 0.55
-        })) {
-          continue;
-        }
-      }
-      benches.push(bnCand);
-    }
-    if (benches.length > 0) {
-      var benchSeatGeo = session.trackGeo(new THREE.BoxGeometry(2.1, 0.09, 0.56));
-      var benchBackGeo = session.trackGeo(new THREE.BoxGeometry(2.1, 0.44, 0.07));
-      var benchLegGeo = session.trackGeo(new THREE.BoxGeometry(0.10, 0.44, 0.50));
-
-      var bSeatInst = new THREE.InstancedMesh(benchSeatGeo, woodSlatMat, benches.length);
-      var bBackInst = new THREE.InstancedMesh(benchBackGeo, steelMat, benches.length);
-      var bLegInst = new THREE.InstancedMesh(benchLegGeo, darkMetalMat, benches.length * 2);
-
-      for (var bi = 0; bi < benches.length; bi++) {
-        var bn = benches[bi];
-        setLocalInstance(bSeatInst, bi, bn.x, 0, bn.z, bn.rotY, 0, 0.46, 0);
-        setLocalInstance(bBackInst, bi, bn.x, 0, bn.z, bn.rotY, 0, 0.72, -0.24);
-        setLocalInstance(bLegInst, bi * 2, bn.x, 0, bn.z, bn.rotY, -0.82, 0.22, 0);
-        setLocalInstance(bLegInst, bi * 2 + 1, bn.x, 0, bn.z, bn.rotY, 0.82, 0.22, 0);
-      }
-      bSeatInst.instanceMatrix.needsUpdate = true;
-      bBackInst.instanceMatrix.needsUpdate = true;
-      bLegInst.instanceMatrix.needsUpdate = true;
-      session.scene.add(bSeatInst, bBackInst, bLegInst);
-    }
-
-    // 2B. B1 Concourse Painted Storytelling Clutter Clusters (wall/pillar-tucked, zero lane blocking)
-    if (session._sceneAEnabled) {
-      var clutterSpots = [
-        { x: 2.95, z: 3.15, w: 1.38, h: 1.24, flip: false },
-        { x: 18.85, z: 10.6, w: 1.32, h: 1.18, flip: true },
-        { x: 6.5, z: 7.42, w: 1.18, h: 1.06, flip: false },
-        { x: 14.5, z: 7.42, w: 1.22, h: 1.10, flip: true }
-      ];
-      for (var cl = 0; cl < clutterSpots.length; cl++) {
-        var cs = clutterSpots[cl];
-        createPaintedPropBillboard(THREE, session, 'prop_clutter', cs.x, cs.z, cs.w, cs.h, {
-          flipX: cs.flip,
-          shadowScaleX: 1.08,
-          shadowScaleZ: 0.68
-        });
-      }
-    }
-
-    // 3. Illuminated Subway Route Map Kiosk & Overhead Directional Transit Signage
+    // Illuminated wall maps and directional signs
     var routeTex = createRouteMapTexture(THREE, session);
     for (var si = 0; si < specs.wallSigns.length; si++) {
       var sn = specs.wallSigns[si];
@@ -2875,7 +2621,7 @@
       session.scene.add(sg);
     }
 
-    // 4. Signal Dispatch CRT Monitor Banks & Instanced Server Racks
+    // Wall-mounted signal dispatch CRT banks
     var crtTex = createCrtBankTexture(THREE, session);
     var crtMat = session.trackMat(new THREE.MeshBasicMaterial({ map: crtTex }));
     for (var ci = 0; ci < specs.crtBanks.length; ci++) {
@@ -2890,57 +2636,6 @@
       session.scene.add(cg);
     }
 
-    var serverRacks = specs.serverRacks || [];
-    if (serverRacks.length > 0) {
-      var rackGeo = session.trackGeo(new THREE.BoxGeometry(0.86, 2.35, 0.72));
-      var ledStripGeo = session.trackGeo(new THREE.BoxGeometry(0.54, 0.06, 0.04));
-      var rackInst = new THREE.InstancedMesh(rackGeo, darkMetalMat, serverRacks.length);
-      var ledAmberInst = new THREE.InstancedMesh(ledStripGeo, amberLedMat, serverRacks.length);
-      var ledCyanInst = new THREE.InstancedMesh(ledStripGeo, cyanLedMat, serverRacks.length);
-      var ledGreenInst = new THREE.InstancedMesh(ledStripGeo, greenLedMat, serverRacks.length * 2);
-
-      for (var sr = 0; sr < serverRacks.length; sr++) {
-        var rk = serverRacks[sr];
-        setLocalInstance(rackInst, sr, rk.x, 0, rk.z, rk.rotY, 0, 1.18, 0);
-        setLocalInstance(ledGreenInst, sr * 2, rk.x, 0, rk.z, rk.rotY, 0, 0.65, 0.37);
-        setLocalInstance(ledAmberInst, sr, rk.x, 0, rk.z, rk.rotY, 0, 1.07, 0.37);
-        setLocalInstance(ledGreenInst, sr * 2 + 1, rk.x, 0, rk.z, rk.rotY, 0, 1.49, 0.37);
-        setLocalInstance(ledCyanInst, sr, rk.x, 0, rk.z, rk.rotY, 0, 1.91, 0.37);
-      }
-      rackInst.instanceMatrix.needsUpdate = true;
-      ledAmberInst.instanceMatrix.needsUpdate = true;
-      ledCyanInst.instanceMatrix.needsUpdate = true;
-      ledGreenInst.instanceMatrix.needsUpdate = true;
-      session.scene.add(rackInst, ledAmberInst, ledCyanInst, ledGreenInst);
-    }
-
-    // 5. Substation High-Voltage Copper-Coil Transformers (mounted on top of 6 transformer blocks)
-    var coilGeo = session.trackGeo(new THREE.CylinderGeometry(0.32, 0.36, 0.95, 10));
-    var insGeo = session.trackGeo(new THREE.TorusGeometry(0.36, 0.055, 6, 12));
-    insGeo.rotateX(Math.PI / 2);
-    var capOrbGeo = session.trackGeo(new THREE.SphereGeometry(0.16, 8, 8));
-    var ozoneMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0x6ce4ff }));
-
-    for (var tfi = 0; tfi < specs.transformers.length; tfi++) {
-      var tf = specs.transformers[tfi];
-      var tg = new THREE.Group();
-      tg.position.set(tf.x, 2.62, tf.z);
-      for (var side = -0.45; side <= 0.45; side += 0.9) {
-        var coil = new THREE.Mesh(coilGeo, copperMat);
-        coil.position.set(side, 0.48, 0);
-        tg.add(coil);
-        for (var ring = 0; ring < 3; ring++) {
-          var ins = new THREE.Mesh(insGeo, steelMat);
-          ins.position.set(side, 0.25 + ring * 0.26, 0);
-          tg.add(ins);
-        }
-        var orb = new THREE.Mesh(capOrbGeo, ozoneMat);
-        orb.position.set(side, 1.06, 0);
-        tg.add(orb);
-      }
-      session.scene.add(tg);
-    }
-
     // Overhead high-voltage copper busbars spanning Substation's 6 transformers (3x2 turbine hall)
     var busbarGeo = session.trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 44.0, 8));
     var busbarN = new THREE.Mesh(busbarGeo, copperMat);
@@ -2951,7 +2646,7 @@
     busbarS.position.set(41.0, 3.68, 125.0);
     session.scene.add(busbarN, busbarS);
 
-    // 6. Tunnel Industrial Pipes (mounted along Z-05 Tunnel south wall z=144.7) & Instanced Maintenance Crates
+    // Industrial pipes along the tunnel south wall
     var pipeGeo = session.trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 72.0, 8));
     pipeGeo.rotateZ(Math.PI / 2);
     var pipe1 = new THREE.Mesh(pipeGeo, steelMat);
@@ -2960,48 +2655,7 @@
     pipe2.position.set(122.0, 2.02, 144.7);
     session.scene.add(pipe1, pipe2);
 
-    var crates = specs.cratesAndBarricades || [];
-    if (crates.length > 0) {
-      var crateGeo = session.trackGeo(new THREE.BoxGeometry(0.78, 0.66, 0.78));
-      var crateMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x303744, roughness: 0.84, metalness: 0.22 }));
-      var crateTrimGeo = session.trackGeo(new THREE.BoxGeometry(0.81, 0.10, 0.81));
-
-      var crateInst = new THREE.InstancedMesh(crateGeo, crateMat, crates.length);
-      var crateTrimInst = new THREE.InstancedMesh(crateTrimGeo, amberLedMat, crates.length);
-      for (var cri = 0; cri < crates.length; cri++) {
-        var cr = crates[cri];
-        setLocalInstance(crateInst, cri, cr.x, 0, cr.z, cr.rotY, 0, 0.33, 0);
-        setLocalInstance(crateTrimInst, cri, cr.x, 0, cr.z, cr.rotY, 0, 0.56, 0);
-      }
-      crateInst.instanceMatrix.needsUpdate = true;
-      crateTrimInst.instanceMatrix.needsUpdate = true;
-      session.scene.add(crateInst, crateTrimInst);
-    }
-
-    // 6B. Instanced Safety Bollards & Metro Stanchions (framing colonnades & Platform 0 boarding bays)
-    var bollards = specs.bollards || [];
-    if (bollards.length > 0) {
-      var bolPostGeo = session.trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.88, 8));
-      var bolBandGeo = session.trackGeo(new THREE.CylinderGeometry(0.125, 0.125, 0.16, 8));
-      var bolCapGeo = session.trackGeo(new THREE.SphereGeometry(0.115, 8, 6));
-
-      var bolPostInst = new THREE.InstancedMesh(bolPostGeo, darkMetalMat, bollards.length);
-      var bolBandInst = new THREE.InstancedMesh(bolBandGeo, amberLedMat, bollards.length);
-      var bolCapInst = new THREE.InstancedMesh(bolCapGeo, steelMat, bollards.length);
-
-      for (var bli = 0; bli < bollards.length; bli++) {
-        var bl = bollards[bli];
-        setLocalInstance(bolPostInst, bli, bl.x, 0, bl.z, 0, 0, 0.44, 0);
-        setLocalInstance(bolBandInst, bli, bl.x, 0, bl.z, 0, 0, 0.66, 0);
-        setLocalInstance(bolCapInst, bli, bl.x, 0, bl.z, 0, 0, 0.90, 0);
-      }
-      bolPostInst.instanceMatrix.needsUpdate = true;
-      bolBandInst.instanceMatrix.needsUpdate = true;
-      bolCapInst.instanceMatrix.needsUpdate = true;
-      session.scene.add(bolPostInst, bolBandInst, bolCapInst);
-    }
-
-    // 7. Floor Directional Guiding Strips (aligned to 224x152 Station Zero grand concourse/corridor/platform lanes)
+    // Floor Directional Guiding Strips (aligned to 224x152 Station Zero grand concourse/corridor/platform lanes)
     var stripMat = session.trackMat(new THREE.MeshBasicMaterial({
       color: 0x4ccce6,
       transparent: true,
@@ -3026,139 +2680,7 @@
     strip4.position.set(186.5, 0.062, 75.0);
     session.scene.add(strip1, strip2, strip3, strip4);
 
-    // 8. 6 Zone-Signature 3D Landmarks (distinct ink-outlined silhouettes for instant zone orientation)
-    var landmarks = specs.landmarks || [];
     var darkSteel = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x161c26, roughness: 0.70, metalness: 0.42 }));
-    for (var lmi = 0; lmi < landmarks.length; lmi++) {
-      var lm = landmarks[lmi];
-      var zCol = (INFINITY.ArtTokens && typeof INFINITY.ArtTokens.getZoneColor === 'function')
-        ? hexToInt(INFINITY.ArtTokens.getZoneColor(lm.zone, lm.color), 0x68c8de)
-        : hexToInt(lm.color, 0x68c8de);
-      var lmGlowMat = session.trackMat(new THREE.MeshBasicMaterial({ color: zCol }));
-      var lmHaloMat = session.trackMat(new THREE.MeshBasicMaterial({
-        color: zCol,
-        transparent: true,
-        opacity: 0.14,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      }));
-      var g = new THREE.Group();
-      g.position.set(lm.x, 0, lm.z);
-
-      var basePad = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.62, 0.72, 0.14, 8)), darkSteel);
-      basePad.position.y = 0.07;
-      addInkOutline(THREE, session, basePad, 24);
-      g.add(basePad);
-
-      var floorHalo = new THREE.Mesh(session.trackGeo(new THREE.RingGeometry(0.72, 0.82, 24)), lmHaloMat);
-      floorHalo.rotation.x = -Math.PI / 2;
-      floorHalo.position.y = 0.04;
-      g.add(floorHalo);
-
-      if (lm.kind === 'clock_totem') {
-        if (session._sceneAEnabled && createPaintedPropBillboard(THREE, session, 'prop_clock_totem', lm.x, lm.z, 1.78, 2.85, {
-          emissiveColor: zCol,
-          ledX: 0.02,
-          ledY: 2.28,
-          ledZ: 0.16,
-          shadowScaleX: 0.85,
-          shadowScaleZ: 0.55
-        })) {
-          continue;
-        }
-        var pillar = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.42, 2.35, 0.42)), steelMat);
-        pillar.position.y = 1.24;
-        addInkOutline(THREE, session, pillar, 24);
-        var dialFrame = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.56, 0.56, 0.18, 12)), darkSteel);
-        dialFrame.rotation.x = Math.PI / 2;
-        dialFrame.position.set(0, 2.35, 0.16);
-        addInkOutline(THREE, session, dialFrame, 26);
-        var dialRing = new THREE.Mesh(session.trackGeo(new THREE.TorusGeometry(0.46, 0.04, 8, 24)), lmGlowMat);
-        dialRing.position.set(0, 2.35, 0.26);
-        var handA = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.05, 0.34, 0.04)), lmGlowMat);
-        handA.position.set(0, 2.48, 0.27);
-        var handB = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.24, 0.05, 0.04)), lmGlowMat);
-        handB.position.set(0.10, 2.35, 0.27);
-        g.add(pillar, dialFrame, dialRing, handA, handB);
-      } else if (lm.kind === 'transit_arch') {
-        var postL = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.22, 2.6, 0.24)), steelMat);
-        postL.position.set(-0.62, 1.3, 0);
-        addInkOutline(THREE, session, postL, 24);
-        var postR = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.22, 2.6, 0.24)), steelMat);
-        postR.position.set(0.62, 1.3, 0);
-        addInkOutline(THREE, session, postR, 24);
-        var lintel = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(1.56, 0.28, 0.30)), darkSteel);
-        lintel.position.set(0, 2.55, 0);
-        addInkOutline(THREE, session, lintel, 24);
-        var neonBar = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(1.36, 0.08, 0.34)), lmGlowMat);
-        neonBar.position.set(0, 2.42, 0);
-        g.add(postL, postR, lintel, neonBar);
-      } else if (lm.kind === 'radar_tower') {
-        var mast = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.12, 0.26, 2.2, 6)), steelMat);
-        mast.position.y = 1.15;
-        addInkOutline(THREE, session, mast, 24);
-        var dish = new THREE.Mesh(session.trackGeo(new THREE.ConeGeometry(0.55, 0.35, 10, 1, true)), darkSteel);
-        dish.position.set(0, 2.32, 0);
-        dish.rotation.x = 0.55;
-        addInkOutline(THREE, session, dish, 26);
-        var tip = new THREE.Mesh(session.trackGeo(new THREE.OctahedronGeometry(0.18, 0)), lmGlowMat);
-        tip.position.set(0, 2.55, 0.12);
-        var ring1 = new THREE.Mesh(session.trackGeo(new THREE.TorusGeometry(0.42, 0.03, 6, 20)), lmGlowMat);
-        ring1.rotation.x = Math.PI / 2;
-        ring1.position.y = 1.75;
-        g.add(mast, dish, tip, ring1);
-      } else if (lm.kind === 'tesla_coil') {
-        var core = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 2.35, 8)), copperMat);
-        core.position.y = 1.24;
-        addInkOutline(THREE, session, core, 26);
-        for (var tci = 0; tci < 3; tci++) {
-          var coilRing = new THREE.Mesh(session.trackGeo(new THREE.TorusGeometry(0.44 - tci * 0.05, 0.055, 8, 20)), steelMat);
-          coilRing.rotation.x = Math.PI / 2;
-          coilRing.position.y = 1.15 + tci * 0.45;
-          g.add(coilRing);
-        }
-        var crown = new THREE.Mesh(session.trackGeo(new THREE.TorusGeometry(0.36, 0.08, 8, 20)), lmGlowMat);
-        crown.rotation.x = Math.PI / 2;
-        crown.position.y = 2.45;
-        g.add(core, crown);
-      } else if (lm.kind === 'vent_turbine') {
-        var shroud = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.68, 0.68, 0.42, 12, 1, true)), darkSteel);
-        shroud.rotation.x = Math.PI / 2;
-        shroud.position.set(0, 1.35, 0);
-        addInkOutline(THREE, session, shroud, 26);
-        var stand = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.85, 0.72, 0.45)), steelMat);
-        stand.position.y = 0.42;
-        addInkOutline(THREE, session, stand, 24);
-        var bladeGeo = session.trackGeo(new THREE.BoxGeometry(1.12, 0.14, 0.05));
-        var bladeA = new THREE.Mesh(bladeGeo, steelMat);
-        bladeA.position.set(0, 1.35, 0);
-        var bladeB = new THREE.Mesh(bladeGeo, steelMat);
-        bladeB.position.set(0, 1.35, 0);
-        bladeB.rotation.z = Math.PI / 2;
-        var hub = new THREE.Mesh(session.trackGeo(new THREE.SphereGeometry(0.16, 10, 10)), lmGlowMat);
-        hub.position.set(0, 1.35, 0.06);
-        var rim = new THREE.Mesh(session.trackGeo(new THREE.TorusGeometry(0.66, 0.035, 6, 24)), lmGlowMat);
-        rim.position.set(0, 1.35, 0.21);
-        g.add(shroud, stand, bladeA, bladeB, hub, rim);
-      } else if (lm.kind === 'signal_mast') {
-        var pole = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.10, 0.14, 2.75, 8)), steelMat);
-        pole.position.y = 1.42;
-        addInkOutline(THREE, session, pole, 26);
-        var sbox = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.36, 0.96, 0.28)), darkSteel);
-        sbox.position.set(0, 2.35, 0.06);
-        addInkOutline(THREE, session, sbox, 24);
-        var lampTop = new THREE.Mesh(session.trackGeo(new THREE.SphereGeometry(0.10, 10, 10)), lmGlowMat);
-        lampTop.position.set(0, 2.62, 0.20);
-        var lampMid = new THREE.Mesh(session.trackGeo(new THREE.SphereGeometry(0.10, 10, 10)), lmGlowMat);
-        lampMid.position.set(0, 2.35, 0.20);
-        var arm = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.82, 0.09, 0.09)), lmGlowMat);
-        arm.position.set(0.35, 1.78, 0);
-        g.add(pole, sbox, lampTop, lampMid, arm);
-      }
-      session.scene.add(g);
-    }
-
-    // 9. Bespoke Zone-Specific 3D Architectural Storytelling Set-Pieces across all 6 Zones
     var zsp = specs.zoneSetPieces || {};
     var glassPaneMat = session.trackMat(new THREE.MeshStandardMaterial({
       color: 0x9ad8ee,
@@ -3168,158 +2690,8 @@
       opacity: 0.34,
       depthWrite: false
     }));
-    var shutterMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x263140, roughness: 0.72, metalness: 0.45 }));
     var brassValveMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0xc8963e, roughness: 0.44, metalness: 0.66 }));
-    var hazardYellowMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0xdca032, roughness: 0.60, metalness: 0.18 }));
-    var rustDrumMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x4b3830, roughness: 0.84, metalness: 0.24 }));
-
-    // --- 9A. Z-01 CONCOURSE SET-PIECES ---
-    if (zsp.concourse) {
-      var conc = zsp.concourse;
-
-      // Staffed Glass Ticket Office Fascia, Counter Shelf & Illuminated Sign atop (38..44, 11..13)
-      if (conc.ticketBooth) {
-        var tb = conc.ticketBooth;
-        var tbg = new THREE.Group();
-        tbg.position.set(tb.x, 0, tb.z);
-        var tbRoof = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(tb.w + 0.5, 0.28, tb.d + 0.5)), darkSteel);
-        tbRoof.position.y = 2.52;
-        addInkOutline(THREE, session, tbRoof, 24);
-        var tbCounterS = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(tb.w + 0.2, 0.12, 0.42)), steelMat);
-        tbCounterS.position.set(0, 1.02, tb.d * 0.5 + 0.16);
-        var tbSignTex = createSignTexture(THREE, session, '售票 / 补票处 · TICKETS', 'Z-01A  ·  MANUAL TICKET OFFICE', '#68c8de', '#091520');
-        var tbSign = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(5.6, 0.62)), session.trackMat(new THREE.MeshBasicMaterial({ map: tbSignTex })));
-        tbSign.position.set(0, 2.52, tb.d * 0.5 + 0.27);
-        // Interior glowing clerk monitors visible through glass partition
-        var clerkScr = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.62, 0.40, 0.08)), cyanLedMat);
-        clerkScr.position.set(-1.4, 1.32, 0.2);
-        var clerkScr2 = clerkScr.clone();
-        clerkScr2.position.set(1.4, 1.32, 0.2);
-        tbg.add(tbRoof, tbCounterS, tbSign, clerkScr, clerkScr2);
-        session.scene.add(tbg);
-      }
-
-      // Automatic Ticket Vending Machine (TVM) Banks (Instanced)
-      var tvms = conc.tvmBanks || [];
-      if (tvms.length > 0) {
-        var tvmBodyGeo = session.trackGeo(new THREE.BoxGeometry(1.15, 2.02, 0.72));
-        var tvmScrGeo = session.trackGeo(new THREE.BoxGeometry(0.76, 0.58, 0.05));
-        var tvmHeadGeo = session.trackGeo(new THREE.BoxGeometry(1.18, 0.22, 0.76));
-        var tvmBodyInst = new THREE.InstancedMesh(tvmBodyGeo, steelMat, tvms.length);
-        var tvmScrInst = new THREE.InstancedMesh(tvmScrGeo, cyanLedMat, tvms.length);
-        var tvmHeadInst = new THREE.InstancedMesh(tvmHeadGeo, darkMetalMat, tvms.length);
-        for (var tv = 0; tv < tvms.length; tv++) {
-          setLocalInstance(tvmBodyInst, tv, tvms[tv].x, 0, tvms[tv].z, tvms[tv].rotY, 0, 1.01, 0);
-          setLocalInstance(tvmScrInst, tv, tvms[tv].x, 0, tvms[tv].z, tvms[tv].rotY, 0, 1.34, 0.37);
-          setLocalInstance(tvmHeadInst, tv, tvms[tv].x, 0, tvms[tv].z, tvms[tv].rotY, 0, 2.06, 0);
-        }
-        tvmBodyInst.instanceMatrix.needsUpdate = true;
-        tvmScrInst.instanceMatrix.needsUpdate = true;
-        tvmHeadInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(tvmBodyInst, tvmScrInst, tvmHeadInst);
-      }
-
-      // West Security Bay: 2 X-Ray Baggage Conveyor Scanners atop (10..13, 31..32) & (10..13, 48..49)
-      var xrays = conc.xrayScanners || [];
-      for (var xi = 0; xi < xrays.length; xi++) {
-        var xr = xrays[xi];
-        var xrg = new THREE.Group();
-        xrg.position.set(xr.x, 1.24, xr.z);
-        var tunnelHood = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(2.15, 1.08, 1.62)), steelMat);
-        tunnelHood.position.set(0, 0.54, 0);
-        addInkOutline(THREE, session, tunnelHood, 24);
-        var belt = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(3.85, 0.14, 1.18)), darkMetalMat);
-        belt.position.set(0, 0.08, 0);
-        addInkOutline(THREE, session, belt, 24);
-        var leadCurtainL = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.08, 0.84, 1.16)), darkSteel);
-        leadCurtainL.position.set(-1.08, 0.48, 0);
-        var leadCurtainR = leadCurtainL.clone();
-        leadCurtainR.position.set(1.08, 0.48, 0);
-        var xrScreen = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.68, 0.44, 0.08)), amberLedMat);
-        xrScreen.position.set(0.25, 1.32, 0.52);
-        var xrBeacon = new THREE.Mesh(session.trackGeo(new THREE.CylinderGeometry(0.09, 0.09, 0.20, 8)), amberLedMat);
-        xrBeacon.position.set(-0.72, 1.18, 0);
-        xrg.add(tunnelHood, belt, leadCurtainL, leadCurtainR, xrScreen, xrBeacon);
-        session.scene.add(xrg);
-      }
-
-      // Walk-Through Metal Detector Arches (Instanced)
-      var dets = conc.metalDetectors || [];
-      if (dets.length > 0) {
-        var detLegGeo = session.trackGeo(new THREE.BoxGeometry(0.18, 2.26, 0.58));
-        var detTopGeo = session.trackGeo(new THREE.BoxGeometry(1.18, 0.24, 0.62));
-        var detLedGeo = session.trackGeo(new THREE.BoxGeometry(0.76, 0.08, 0.66));
-        var detLegInst = new THREE.InstancedMesh(detLegGeo, steelMat, dets.length * 2);
-        var detTopInst = new THREE.InstancedMesh(detTopGeo, darkMetalMat, dets.length);
-        var detLedInst = new THREE.InstancedMesh(detLedGeo, greenLedMat, dets.length);
-        for (var md = 0; md < dets.length; md++) {
-          setLocalInstance(detLegInst, md * 2, dets[md].x, 0, dets[md].z, dets[md].rotY, -0.50, 1.13, 0);
-          setLocalInstance(detLegInst, md * 2 + 1, dets[md].x, 0, dets[md].z, dets[md].rotY, 0.50, 1.13, 0);
-          setLocalInstance(detTopInst, md, dets[md].x, 0, dets[md].z, dets[md].rotY, 0, 2.24, 0);
-          setLocalInstance(detLedInst, md, dets[md].x, 0, dets[md].z, dets[md].rotY, 0, 2.24, 0);
-        }
-        detLegInst.instanceMatrix.needsUpdate = true;
-        detTopInst.instanceMatrix.needsUpdate = true;
-        detLedInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(detLegInst, detTopInst, detLedInst);
-      }
-
-      // East Lounge Wing: Shuttered Metro Convenience Kiosks atop (73..76, 27..32) & (73..76, 40..45)
-      var kiosks = conc.kiosks || [];
-      for (var ki = 0; ki < kiosks.length; ki++) {
-        var kk = kiosks[ki];
-        var kg = new THREE.Group();
-        kg.position.set(kk.x, 0, kk.z);
-        var kRoof = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(4.4, 0.34, 6.4)), darkSteel);
-        kRoof.position.y = 2.54;
-        addInkOutline(THREE, session, kRoof, 24);
-        var kShutter = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.16, 1.92, 5.2)), shutterMat);
-        kShutter.position.set(-2.02, 1.18, 0);
-        addInkOutline(THREE, session, kShutter, 24);
-        var kSignTex = createSignTexture(THREE, session, kk.title, kk.sub, kk.accent, '#101822');
-        var kSign = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(5.2, 0.72)), session.trackMat(new THREE.MeshBasicMaterial({ map: kSignTex })));
-        kSign.position.set(-2.22, 2.54, 0);
-        kSign.rotation.y = -Math.PI * 0.5;
-        kg.add(kRoof, kShutter, kSign);
-        session.scene.add(kg);
-      }
-
-      // Glowing Beverage/Snack Vending Machines (Instanced)
-      var vms = conc.vendingMachines || [];
-      if (vms.length > 0) {
-        var vmBodyGeo = session.trackGeo(new THREE.BoxGeometry(1.10, 2.15, 0.78));
-        var vmGlassGeo = session.trackGeo(new THREE.BoxGeometry(0.84, 1.24, 0.05));
-        var vmGlowMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0x86e0f8 }));
-        var vmBodyInst = new THREE.InstancedMesh(vmBodyGeo, darkMetalMat, vms.length);
-        var vmGlassInst = new THREE.InstancedMesh(vmGlassGeo, vmGlowMat, vms.length);
-        for (var vi = 0; vi < vms.length; vi++) {
-          setLocalInstance(vmBodyInst, vi, vms[vi].x, 0, vms[vi].z, vms[vi].rotY, 0, 1.08, 0);
-          setLocalInstance(vmGlassInst, vi, vms[vi].x, 0, vms[vi].z, vms[vi].rotY, 0, 1.32, 0.40);
-        }
-        vmBodyInst.instanceMatrix.needsUpdate = true;
-        vmGlassInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(vmBodyInst, vmGlassInst);
-      }
-
-      // Abandoned Passenger Rolling Suitcases (Instanced)
-      var lugs = conc.luggageClusters || [];
-      if (lugs.length > 0) {
-        var lugGeo = session.trackGeo(new THREE.BoxGeometry(0.56, 0.72, 0.34));
-        var lugHandleGeo = session.trackGeo(new THREE.BoxGeometry(0.28, 0.36, 0.06));
-        var lugMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x3b4858, roughness: 0.74, metalness: 0.22 }));
-        var lugInst = new THREE.InstancedMesh(lugGeo, lugMat, lugs.length);
-        var lugHInst = new THREE.InstancedMesh(lugHandleGeo, steelMat, lugs.length);
-        for (var li2 = 0; li2 < lugs.length; li2++) {
-          setLocalInstance(lugInst, li2, lugs[li2].x, 0, lugs[li2].z, lugs[li2].rotY, 0, 0.36, 0);
-          setLocalInstance(lugHInst, li2, lugs[li2].x, 0, lugs[li2].z, lugs[li2].rotY, 0, 0.84, 0);
-        }
-        lugInst.instanceMatrix.needsUpdate = true;
-        lugHInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(lugInst, lugHInst);
-      }
-    }
-
-    // --- 9B. Z-02 CORRIDOR SET-PIECES ---
+    // Corridor wall fixtures and overhead beams
     if (zsp.corridor) {
       var corr = zsp.corridor;
       // Mud-Smeared Glowing Advertising Lightboxes (Scenario Lore: 广告灯箱全部被黑泥涂抹)
@@ -3393,33 +2765,9 @@
       session.scene.add(corrBeamInst);
     }
 
-    // --- 9C. Z-03 DISPATCH SET-PIECES ---
+    // Dispatch broadcast microphone and overhead cable trays
     if (zsp.dispatch) {
       var disp = zsp.dispatch;
-
-      // Horseshoe Operator Multi-Monitor Console Desks atop (114..117, 14..15) & (127..130, 14..15)
-      var desks = disp.consoleDesks || [];
-      for (var dki = 0; dki < desks.length; dki++) {
-        var dk = desks[dki];
-        var dkg = new THREE.Group();
-        dkg.position.set(dk.x, 1.24, dk.z);
-        var deskTop = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(4.1, 0.12, 1.95)), darkMetalMat);
-        deskTop.position.y = 0.06;
-        addInkOutline(THREE, session, deskTop, 24);
-        dkg.add(deskTop);
-        // 3 angled emerald-glowing CRT dispatch monitors per operator bay
-        for (var mi = -1; mi <= 1; mi++) {
-          var monCase = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.86, 0.58, 0.36)), darkSteel);
-          monCase.position.set(mi * 1.12, 0.42, -0.34);
-          monCase.rotation.y = -mi * 0.22;
-          addInkOutline(THREE, session, monCase, 24);
-          var monScr = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(0.74, 0.46)), crtMat);
-          monScr.position.set(0, 0, 0.19);
-          monCase.add(monScr);
-          dkg.add(monCase);
-        }
-        session.scene.add(dkg);
-      }
 
       // Iconic 43.2Hz Mimic Broadcast Microphone Stand (Scenario Lore centerpiece!)
       if (disp.broadcastMic) {
@@ -3442,24 +2790,6 @@
         session.scene.add(bmg);
       }
 
-      // West Server Vault Tall Server Rack Stacks atop (90..91, 12..18) & (98..99, 12..18) + Overhead Cable Trays
-      var vBlocks = disp.vaultRackBlocks || [];
-      for (var vb = 0; vb < vBlocks.length; vb++) {
-        var blk = vBlocks[vb];
-        var vbg = new THREE.Group();
-        vbg.position.set(blk.x, 1.25, blk.z);
-        var rackBody = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(1.78, 1.38, blk.d - 0.2)), darkMetalMat);
-        rackBody.position.y = 0.69;
-        addInkOutline(THREE, session, rackBody, 24);
-        var ledStripE = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.06, 0.10, blk.d - 0.8)), greenLedMat);
-        ledStripE.position.set(0.92, 0.96, 0);
-        var ledStripW = ledStripE.clone();
-        ledStripW.position.set(-0.92, 0.96, 0);
-        var ledStripE2 = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.06, 0.08, blk.d - 0.8)), cyanLedMat);
-        ledStripE2.position.set(0.92, 0.56, 0);
-        vbg.add(rackBody, ledStripE, ledStripW, ledStripE2);
-        session.scene.add(vbg);
-      }
       // Overhead galvanized cable trays spanning West Server Vault
       var trayGeo = session.trackGeo(new THREE.BoxGeometry(20.0, 0.12, 0.68));
       var tray1 = new THREE.Mesh(trayGeo, steelMat);
@@ -3467,101 +2797,10 @@
       var tray2 = new THREE.Mesh(trayGeo, steelMat);
       tray2.position.set(95.0, 3.35, 29.5);
       session.scene.add(tray1, tray2);
-
-      // East Timetable Archive: Illuminated Railway Track Map Table atop (147..151, 23..25)
-      if (disp.archiveMapTable) {
-        var mt = disp.archiveMapTable;
-        var mtg = new THREE.Group();
-        mtg.position.set(mt.x, 1.25, mt.z);
-        var mtBezel = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(mt.w + 0.1, 0.18, mt.d + 0.1)), darkSteel);
-        mtBezel.position.y = 0.09;
-        addInkOutline(THREE, session, mtBezel, 24);
-        var mtTex = createTrackMapTableTexture(THREE, session);
-        var mtGlass = new THREE.Mesh(
-          session.trackGeo(new THREE.PlaneGeometry(mt.w - 0.25, mt.d - 0.25)),
-          session.trackMat(new THREE.MeshBasicMaterial({ map: mtTex }))
-        );
-        mtGlass.rotation.x = -Math.PI / 2;
-        mtGlass.position.y = 0.20;
-        mtg.add(mtBezel, mtGlass);
-        session.scene.add(mtg);
-      }
-
-      // Steel Archive Filing Cabinets (Instanced)
-      var fils = disp.filingCabinets || [];
-      if (fils.length > 0) {
-        var filGeo = session.trackGeo(new THREE.BoxGeometry(0.84, 1.62, 0.64));
-        var filInst = new THREE.InstancedMesh(filGeo, steelMat, fils.length);
-        for (var fl = 0; fl < fils.length; fl++) {
-          setLocalInstance(filInst, fl, fils[fl].x, 0, fils[fl].z, fils[fl].rotY, 0, 0.81, 0);
-        }
-        filInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(filInst);
-      }
     }
 
-    // --- 9D. Z-04 SUBSTATION SET-PIECES ---
-    if (zsp.substation) {
-      var sub = zsp.substation;
-      // West HV Switchgear Breaker Cabinets with Analog Voltmeter Faces (Instanced)
-      var sws = sub.switchgearCabinets || [];
-      if (sws.length > 0) {
-        var swTex = createSwitchgearFaceTexture(THREE, session);
-        var swFaceMat = session.trackMat(new THREE.MeshBasicMaterial({ map: swTex }));
-        var swBodyGeo = session.trackGeo(new THREE.BoxGeometry(1.16, 2.38, 0.78));
-        var swFaceGeo = session.trackGeo(new THREE.PlaneGeometry(1.02, 2.16));
-        var swBodyInst = new THREE.InstancedMesh(swBodyGeo, darkMetalMat, sws.length);
-        var swFaceInst = new THREE.InstancedMesh(swFaceGeo, swFaceMat, sws.length);
-        for (var swi = 0; swi < sws.length; swi++) {
-          setLocalInstance(swBodyInst, swi, sws[swi].x, 0, sws[swi].z, sws[swi].rotY, 0, 1.19, 0);
-          setLocalInstance(swFaceInst, swi, sws[swi].x, 0, sws[swi].z, sws[swi].rotY, 0, 1.19, 0.40);
-        }
-        swBodyInst.instanceMatrix.needsUpdate = true;
-        swFaceInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(swBodyInst, swFaceInst);
-      }
-
-      // East Cooling & Capacitor Bay: Cylindrical Industrial Cooling Oil Tanks (Instanced)
-      var tanks = sub.coolingTanks || [];
-      if (tanks.length > 0) {
-        var tkCylGeo = session.trackGeo(new THREE.CylinderGeometry(0.76, 0.80, 2.35, 12));
-        var tkCapGeo = session.trackGeo(new THREE.CylinderGeometry(0.42, 0.62, 0.28, 12));
-        var tkBandGeo = session.trackGeo(new THREE.CylinderGeometry(0.82, 0.82, 0.22, 12));
-        var tkCylInst = new THREE.InstancedMesh(tkCylGeo, steelMat, tanks.length);
-        var tkCapInst = new THREE.InstancedMesh(tkCapGeo, darkSteel, tanks.length);
-        var tkBandInst = new THREE.InstancedMesh(tkBandGeo, hazardYellowMat, tanks.length);
-        for (var tki = 0; tki < tanks.length; tki++) {
-          setLocalInstance(tkCylInst, tki, tanks[tki].x, 0, tanks[tki].z, 0, 0, 1.18, 0);
-          setLocalInstance(tkCapInst, tki, tanks[tki].x, 0, tanks[tki].z, 0, 0, 2.48, 0);
-          setLocalInstance(tkBandInst, tki, tanks[tki].x, 0, tanks[tki].z, 0, 0, 1.72, 0);
-        }
-        tkCylInst.instanceMatrix.needsUpdate = true;
-        tkCapInst.instanceMatrix.needsUpdate = true;
-        tkBandInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(tkCylInst, tkCapInst, tkBandInst);
-      }
-
-      // North Maintenance Workshop: Giant Industrial Cable Spool Drums (Instanced)
-      var spools = sub.cableSpools || [];
-      if (spools.length > 0) {
-        var spFlangeGeo = session.trackGeo(new THREE.CylinderGeometry(0.72, 0.72, 0.12, 12));
-        var spCoreGeo = session.trackGeo(new THREE.CylinderGeometry(0.48, 0.48, 0.84, 12));
-        var spFlangeInst = new THREE.InstancedMesh(spFlangeGeo, woodSlatMat, spools.length * 2);
-        var spCoreInst = new THREE.InstancedMesh(spCoreGeo, copperMat, spools.length);
-        for (var spi = 0; spi < spools.length; spi++) {
-          setLocalInstance(spFlangeInst, spi * 2, spools[spi].x, 0, spools[spi].z, 0, 0, 0.08, 0);
-          setLocalInstance(spFlangeInst, spi * 2 + 1, spools[spi].x, 0, spools[spi].z, 0, 0, 0.92, 0);
-          setLocalInstance(spCoreInst, spi, spools[spi].x, 0, spools[spi].z, 0, 0, 0.50, 0);
-        }
-        spFlangeInst.instanceMatrix.needsUpdate = true;
-        spCoreInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(spFlangeInst, spCoreInst);
-      }
-    }
-
-    // --- 9E. Z-05 TUNNEL SET-PIECES ---
+    // Tunnel overhead framing and wall pipes
     if (zsp.tunnel) {
-      var tun = zsp.tunnel;
       // Overhead Vaulted Concrete Tunnel Arch Ribs spanning both North Pipe Gallery & South Chambers (Instanced!)
       var archXs = [88.5, 96.5, 104.5, 112.5, 120.5, 128.5, 136.5, 144.5, 152.5];
       var archTopGeo = session.trackGeo(new THREE.BoxGeometry(0.44, 0.42, 40.5));
@@ -3586,79 +2825,10 @@
       var sPipe3 = new THREE.Mesh(spinePipeGeo, steelMat);
       sPipe3.position.set(122.0, 2.52, 125.15);
       session.scene.add(sPipe1, sPipe2, sPipe3);
-
-      // Wall-Mounted Valve Manifolds with Brass Valve Wheels (Instanced)
-      var valves = tun.valveManifolds || [];
-      if (valves.length > 0) {
-        var vBoxGeo = session.trackGeo(new THREE.BoxGeometry(0.54, 0.62, 0.28));
-        var vWheelGeo = session.trackGeo(new THREE.TorusGeometry(0.24, 0.045, 6, 14));
-        var vBoxInst = new THREE.InstancedMesh(vBoxGeo, steelMat, valves.length);
-        var vWheelInst = new THREE.InstancedMesh(vWheelGeo, brassValveMat, valves.length);
-        for (var vvi = 0; vvi < valves.length; vvi++) {
-          setLocalInstance(vBoxInst, vvi, valves[vvi].x, 1.38, valves[vvi].z, valves[vvi].rotY, 0, 0, 0);
-          setLocalInstance(vWheelInst, vvi, valves[vvi].x, 1.38, valves[vvi].z, valves[vvi].rotY, 0, 0, 0.22);
-        }
-        vBoxInst.instanceMatrix.needsUpdate = true;
-        vWheelInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(vBoxInst, vWheelInst);
-      }
-
-      // Rusted 55-Gallon Industrial Maintenance Drums (Instanced)
-      var drums = tun.maintenanceDrums || [];
-      if (drums.length > 0) {
-        var drumGeo = session.trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.92, 10));
-        var drumRingGeo = session.trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 10));
-        var drumInst = new THREE.InstancedMesh(drumGeo, rustDrumMat, drums.length);
-        var drumRingInst = new THREE.InstancedMesh(drumRingGeo, hazardYellowMat, drums.length);
-        for (var dri = 0; dri < drums.length; dri++) {
-          setLocalInstance(drumInst, dri, drums[dri].x, 0, drums[dri].z, 0, 0, 0.46, 0);
-          setLocalInstance(drumRingInst, dri, drums[dri].x, 0, drums[dri].z, 0, 0, 0.68, 0);
-        }
-        drumInst.instanceMatrix.needsUpdate = true;
-        drumRingInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(drumInst, drumRingInst);
-      }
     }
 
-    // --- 9F. Z-06 PLATFORM 0 SET-PIECES ---
+    // Platform 0 canopy framing
     if (zsp.platform0) {
-      var p0 = zsp.platform0;
-      // Stationmaster Control Cabin Roof & Illuminated Header atop (171..175, 13..17)
-      if (p0.stationmasterBooth) {
-        var sb = p0.stationmasterBooth;
-        var sbg = new THREE.Group();
-        sbg.position.set(sb.x, 0.04, sb.z);
-        var sbRoof = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(sb.w + 0.5, 0.32, sb.d + 0.5)), darkSteel);
-        sbRoof.position.y = 2.52;
-        addInkOutline(THREE, session, sbRoof, 24);
-        var sbSignTex = createSignTexture(THREE, session, '0号站长值班室 · 封锁', 'Z-06A  ·  STATIONMASTER CABIN', '#e69c3c', '#14120c');
-        var sbSign = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(4.4, 0.64)), session.trackMat(new THREE.MeshBasicMaterial({ map: sbSignTex })));
-        sbSign.position.set(sb.w * 0.5 + 0.27, 2.52, 0);
-        sbSign.rotation.y = Math.PI * 0.5;
-        sbg.add(sbRoof, sbSign);
-        session.scene.add(sbg);
-      }
-
-      // Glazed Platform Waiting Shelters atop (186, 53..55) & (186, 91..93)
-      var shelters = p0.waitingShelters || [];
-      for (var shi = 0; shi < shelters.length; shi++) {
-        var sh = shelters[shi];
-        var shg = new THREE.Group();
-        shg.position.set(sh.x, 0.04, sh.z);
-        var shCanopy = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(2.65, 0.16, 4.2)), darkSteel);
-        shCanopy.position.set(0.55, 2.52, 0);
-        addInkOutline(THREE, session, shCanopy, 24);
-        var shStrip = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.12, 0.08, 3.8)), amberLedMat);
-        shStrip.position.set(1.78, 2.48, 0);
-        var shBench = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(0.54, 0.10, 2.4)), woodSlatMat);
-        shBench.position.set(0.82, 0.48, 0);
-        var shMap = new THREE.Mesh(session.trackGeo(new THREE.PlaneGeometry(2.1, 1.05)), session.trackMat(new THREE.MeshBasicMaterial({ map: routeTex })));
-        shMap.position.set(0.52, 1.48, 0);
-        shMap.rotation.y = Math.PI * 0.5;
-        shg.add(shCanopy, shStrip, shBench, shMap);
-        session.scene.add(shg);
-      }
-
       // Full-Width Overhead Platform 0 Canopy Steel Trusses spanning x=170..208 (Instanced)
       var trussZs = [20, 38, 56, 74, 92, 110, 128];
       var trussGeo = session.trackGeo(new THREE.BoxGeometry(36.0, 0.28, 0.34));
@@ -3672,22 +2842,6 @@
       }
       trussInst.instanceMatrix.needsUpdate = true;
       session.scene.add(trussInst);
-
-      // South Freight End: Stacked Rail Ties & Signal Relay Boxes (Instanced)
-      var freights = p0.freightStacks || [];
-      if (freights.length > 0) {
-        var fTieGeo = session.trackGeo(new THREE.BoxGeometry(2.1, 0.42, 0.96));
-        var fBoxGeo = session.trackGeo(new THREE.BoxGeometry(0.82, 0.68, 0.64));
-        var fTieInst = new THREE.InstancedMesh(fTieGeo, woodSlatMat, freights.length);
-        var fBoxInst = new THREE.InstancedMesh(fBoxGeo, steelMat, freights.length);
-        for (var fri = 0; fri < freights.length; fri++) {
-          setLocalInstance(fTieInst, fri, freights[fri].x, 0.04, freights[fri].z, freights[fri].rotY, 0, 0.21, 0);
-          setLocalInstance(fBoxInst, fri, freights[fri].x, 0.04, freights[fri].z, freights[fri].rotY, 0.35, 0.72, 0);
-        }
-        fTieInst.instanceMatrix.needsUpdate = true;
-        fBoxInst.instanceMatrix.needsUpdate = true;
-        session.scene.add(fTieInst, fBoxInst);
-      }
     }
   }
 
@@ -3819,86 +2973,35 @@
     var TRAIN_X = cfg.TRAIN_X || (session.mapApi && session.mapApi.TRAIN_X) || 213.5;
 
     var group = new THREE.Group();
-    var spritesApi = INFINITY.PixelSprites || null;
-    var hullTex = session.getTileTex('train_hull', '#1d222c', '#6e2230');
-    var hullNorm = (spritesApi && spritesApi.getTileNormalTexture) ? spritesApi.getTileNormalTexture('train_hull') : null;
-    var hullRough = (spritesApi && spritesApi.getTileRoughnessTexture) ? spritesApi.getTileRoughnessTexture('train_hull') : null;
-
-    var hullMat = session.trackMat(new THREE.MeshStandardMaterial({
-      map: hullTex,
-      normalMap: hullNorm || null,
-      normalScale: new THREE.Vector2(1.2, 1.2),
-      roughnessMap: hullRough || null,
-      roughness: 0.56,
-      metalness: 0.58,
-      emissive: 0x1e060b,
-      emissiveIntensity: 0.42
-    }));
-    var darkSteelMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.52, metalness: 0.65 }));
-    var winMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0xff2c42 }));
-    var winFrameMat = session.trackMat(new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.4, metalness: 0.8 }));
-    var headMat = session.trackMat(new THREE.MeshBasicMaterial({ color: 0xff6270 }));
-
-    var carGeo = session.trackGeo(new THREE.BoxGeometry(2.42, 2.55, 6.2));
-    var roofGeo = session.trackGeo(new THREE.BoxGeometry(2.14, 0.24, 6.0));
-    var acGeo = session.trackGeo(new THREE.BoxGeometry(1.25, 0.24, 1.55));
-    var bogieGeo = session.trackGeo(new THREE.BoxGeometry(2.05, 0.42, 1.45));
-    var couplerGeo = session.trackGeo(new THREE.BoxGeometry(1.5, 1.9, 0.58));
-    var winGeo = session.trackGeo(new THREE.PlaneGeometry(1.18, 0.78));
-    var frameGeo = session.trackGeo(new THREE.BoxGeometry(0.08, 0.90, 1.32));
-    var lampGeo = session.trackGeo(new THREE.CylinderGeometry(0.18, 0.20, 0.16, 12));
-    lampGeo.rotateX(Math.PI / 2);
-
     var carCount = 10;
+    var carSpacing = 6.75;
+    var carsHolder = new THREE.Group();
+    group.add(carsHolder);
+
+    var fallbackGeo = session.trackGeo(new THREE.BoxGeometry(2.42, 2.55, 6.2));
+    var fallbackMat = session.trackMat(new THREE.MeshStandardMaterial({
+      color: 0x1d222c, roughness: 0.56, metalness: 0.58,
+      emissive: 0x2c0810, emissiveIntensity: 0.6
+    }));
+    var fallbackCars = new THREE.InstancedMesh(fallbackGeo, fallbackMat, carCount);
+    var carMatrix = new THREE.Matrix4();
     for (var i = 0; i < carCount; i++) {
-      var cz = -i * 6.75;
-      var car = new THREE.Mesh(carGeo, hullMat);
-      car.position.set(0, 1.42, cz);
-      addInkOutline(THREE, session, car, 24);
-      group.add(car);
-
-      var roof = new THREE.Mesh(roofGeo, darkSteelMat);
-      roof.position.set(0, 2.78, cz);
-      addInkOutline(THREE, session, roof, 24);
-      group.add(roof);
-
-      var acUnit = new THREE.Mesh(acGeo, darkSteelMat);
-      acUnit.position.set(0, 2.98, cz);
-      group.add(acUnit);
-
-      var bogieF = new THREE.Mesh(bogieGeo, darkSteelMat);
-      bogieF.position.set(0, 0.18, cz + 2.0);
-      var bogieB = new THREE.Mesh(bogieGeo, darkSteelMat);
-      bogieB.position.set(0, 0.18, cz - 2.0);
-      group.add(bogieF, bogieB);
-
-      if (i > 0) {
-        var coupler = new THREE.Mesh(couplerGeo, darkSteelMat);
-        coupler.position.set(0, 1.32, cz + 3.38);
-        group.add(coupler);
-      }
-
-      for (var w = -1; w <= 1; w++) {
-        var wz = cz + w * 1.82;
-        var wFrame = new THREE.Mesh(frameGeo, winFrameMat);
-        wFrame.position.set(-1.21, 1.62, wz);
-        var win = new THREE.Mesh(winGeo, winMat);
-        win.position.set(-1.255, 1.62, wz);
-        win.rotation.y = -Math.PI / 2;
-        group.add(wFrame, win);
-      }
+      fallbackCars.setMatrixAt(i, carMatrix.makeTranslation(0, 1.42, -i * carSpacing));
     }
+    carsHolder.add(fallbackCars);
 
-    var nose = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(2.32, 0.65, 0.55)), darkSteelMat);
-    nose.position.set(0, 0.48, 3.22);
-    addInkOutline(THREE, session, nose, 24);
-    group.add(nose);
-
-    var lampL = new THREE.Mesh(lampGeo, headMat);
-    lampL.position.set(-0.72, 1.15, 3.16);
-    var lampR = new THREE.Mesh(lampGeo, headMat);
-    lampR.position.set(0.72, 1.15, 3.16);
-    group.add(lampL, lampR);
+    if (canMountStationZeroKit(session)) {
+      var H3D = INFINITY.HeavyInk3D;
+      var urls = INFINITY.ASSETS.getSceneKitUrls('station_zero_kit');
+      H3D.loadGlb(THREE, urls.glb).then(function (gltf) {
+        if (session.mounted === false) return;
+        var cars = H3D.buildStyledTrainCars(THREE, gltf, carCount, carSpacing);
+        if (cars) {
+          carsHolder.remove(fallbackCars);
+          carsHolder.add(cars);
+        }
+      }).catch(function () {});
+    }
 
     var coneGeo = session.trackGeo(new THREE.ConeGeometry(2.9, 10.5, 16, 1, true));
     coneGeo.rotateX(-Math.PI / 2);
@@ -5072,7 +4175,10 @@
     ]
   };
 
-  function canMountZ01BHeavyInkKit(session) {
+  var STATION_ZERO_MODULAR_LAYOUT =
+    (INFINITY.EMBEDDED_SCENE_LAYOUTS && INFINITY.EMBEDDED_SCENE_LAYOUTS.station_zero_kit) || Z01B_MODULAR_LAYOUT;
+
+  function canMountKit(session, kitId) {
     var THREE = session && session.THREE;
     return Boolean(
       THREE &&
@@ -5081,8 +4187,12 @@
       typeof INFINITY.HeavyInk3D.loadGlb === 'function' &&
       INFINITY.ASSETS &&
       typeof INFINITY.ASSETS.getSceneKitUrls === 'function' &&
-      INFINITY.ASSETS.getSceneKitUrls('z01b_metro_kit')
+      INFINITY.ASSETS.getSceneKitUrls(kitId)
     );
+  }
+
+  function canMountStationZeroKit(session) {
+    return canMountKit(session, 'station_zero_kit');
   }
 
   function isZ01BModularKitFootprint(gx, gz, wt) {
@@ -5100,39 +4210,49 @@
     return false;
   }
 
+  function mountStationZeroHeavyInkKit(session) {
+    return mountHeavyInkKit(session, 'station_zero_kit', STATION_ZERO_MODULAR_LAYOUT);
+  }
+
   function mountZ01BHeavyInkKit(session) {
-    if (!canMountZ01BHeavyInkKit(session) || !session.scene) return;
+    return mountHeavyInkKit(session, 'z01b_metro_kit', Z01B_MODULAR_LAYOUT);
+  }
+
+  function mountHeavyInkKit(session, kitId, fallbackLayout) {
+    if (!canMountKit(session, kitId) || !session.scene) return;
     var THREE = session.THREE;
     var H3D = INFINITY.HeavyInk3D;
-    var urls = INFINITY.ASSETS.getSceneKitUrls('z01b_metro_kit');
+    var urls = INFINITY.ASSETS.getSceneKitUrls(kitId);
     if (!urls || !urls.glb) return;
 
     var layoutPromise = (typeof H3D.loadSceneLayout === 'function')
-      ? H3D.loadSceneLayout('z01b_metro_kit', urls.layout, Z01B_MODULAR_LAYOUT)
-      : Promise.resolve(Z01B_MODULAR_LAYOUT);
+      ? H3D.loadSceneLayout(kitId, urls.layout, fallbackLayout)
+      : Promise.resolve(fallbackLayout);
 
-    Promise.all([
+    return Promise.all([
       H3D.loadGlb(THREE, urls.glb),
       layoutPromise
     ]).then(function (res) {
-      if (session.mounted === false) return;
-      var layout = res[1] || Z01B_MODULAR_LAYOUT;
+      if (session.mounted === false || session._z01bKitMounted) return;
+      var layout = res[1] || fallbackLayout;
       var mounted = H3D.mountModularSceneKit(THREE, session.scene, res[0], layout);
-      if (mounted && mounted.spawnedCount > 0) {
-        if (!mounted.collisionReady) {
-          session.scene.remove(mounted.group);
-          return;
-        }
-        session._z01bKitMounted = mounted;
-        if (typeof session._hideZ01BFallbackObstacles === 'function') {
-          session._hideZ01BFallbackObstacles(mounted.collisionBounds);
-        }
+      if (!mounted) return;
+      if (!mounted.collisionReady || mounted.spawnedCount === 0 || mounted.spawnedCount !== layout.placements.length) {
+        session.scene.remove(mounted.group);
+        return;
       }
+      if (typeof session._hideReplacedFallbackObstacles === 'function') {
+        session._hideReplacedFallbackObstacles(layout, mounted.collisionBounds);
+      }
+      session._z01bKitMounted = mounted;
+      if (Array.isArray(layout.replacedObstacles)) session._stationZeroKitMounted = mounted;
+      return mounted;
     }).catch(function () {});
   }
 
   INFINITY.SceneArchitect = {
     Z01B_MODULAR_LAYOUT: Z01B_MODULAR_LAYOUT,
+    STATION_ZERO_MODULAR_LAYOUT: STATION_ZERO_MODULAR_LAYOUT,
     mountZ01BHeavyInkKit: mountZ01BHeavyInkKit,
     buildStation: buildStation,
     buildLightFixtures: buildLightFixtures,
