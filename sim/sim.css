@@ -4818,6 +4818,7 @@ body[data-scene="exam"] {
   border-radius: 1px !important;
   border-color: rgba(214, 178, 116, 0.24);
   box-shadow: var(--ink-shadow-sm);
+  white-space: nowrap;
 }
 
 .hall-workspace,
@@ -5039,4 +5040,3 @@ body[data-scene="exam"] {
   text-shadow: -2px -2px 0 #04060b, 2px 2px 0 #04060b, 0 0 16px rgba(92, 232, 255, 0.55);
   white-space: nowrap;
 }
-

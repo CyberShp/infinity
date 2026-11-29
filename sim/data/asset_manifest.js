@@ -115,13 +115,7 @@
     prop_turnstile: 'assets/scenes/prop_turnstile.webp',
     prop_bench: 'assets/scenes/prop_bench.webp',
     prop_clock_totem: 'assets/scenes/prop_clock_totem.webp',
-    prop_clutter: 'assets/scenes/prop_clutter.webp',
-    // Z-01B Unified Orthographic Whole-Room Master Diorama + Same-Pixel Z-Buffer Occluders (Disco Elysium / Pillars of Eternity Pipeline)
-    z01b_master_diorama: 'assets/scenes/z01b_master_diorama.webp',
-    z01b_occ_afc_west: 'assets/scenes/z01b_occ_afc_west.webp',
-    z01b_occ_afc_east: 'assets/scenes/z01b_occ_afc_east.webp',
-    z01b_occ_pier: 'assets/scenes/z01b_occ_pier.webp',
-    z01b_occ_bench: 'assets/scenes/z01b_occ_bench.webp'
+    prop_clutter: 'assets/scenes/prop_clutter.webp'
   };
 
   // Dedicated 4-pose Limbus-style combat key-pose sheet (windup / smear / cleave / parry)
@@ -130,6 +124,30 @@
       sheet: 'assets/sprites/player_combat_sheet.webp',
       normal: 'assets/sprites/player_combat_normal.webp',
       emissive: 'assets/sprites/player_combat_emissive.webp'
+    }
+  };
+
+  // Style-1 Heavy-Ink Cut-In Banner Illustrations & Optional Dynamic WebM Overlays
+  var CUTIN_PORTRAITS = {
+    player: 'assets/portraits/cutin_player.webp',
+    boss: 'assets/portraits/cutin_boss.webp',
+    inspector: 'assets/portraits/cutin_boss.webp'
+  };
+
+  var CUTINS = CUTIN_PORTRAITS;
+
+  // True 3D Heavy-Ink Rigged SkinnedMesh GLBs, Swappable Weapon Pack & Modular Scene Kits
+  var MODELS_3D = {
+    player: 'assets/models/player_male_48h.glb',
+    squad_male: 'assets/models/player_male_48h.glb',
+    inspector: 'assets/models/boss_inspector.glb',
+    weapons_pack: 'assets/models/weapons_pack.glb'
+  };
+
+  var SCENE_KITS_3D = {
+    z01b_metro_kit: {
+      glb: 'assets/kits/z01b_metro_kit.glb',
+      layout: 'assets/kits/z01b_layout.json'
     }
   };
 
@@ -215,17 +233,33 @@
     };
   }
 
-  var CUTINS = {
-    player: 'assets/portraits/cutin_player.webp',
-    boss: 'assets/portraits/cutin_boss.webp',
-    inspector: 'assets/portraits/cutin_boss.webp'
-  };
-
-  function getCutInUrl(id) {
+  function getCutinPortraitUrl(id) {
     if (!id) return null;
     var key = String(id).trim().toLowerCase();
-    var rel = CUTINS[key] || PORTRAITS[key];
+    var rel = CUTIN_PORTRAITS[key];
     return rel ? resolvePath(rel) : null;
+  }
+
+  function getCutInUrl(id) {
+    return getCutinPortraitUrl(id) || getPortraitUrl(id);
+  }
+
+  function get3DModelUrl(id) {
+    if (!id) return null;
+    var key = String(id).trim().toLowerCase();
+    var rel = MODELS_3D[key];
+    return rel ? resolvePath(rel) : null;
+  }
+
+  function getSceneKitUrls(kitId) {
+    if (!kitId) return null;
+    var key = String(kitId).trim().toLowerCase();
+    var entry = SCENE_KITS_3D[key];
+    if (!entry) return null;
+    return {
+      glb: entry.glb ? resolvePath(entry.glb) : null,
+      layout: entry.layout ? resolvePath(entry.layout) : null
+    };
   }
 
   INFINITY.ASSETS = {
@@ -238,15 +272,23 @@
     vfxFlipbooks: VFX_FLIPBOOKS,
     sceneAssets: SCENE_ASSETS,
     combatPoseSheets: COMBAT_POSE_SHEETS,
+    cutIns: CUTINS,
+    cutinPortraits: CUTIN_PORTRAITS,
+    models3d: MODELS_3D,
+    sceneKits3d: SCENE_KITS_3D,
     resolvePath: resolvePath,
     getPortraitUrl: getPortraitUrl,
-    getCutInUrl: getCutInUrl,
     getTileUrl: getTileUrl,
     getIconUrl: getIconUrl,
     getSpriteUrl: getSpriteUrl,
     getSpriteSheetUrls: getSpriteSheetUrls,
     getVfxFlipbookUrl: getVfxFlipbookUrl,
     getSceneAssetUrl: getSceneAssetUrl,
-    getCombatPoseSheetUrls: getCombatPoseSheetUrls
+    getCombatPoseSheetUrls: getCombatPoseSheetUrls,
+    getCutInUrl: getCutInUrl,
+    getCutinPortraitUrl: getCutinPortraitUrl,
+    get3DModelUrl: get3DModelUrl,
+    getModel3DUrl: get3DModelUrl,
+    getSceneKitUrls: getSceneKitUrls
   };
 })(typeof window !== 'undefined' ? window : globalThis);

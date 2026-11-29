@@ -5,25 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>无限·活体考场终端 // 零号回廊</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="sim/sim.css?v=14">
+  <link rel="stylesheet" href="sim/sim.css?v=15">
   <!-- Strict load order per sim/world25d/CONTRACT_25D.md (classic defer scripts, zero ES-module CORS issues) -->
   <script defer src="sim/vendor/three.min.js?v=4"></script>
+  <script defer src="sim/vendor/GLTFLoader.js?v=7"></script>
+  <script defer src="sim/vendor/SkeletonUtils.js?v=7"></script>
   <script defer src="sim/vendor/d3.min.js?v=1"></script>
   <script defer src="sim/data/art_tokens.js?v=1"></script>
   <script defer src="sim/data/shop_catalog.js?v=4"></script>
-  <script defer src="sim/data/world_cast.js?v=5"></script>
+  <script defer src="sim/data/world_cast.js?v=6"></script>
   <script defer src="sim/data/scenario_station_zero.js?v=4"></script>
   <script defer src="sim/engine/rule_engine.js?v=4"></script>
   <script defer src="sim/engine/ai_director.js?v=4"></script>
   <script defer src="sim/engine/audio_engine.js?v=7"></script>
-  <script defer src="sim/data/asset_manifest.js?v=11"></script>
-  <script defer src="sim/world25d/pixel_sprites.js?v=13"></script>
-  <script defer src="sim/world25d/station_map.js?v=11"></script>
+  <script defer src="sim/data/asset_manifest.js?v=12"></script>
+  <script defer src="sim/assets/bundles/heavy_ink_embedded_assets.js?v=7"></script>
+  <script defer src="sim/world25d/heavy_ink_3d.js?v=7"></script>
+  <script defer src="sim/world25d/pixel_sprites.js?v=14"></script>
+  <script defer src="sim/world25d/station_map.js?v=12"></script>
   <script defer src="sim/world25d/skill_archetypes.js?v=8"></script>
-  <script defer src="sim/world25d/scene_architect.js?v=19"></script>
-  <script defer src="sim/world25d/vfx_studio.js?v=7"></script>
+  <script defer src="sim/world25d/scene_architect.js?v=20"></script>
+  <script defer src="sim/world25d/vfx_studio.js?v=8"></script>
   <script defer src="sim/world25d/combat_feel.js?v=2"></script>
-  <script defer src="sim/world25d/engine_25d.js?v=25"></script>
+  <script defer src="sim/world25d/engine_25d.js?v=26"></script>
   <script defer src="sim/ui/tactical_canvas.js?v=4"></script>
   <script defer src="sim/ui/icon_synth.js?v=2"></script>
   <script defer src="sim/ui/app_ui.js?v=19"></script>
@@ -33,6 +37,7 @@
   <header id="hud-bar" class="hud-bar">
     <div class="hud-left">
       <a class="hud-back" href="legacy.html" title="访问旧版大厅与第一场《白雾古宅》">◈ 旧版大厅</a>
+      <a class="hud-back" href="sim/world25d/asset_studio.html" title="打开 3D 重墨资产与骨骼动作检阅台">◈ 3D检阅台</a>
       <span class="hud-divider"></span>
       <button id="btn-player-profile" class="hud-callsign" type="button" title="点击修改代号">
         <span class="hud-dot"></span>

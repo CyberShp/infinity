@@ -1,4 +1,10 @@
 .DS_Store
+__pycache__/
+*.py[cod]
 .env
 .env.*
 !.env.example
+
+# Raw source assets dropped into assets_inbox (keep README & .gitkeep only)
+assets_inbox/*/*
+!assets_inbox/*/.gitkeep

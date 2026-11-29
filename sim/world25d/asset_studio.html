@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INFINITY // 3D 重墨资产与骨骼动作检阅台</title>
+  <script defer src="../vendor/three.min.js?v=4"></script>
+  <script defer src="../vendor/GLTFLoader.js?v=7"></script>
+  <script defer src="../vendor/SkeletonUtils.js?v=7"></script>
+  <script defer src="../data/art_tokens.js?v=1"></script>
+  <script defer src="../data/asset_manifest.js?v=12"></script>
+  <script defer src="../assets/bundles/heavy_ink_embedded_assets.js?v=7"></script>
+  <script defer src="heavy_ink_3d.js?v=7"></script>
+  <style>
+    :root {
+      --bg-obsidian: #05070c;
+      --panel-slate: #0b0f17;
+      --panel-elevated: #111724;
+      --border-hairline: #1d2738;
+      --ink-hard: #020306;
+      --text-primary: #e8eef7;
+      --text-muted: #8292a8;
+      --accent-cyan: #68c8de;
+      --accent-gold: #d6b274;
+      --accent-crimson: #e83b4f;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-obsidian);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .studio-shell {
+      display: grid;
+      grid-template-rows: 48px 1fr;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Top Command Header */
+    .studio-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: #080b12;
+      border-bottom: 2px solid var(--ink-hard);
+      box-shadow: 0 1px 0 var(--border-hairline);
+      z-index: 20;
+    }
+
+    .header-left, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12px;
+      padding: 5px 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--panel-slate);
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .back-link:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-cyan);
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .studio-brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .studio-tag {
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--accent-gold);
+      letter-spacing: 0.06em;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .telemetry-strip strong {
+      color: var(--accent-cyan);
+      font-weight: 600;
+    }
+
+    /* Main Desktop 3-Column Split Layout */
+    .studio-body {
+      display: grid;
+      grid-template-columns: 268px 1fr 292px;
+      min-height: 0;
+    }
+
+    .rail {
+      background: var(--panel-slate);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 16px 14px;
+      overflow-y: auto;
+    }
+
+    .rail-right {
+      border-right: none;
+      border-left: 1px solid var(--border-hairline);
+    }
+
+    .section-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .studio-btn {
+      appearance: none;
+      background: var(--panel-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 2px 2px 0 var(--ink-hard);
+      padding: 8px 10px;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .studio-btn:hover {
+      border-color: rgba(104, 200, 222, 0.55);
+      background: #161f30;
+    }
+
+    .studio-btn.active {
+      border-color: var(--accent-cyan);
+      background: rgba(104, 200, 222, 0.13);
+      color: #ffffff;
+    }
+
+    .studio-btn.active-gold {
+      border-color: var(--accent-gold);
+      background: rgba(214, 178, 116, 0.14);
+    }
+
+    .studio-btn.crimson {
+      border-color: rgba(232, 59, 79, 0.5);
+    }
+
+    .studio-btn.crimson:hover {
+      border-color: var(--accent-crimson);
+      background: rgba(232, 59, 79, 0.15);
+    }
+
+    .kbd-hint {
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* Center Orthographic Viewport */
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #04060b;
+      overflow: hidden;
+    }
+
+    #studio-canvas-host {
+      width: 100%;
+      height: 100%;
+    }
+
+    .viewport-hud-top {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    .stage-badge {
+      background: rgba(8, 11, 18, 0.90);
+      border: 1px solid var(--border-hairline);
+      border-left: 3px solid var(--accent-cyan);
+      padding: 7px 12px;
+      box-shadow: 3px 3px 0 var(--ink-hard);
+    }
+
+    .stage-badge-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .stage-badge-sub {
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .gear-pill {
+      background: rgba(8, 11, 18, 0.90);
+      border: 1px solid var(--border-hairline);
+      padding: 6px 11px;
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--accent-gold);
+      box-shadow: 3px 3px 0 var(--ink-hard);
+    }
+
+    .sandbox-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 11, 18, 0.92);
+      border: 1px solid var(--border-hairline);
+      padding: 6px 14px;
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 3px 3px 0 var(--ink-hard);
+    }
+
+    /* 1.5s Heavy-Ink Cut-In Preview Banner */
+    .studio-cutin {
+      position: absolute;
+      left: 50%;
+      top: 92px;
+      display: flex;
+      align-items: stretch;
+      min-width: 440px;
+      transform: translate(-50%, 0) skewX(-11deg) scaleX(0.84);
+      background: linear-gradient(90deg, #05070c 0%, rgba(12, 18, 28, 0.96) 80%, rgba(5, 7, 12, 0.88) 100%);
+      border: 2px solid var(--ink-hard);
+      border-left: 6px solid var(--accent-cyan);
+      border-bottom: 3px solid var(--accent-cyan);
+      box-shadow: 6px 6px 0 var(--ink-hard), 0 14px 36px rgba(0, 0, 0, 0.85);
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 15;
+      transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease;
+    }
+
+    .studio-cutin.active {
+      opacity: 1;
+      transform: translate(-50%, 0) skewX(-11deg) scaleX(1);
+    }
+
+    .studio-cutin.boss {
+      border-left-color: var(--accent-crimson);
+      border-bottom-color: var(--accent-crimson);
+      background: linear-gradient(90deg, #0c0407 0%, rgba(30, 7, 13, 0.96) 80%, rgba(10, 3, 6, 0.90) 100%);
+    }
+
+    .studio-cutin-art {
+      width: 196px;
+      height: 74px;
+      object-fit: cover;
+      object-position: center 42%;
+      transform: skewX(11deg) translateX(-6%);
+      border-right: 3px solid currentColor;
+    }
+
+    .studio-cutin-body {
+      padding: 10px 24px 10px 20px;
+      transform: skewX(11deg);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .studio-cutin-eyebrow {
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: var(--accent-cyan);
+      margin-bottom: 3px;
+      white-space: nowrap;
+    }
+
+    .studio-cutin.boss .studio-cutin-eyebrow {
+      color: var(--accent-crimson);
+    }
+
+    .studio-cutin-title {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #f8fbff;
+      white-space: nowrap;
+    }
+
+    .spec-table {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      row-gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .spec-table span:nth-child(even) {
+      font-family: "SF Mono", "JetBrains Mono", monospace;
+      color: var(--text-primary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 1024px) {
+      .studio-body {
+        grid-template-columns: 220px 1fr 230px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .studio-body {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+      .rail {
+        max-height: 170px;
+        border-right: none;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+      .rail-right {
+        border-left: none;
+        border-top: 1px solid var(--border-hairline);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-header">
+      <div class="header-left">
+        <a class="back-link" href="../index.html">← 返回零号回廊终端</a>
+        <div class="studio-brand">
+          <h1>3D 重墨资产与骨骼动作检阅台</h1>
+          <span class="studio-tag">MIGNOLA CEL-INK // GLB PIPELINE V1</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="telemetry-strip">
+          <span>三角面: <strong id="stat-tris">0</strong></span>
+          <span>骨骼数: <strong id="stat-bones">0</strong></span>
+          <span>插值帧率: <strong id="stat-fps-mode">12 FPS STEPPED</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <div class="studio-body">
+      <!-- Left Rail: Subject, Weapon Socket, Module Selector -->
+      <aside class="rail" aria-label="检视对象与武装挂点">
+        <div class="section-block">
+          <div class="section-label">1. 检视舞台切换</div>
+          <div class="btn-stack" id="stage-mode-group">
+            <button type="button" class="studio-btn active" data-stage="player">
+              <span>主角 · 林彻重墨素体</span><span class="kbd-hint">Skinned</span>
+            </button>
+            <button type="button" class="studio-btn" data-stage="inspector">
+              <span>零号检票员 · 站长 Boss</span><span class="kbd-hint">2.75m</span>
+            </button>
+            <button type="button" class="studio-btn" data-stage="modules">
+              <span>Z-01B · 12 件建筑器物库</span><span class="kbd-hint">Kitbash</span>
+            </button>
+            <button type="button" class="studio-btn" data-stage="z01b_slice">
+              <span>Z-01B · 中庭完整实机沙盒</span><span class="kbd-hint">WASD</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section-block" id="weapon-section">
+          <div class="section-label">2. 双手骨骼挂点 (HandSockets)</div>
+          <div class="btn-stack" id="weapon-style-group">
+            <button type="button" class="studio-btn active-gold" data-weapon="sword">
+              <span>青冥守御剑</span><span class="kbd-hint">sword</span>
+            </button>
+            <button type="button" class="studio-btn" data-weapon="cyber">
+              <span>陆氏电磁轨道铳</span><span class="kbd-hint">cyber</span>
+            </button>
+            <button type="button" class="studio-btn" data-weapon="occult">
+              <span>黑金买命法典</span><span class="kbd-hint">occult</span>
+            </button>
+            <button type="button" class="studio-btn" data-weapon="tactical">
+              <span>镇暴脉冲刃盾</span><span class="kbd-hint">tactical</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section-block hidden" id="module-picker-section">
+          <div class="section-label">2. 模块单件检视 (12 Modules)</div>
+          <div class="btn-stack" id="module-picker-group"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-label">3. 正交镜头档位与灯光</div>
+          <div class="btn-grid-2" id="zoom-gear-group">
+            <button type="button" class="studio-btn active" data-gear="explore">
+              <span>18% 搜证近景</span>
+            </button>
+            <button type="button" class="studio-btn" data-gear="combat">
+              <span>13% 战术远景</span>
+            </button>
+            <button type="button" class="studio-btn" data-gear="closeup">
+              <span>28% 细节特写</span>
+            </button>
+            <button type="button" class="studio-btn" id="btn-turntable">
+              <span>自动环绕: 关</span>
+            </button>
+          </div>
+          <div class="btn-grid-2" style="margin-top:4px;">
+            <button type="button" class="studio-btn active" id="btn-light-lantern">
+              <span>猩红提灯光</span>
+            </button>
+            <button type="button" class="studio-btn active" id="btn-light-torch">
+              <span>手电聚光灯</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center True 2.5D Orthographic WebGL2 Stage -->
+      <main class="viewport-wrap">
+        <div id="studio-canvas-host"></div>
+
+        <div class="viewport-hud-top">
+          <div class="stage-badge">
+            <div class="stage-badge-title" id="hud-stage-title">主角 · 林彻重墨骨骼素体</div>
+            <div class="stage-badge-sub" id="hud-stage-sub">掌心握拳骨骼 (33 骨) · 四流派实时挂接与 12FPS 阶梯抽帧</div>
+          </div>
+          <div class="gear-pill" id="hud-gear-readout">ORTHO GEAR: 18.0% EXPLORE</div>
+        </div>
+
+        <div class="studio-cutin" id="studio-cutin">
+          <img class="studio-cutin-art" id="studio-cutin-img" alt="" />
+          <div class="studio-cutin-body">
+            <div class="studio-cutin-eyebrow" id="studio-cutin-sub">COUNTER EXECUTION // 守御剑道</div>
+            <div class="studio-cutin-title" id="studio-cutin-title">青冥断缆 · 破障斩</div>
+          </div>
+        </div>
+
+        <div class="sandbox-hint" id="sandbox-hint">
+          拖拽鼠标水平旋转检视角度 · 滚轮微调缩放 · 数字键 [1]-[0] 快速切换 10 组骨骼动作
+        </div>
+      </main>
+
+      <!-- Right Rail: 10 Canonical Actions, 12fps Stepped Toggle, Cut-In Trigger & Specs -->
+      <aside class="rail rail-right" aria-label="10动作状态机与抽帧控制">
+        <div class="section-block">
+          <div class="section-label">4. 标准 10 动作精悍集</div>
+          <div class="btn-grid-2" id="action-group">
+            <button type="button" class="studio-btn active" data-action="idle"><span>待机呼吸</span><span class="kbd-hint">1</span></button>
+            <button type="button" class="studio-btn" data-action="sneak_torch"><span>持光潜行</span><span class="kbd-hint">2</span></button>
+            <button type="button" class="studio-btn" data-action="run"><span>八向疾跑</span><span class="kbd-hint">3</span></button>
+            <button type="button" class="studio-btn" data-action="dash"><span>瞬步残影</span><span class="kbd-hint">4</span></button>
+            <button type="button" class="studio-btn" data-action="interact_crouch"><span>蹲检搜证</span><span class="kbd-hint">5</span></button>
+            <button type="button" class="studio-btn" data-action="slash_combo"><span>重墨劈斩</span><span class="kbd-hint">6</span></button>
+            <button type="button" class="studio-btn" data-action="ranged_fire"><span>电磁点射</span><span class="kbd-hint">7</span></button>
+            <button type="button" class="studio-btn" data-action="occult_cast"><span>法典结印</span><span class="kbd-hint">8</span></button>
+            <button type="button" class="studio-btn" data-action="parry"><span>横刃弹反</span><span class="kbd-hint">9</span></button>
+            <button type="button" class="studio-btn" data-action="hurt_down"><span>受击硬直</span><span class="kbd-hint">0</span></button>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-label">5. 动画抽帧与特写演出测试</div>
+          <div class="btn-stack">
+            <button type="button" class="studio-btn active-gold" id="btn-stepped-toggle">
+              <span>阶梯手绘抽帧 (12 FPS)</span><span class="kbd-hint">已开启</span>
+            </button>
+            <button type="button" class="studio-btn" id="btn-cutin-player">
+              <span>触发主角 1.5s 重墨特写</span><span class="kbd-hint">Cut-In</span>
+            </button>
+            <button type="button" class="studio-btn crimson" id="btn-cutin-boss">
+              <span>触发检票员二阶段狂暴特写</span><span class="kbd-hint">Boss</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-label">6. 实时资产规格校验</div>
+          <div class="spec-table">
+            <span>当前资产包</span><span id="spec-file">player_male_48h.glb</span>
+            <span>世界物理身高</span><span id="spec-height">1.76 m</span>
+            <span>动画轨道数</span><span id="spec-clips">10 NLA Clips</span>
+            <span>硬件遮挡模式</span><span>True 3D Z-Buffer</span>
+            <span>描边管线</span><span>Skinned Hull + Crease</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      var THREE = window.THREE;
+      var HeavyInk3D = window.INFINITY && window.INFINITY.HeavyInk3D;
+      var ASSETS = window.INFINITY && window.INFINITY.ASSETS;
+      var host = document.getElementById('studio-canvas-host');
+      if (!THREE || !HeavyInk3D || !host) return;
+
+      var W = Math.max(host.clientWidth, 640);
+      var H = Math.max(host.clientHeight, 480);
+
+      var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(W, H);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+      host.appendChild(renderer.domElement);
+
+      var scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x05080f);
+      scene.fog = new THREE.FogExp2(0x05080f, 0.012);
+
+      var baseHalfH = 6.25;
+      var aspect = W / H;
+      var camera = new THREE.OrthographicCamera(-baseHalfH * aspect, baseHalfH * aspect, baseHalfH, -baseHalfH, -60, 180);
+      camera.zoom = 1.48; // 18% explore gear default
+      camera.updateProjectionMatrix();
+
+      // Studio Lighting matching Z-01B Concourse Noir Atmosphere
+      var hemi = new THREE.HemisphereLight(0x6fb8d8, 0x0c1420, 0.42);
+      scene.add(hemi);
+
+      var keyLight = new THREE.DirectionalLight(0xd4f0ff, 0.95);
+      keyLight.position.set(-8, 14, 10);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 48;
+      keyLight.shadow.camera.left = -16;
+      keyLight.shadow.camera.right = 16;
+      keyLight.shadow.camera.top = 16;
+      keyLight.shadow.camera.bottom = -16;
+      scene.add(keyLight);
+
+      var torchSpot = new THREE.SpotLight(0x9beeff, 1.35, 22, Math.PI * 0.24, 0.45, 1.2);
+      torchSpot.position.set(-4.5, 4.2, 5.5);
+      torchSpot.castShadow = true;
+      scene.add(torchSpot);
+      scene.add(torchSpot.target);
+
+      var crimsonLantern = new THREE.PointLight(0xff2640, 1.25, 14, 1.5);
+      crimsonLantern.position.set(3.2, 2.2, 2.4);
+      scene.add(crimsonLantern);
+
+      // Reference Metro Slate Floor Grid Pedestal
+      var stageRoot = new THREE.Group();
+      scene.add(stageRoot);
+
+      function makeFloorGridCanvas() {
+        var c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#18202b';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(8, 8, 240, 240);
+        ctx.fillRect(264, 264, 240, 240);
+        ctx.fillStyle = '#05070c';
+        ctx.fillRect(0, 0, 512, 6);
+        ctx.fillRect(0, 253, 512, 6);
+        ctx.fillRect(0, 0, 6, 512);
+        ctx.fillRect(253, 0, 6, 512);
+        return c;
+      }
+
+      var floorTex = new THREE.CanvasTexture(makeFloorGridCanvas());
+      floorTex.wrapS = THREE.RepeatWrapping;
+      floorTex.wrapT = THREE.RepeatWrapping;
+      floorTex.repeat.set(16, 16);
+      if (THREE.sRGBEncoding !== undefined) floorTex.encoding = THREE.sRGBEncoding;
+
+      var floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.82, metalness: 0.12 });
+      HeavyInk3D.applyMignolaMaterial(THREE, floorMat, { isActor: false });
+      var floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      // Grounding Contact Shadow Disc
+      var shCanvas = document.createElement('canvas');
+      shCanvas.width = 128; shCanvas.height = 128;
+      var shCtx = shCanvas.getContext('2d');
+      var shG = shCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
+      shG.addColorStop(0, 'rgba(2,4,8,0.92)');
+      shG.addColorStop(0.65, 'rgba(2,4,8,0.45)');
+      shG.addColorStop(1, 'rgba(2,4,8,0)');
+      shCtx.fillStyle = shG;
+      shCtx.fillRect(0, 0, 128, 128);
+      var shTex = new THREE.CanvasTexture(shCanvas);
+
+      function makeContactShadow(radius) {
+        var m = new THREE.Mesh(
+          new THREE.PlaneGeometry(radius * 2, radius * 1.4),
+          new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false })
+        );
+        m.rotation.x = -Math.PI / 2;
+        m.position.y = 0.015;
+        return m;
+      }
+
+      // Loaded Assets State
+      var gltfs = { player: null, inspector: null, weapons: null, kit: null };
+      var layoutJson = null;
+      var activeStage = 'player';
+      var activeWeapon = 'sword';
+      var activeAction = 'idle';
+      var activeModuleName = 'mod_pier_ceramic_2x2';
+      var stepped12Fps = true;
+      var autoTurntable = false;
+      var targetZoom = 1.48;
+      var userZoomMult = 1.0;
+      var orbitYaw = 0.35;
+      var lookTarget = new THREE.Vector3(0, 0.9, 0);
+
+      var playerCtrl = null;
+      var bossCtrl = null;
+      var sandboxKeys = Object.create(null);
+      var sandboxPlayerPos = new THREE.Vector3(41.5, 0, 37.5);
+      var sandboxActionTimer = 0;
+
+      function resolveAssetUrl(relFromSim) {
+        return '../' + relFromSim.replace(/^sim\//, '');
+      }
+
+      Promise.all([
+        HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/models/player_male_48h.glb')),
+        HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/models/boss_inspector.glb')),
+        HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/models/weapons_pack.glb')),
+        HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/kits/z01b_metro_kit.glb')),
+        HeavyInk3D.loadSceneLayout('z01b_metro_kit', resolveAssetUrl('assets/kits/z01b_layout.json'))
+      ]).then(function (res) {
+        gltfs.player = res[0];
+        gltfs.inspector = res[1];
+        gltfs.weapons = res[2];
+        gltfs.kit = res[3];
+        layoutJson = res[4];
+        populateModuleButtons();
+        rebuildStage('player');
+      }).catch(function (err) {
+        console.error('Studio asset load error:', err);
+        document.getElementById('hud-stage-sub').textContent = '加载异常: ' + (err && err.message ? err.message : String(err));
+      });
+
+      function populateModuleButtons() {
+        var grp = document.getElementById('module-picker-group');
+        grp.innerHTML = '';
+        var names = (layoutJson && layoutJson.moduleNames) || [];
+        names.forEach(function (nm) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'studio-btn' + (nm === activeModuleName ? ' active' : '');
+          b.innerHTML = '<span>' + nm.replace('mod_', '') + '</span><span class="kbd-hint">GLB</span>';
+          b.addEventListener('click', function () {
+            activeModuleName = nm;
+            Array.prototype.forEach.call(grp.querySelectorAll('.studio-btn'), function (el) {
+              el.classList.toggle('active', el === b);
+            });
+            rebuildStage('modules');
+          });
+          grp.appendChild(b);
+        });
+      }
+
+      function countSceneStats(root) {
+        var tris = 0;
+        var bones = 0;
+        root.traverse(function (n) {
+          if (n.isBone) bones++;
+          if ((n.isMesh || n.isSkinnedMesh) && !n.userData._isInkHelper && n.geometry) {
+            var idx = n.geometry.index;
+            var pos = n.geometry.attributes && n.geometry.attributes.position;
+            tris += idx ? (idx.count / 3) : (pos ? pos.count / 3 : 0);
+          }
+        });
+        document.getElementById('stat-tris').textContent = Math.round(tris).toLocaleString();
+        document.getElementById('stat-bones').textContent = String(bones);
+      }
+
+      function clearStageRoot() {
+        while (stageRoot.children.length > 0) {
+          stageRoot.remove(stageRoot.children[0]);
+        }
+        playerCtrl = null;
+        bossCtrl = null;
+      }
+
+      function rebuildStage(mode) {
+        activeStage = mode;
+        clearStageRoot();
+
+        document.getElementById('weapon-section').classList.toggle('hidden', mode === 'inspector' || mode === 'modules');
+        document.getElementById('module-picker-section').classList.toggle('hidden', mode !== 'modules');
+
+        if (mode === 'player' && gltfs.player) {
+          playerCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs.player, gltfs.weapons, {
+            id: 'player',
+            isBoss: false,
+            weaponStyle: activeWeapon,
+            stepped12Fps: stepped12Fps
+          });
+          playerCtrl.playAction(activeAction, true);
+          playerCtrl.container.add(makeContactShadow(0.55));
+          stageRoot.add(playerCtrl.container);
+          lookTarget.set(0, 0.92, 0);
+          floorMesh.position.set(0, 0, 0);
+          document.getElementById('hud-stage-title').textContent = '主角 · 林彻重墨骨骼素体';
+          document.getElementById('hud-stage-sub').textContent = '掌心握拳骨骼 (33 骨) · 四流派实时挂接与 12FPS 阶梯抽帧';
+          document.getElementById('spec-file').textContent = 'player_male_48h.glb';
+          document.getElementById('spec-height').textContent = '1.76 m (13% / 18%)';
+          document.getElementById('spec-clips').textContent = '10 NLA Clips';
+          document.getElementById('sandbox-hint').textContent = '拖拽鼠标水平旋转检视角度 · 滚轮微调缩放 · 数字键 [1]-[0] 快速切换 10 组骨骼动作';
+        } else if (mode === 'inspector' && gltfs.inspector) {
+          bossCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs.inspector, null, {
+            id: 'inspector',
+            isBoss: true,
+            stepped12Fps: stepped12Fps
+          });
+          bossCtrl.playAction(activeAction, true);
+          bossCtrl.container.add(makeContactShadow(0.82));
+          stageRoot.add(bossCtrl.container);
+          lookTarget.set(0, 1.35, 0);
+          floorMesh.position.set(0, 0, 0);
+          document.getElementById('hud-stage-title').textContent = '零号检票员 · 2.75m 站长 Boss';
+          document.getElementById('hud-stage-sub').textContent = '右手重力垂摆猩红铁艺提灯 + 左手双刃检票巨剪';
+          document.getElementById('spec-file').textContent = 'boss_inspector.glb';
+          document.getElementById('spec-height').textContent = '2.75 m (1.56x Player)';
+          document.getElementById('spec-clips').textContent = '10 NLA Clips';
+          document.getElementById('sandbox-hint').textContent = '拖拽鼠标水平旋转检视角度 · 按 [6] 查看巨剪重斩动作 · 按 [1] 查看提灯待机姿态';
+        } else if (mode === 'modules' && gltfs.kit) {
+          var tpl = gltfs.kit.scene.getObjectByName(activeModuleName);
+          if (tpl) {
+            var inst = tpl.clone(true);
+            HeavyInk3D.styleHeavyInkHierarchy(THREE, inst, { isActor: false, outlineThickness: 0.014, creaseLines: true });
+            stageRoot.add(inst);
+          }
+          lookTarget.set(0, 1.1, 0);
+          floorMesh.position.set(0, 0, 0);
+          document.getElementById('hud-stage-title').textContent = '模块化建筑/交互器物 · ' + activeModuleName;
+          document.getElementById('hud-stage-sub').textContent = '1024px 重墨 UV 图集内嵌 + 切线折痕黑墨线 + 局部自发光';
+          document.getElementById('spec-file').textContent = 'z01b_metro_kit.glb';
+          document.getElementById('spec-height').textContent = '2.0m 标准网格模数';
+          document.getElementById('spec-clips').textContent = 'Static Kit Mesh';
+          document.getElementById('sandbox-hint').textContent = '在左侧切换 12 件标准模块 · 拖拽鼠标 360° 检视正交透视与切线描边';
+        } else if (mode === 'z01b_slice' && gltfs.kit && layoutJson && gltfs.player && gltfs.inspector) {
+          HeavyInk3D.mountModularSceneKit(THREE, stageRoot, gltfs.kit, layoutJson);
+          playerCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs.player, gltfs.weapons, {
+            id: 'player',
+            isBoss: false,
+            weaponStyle: activeWeapon,
+            stepped12Fps: stepped12Fps
+          });
+          playerCtrl.container.add(makeContactShadow(0.55));
+          sandboxPlayerPos.set(45.2, 0, 33.8);
+          playerCtrl.container.position.copy(sandboxPlayerPos);
+          stageRoot.add(playerCtrl.container);
+
+          bossCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs.inspector, null, {
+            id: 'inspector',
+            isBoss: true,
+            stepped12Fps: stepped12Fps,
+            initialYaw: -0.85
+          });
+          bossCtrl.container.add(makeContactShadow(0.82));
+          bossCtrl.container.position.set(49.2, 0, 29.8);
+          bossCtrl.playAction('idle', true);
+          stageRoot.add(bossCtrl.container);
+
+          floorMesh.position.set(41.5, 0, 37.5);
+          orbitYaw = Math.atan2(-16.0, 13.3);
+          targetZoom = 1.06;
+          document.getElementById('hud-gear-readout').textContent = 'ORTHO GEAR: 12.9% COMBAT';
+          document.querySelectorAll('#zoom-gear-group .studio-btn[data-gear]').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-gear') === 'combat');
+          });
+          lookTarget.set(46.2, 0.75, 32.2);
+          document.getElementById('hud-stage-title').textContent = 'Z-01B 中央检票中庭 · 实机模块化样板间';
+          document.getElementById('hud-stage-sub').textContent = '28 个 3D 模块实例 · 零手工抠片真硬件 Z-Buffer 前后遮挡实测';
+          document.getElementById('spec-file').textContent = 'z01b_metro_kit + 2 Actors';
+          document.getElementById('spec-height').textContent = '36m × 49m 实景切片';
+          document.getElementById('spec-clips').textContent = 'Live Sandbox';
+          document.getElementById('sandbox-hint').textContent = '[WASD] 走位绕闸机/陶瓷柱测遮挡 · [Shift] 潜行 · [J] 劈斩 · [K] 弹反 · [E] 蹲检搜证';
+        }
+
+        countSceneStats(stageRoot);
+      }
+
+      // UI Wiring
+      document.querySelectorAll('#stage-mode-group .studio-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#stage-mode-group .studio-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          rebuildStage(btn.getAttribute('data-stage'));
+        });
+      });
+
+      document.querySelectorAll('#weapon-style-group .studio-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeWeapon = btn.getAttribute('data-weapon');
+          document.querySelectorAll('#weapon-style-group .studio-btn').forEach(function (b) { b.classList.remove('active-gold'); });
+          btn.classList.add('active-gold');
+          if (playerCtrl) {
+            playerCtrl.equipWeapon(activeWeapon);
+            countSceneStats(stageRoot);
+          }
+        });
+      });
+
+      function selectAction(actName) {
+        activeAction = actName;
+        document.querySelectorAll('#action-group .studio-btn').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-action') === actName);
+        });
+        if (playerCtrl) playerCtrl.playAction(actName, true);
+        if (bossCtrl && activeStage === 'inspector') bossCtrl.playAction(actName, true);
+      }
+
+      document.querySelectorAll('#action-group .studio-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          selectAction(btn.getAttribute('data-action'));
+        });
+      });
+
+      document.querySelectorAll('#zoom-gear-group .studio-btn[data-gear]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var gear = btn.getAttribute('data-gear');
+          document.querySelectorAll('#zoom-gear-group .studio-btn[data-gear]').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          userZoomMult = 1.0;
+          if (gear === 'explore') {
+            targetZoom = 1.48;
+            document.getElementById('hud-gear-readout').textContent = 'ORTHO GEAR: 18.0% EXPLORE';
+          } else if (gear === 'combat') {
+            targetZoom = 1.06;
+            document.getElementById('hud-gear-readout').textContent = 'ORTHO GEAR: 12.9% COMBAT';
+          } else {
+            targetZoom = 2.35;
+            document.getElementById('hud-gear-readout').textContent = 'ORTHO GEAR: 28.5% CLOSE-UP';
+          }
+        });
+      });
+
+      var btnTurn = document.getElementById('btn-turntable');
+      btnTurn.addEventListener('click', function () {
+        autoTurntable = !autoTurntable;
+        btnTurn.classList.toggle('active', autoTurntable);
+        btnTurn.querySelector('span').textContent = '自动环绕: ' + (autoTurntable ? '开' : '关');
+      });
+
+      var btnLantern = document.getElementById('btn-light-lantern');
+      btnLantern.addEventListener('click', function () {
+        crimsonLantern.visible = !crimsonLantern.visible;
+        btnLantern.classList.toggle('active', crimsonLantern.visible);
+      });
+
+      var btnTorch = document.getElementById('btn-light-torch');
+      btnTorch.addEventListener('click', function () {
+        torchSpot.visible = !torchSpot.visible;
+        btnTorch.classList.toggle('active', torchSpot.visible);
+      });
+
+      var btnStepped = document.getElementById('btn-stepped-toggle');
+      btnStepped.addEventListener('click', function () {
+        stepped12Fps = !stepped12Fps;
+        btnStepped.classList.toggle('active-gold', stepped12Fps);
+        btnStepped.querySelector('.kbd-hint').textContent = stepped12Fps ? '已开启' : '60FPS平滑';
+        document.getElementById('stat-fps-mode').textContent = stepped12Fps ? '12 FPS STEPPED' : '60 FPS SMOOTH';
+        if (playerCtrl) playerCtrl.setSteppedMode(stepped12Fps, 12);
+        if (bossCtrl) bossCtrl.setSteppedMode(stepped12Fps, 12);
+      });
+
+      var cutinTimer = 0;
+      function triggerStudioCutIn(isBoss) {
+        var el = document.getElementById('studio-cutin');
+        var img = document.getElementById('studio-cutin-img');
+        el.classList.toggle('boss', Boolean(isBoss));
+        img.src = resolveAssetUrl(isBoss ? 'assets/portraits/cutin_boss.webp' : 'assets/portraits/cutin_player.webp');
+        document.getElementById('studio-cutin-sub').textContent = isBoss
+          ? 'ANOMALY PHASE II // 规则过载'
+          : 'COUNTER EXECUTION // 守御剑道';
+        document.getElementById('studio-cutin-title').textContent = isBoss
+          ? '零号检票 · 违例剪除'
+          : '青冥断缆 · 破障斩';
+        el.classList.add('active');
+        cutinTimer = 1.5;
+        if (isBoss && bossCtrl) bossCtrl.playAction('slash_combo', true);
+        if (!isBoss && playerCtrl) playerCtrl.playAction('parry', true);
+      }
+
+      document.getElementById('btn-cutin-player').addEventListener('click', function () { triggerStudioCutIn(false); });
+      document.getElementById('btn-cutin-boss').addEventListener('click', function () { triggerStudioCutIn(true); });
+
+      // Orbit Drag & Zoom
+      var dragging = false;
+      var prevX = 0;
+      renderer.domElement.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        prevX = e.clientX;
+      });
+      window.addEventListener('pointerup', function () { dragging = false; });
+      window.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var dx = e.clientX - prevX;
+        prevX = e.clientX;
+        orbitYaw -= dx * 0.008;
+      });
+      renderer.domElement.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        userZoomMult = Math.max(0.55, Math.min(2.2, userZoomMult * (e.deltaY > 0 ? 0.92 : 1.08)));
+      }, { passive: false });
+
+      // Keyboard Shortcuts (1..0 actions + Sandbox WASD/J/K/E)
+      var digitActions = ['hurt_down', 'idle', 'sneak_torch', 'run', 'dash', 'interact_crouch', 'slash_combo', 'ranged_fire', 'occult_cast', 'parry'];
+      window.addEventListener('keydown', function (e) {
+        sandboxKeys[e.code] = true;
+        if (e.key >= '0' && e.key <= '9') {
+          selectAction(digitActions[Number(e.key)]);
+        }
+        if (activeStage === 'z01b_slice' && playerCtrl) {
+          if (e.code === 'KeyJ') {
+            sandboxActionTimer = 0.55;
+            playerCtrl.playAction(activeWeapon === 'cyber' ? 'ranged_fire' : (activeWeapon === 'occult' ? 'occult_cast' : 'slash_combo'), true);
+          } else if (e.code === 'KeyK') {
+            sandboxActionTimer = 0.48;
+            playerCtrl.playAction('parry', true);
+          } else if (e.code === 'KeyE') {
+            sandboxActionTimer = 0.75;
+            playerCtrl.playAction('interact_crouch', true);
+          } else if (e.code === 'Space') {
+            sandboxActionTimer = 0.35;
+            playerCtrl.playAction('dash', true);
+          }
+        }
+      });
+      window.addEventListener('keyup', function (e) {
+        sandboxKeys[e.code] = false;
+      });
+
+      window.addEventListener('resize', function () {
+        var nw = Math.max(host.clientWidth, 320);
+        var nh = Math.max(host.clientHeight, 240);
+        var asp = nw / nh;
+        camera.left = -baseHalfH * asp;
+        camera.right = baseHalfH * asp;
+        camera.top = baseHalfH;
+        camera.bottom = -baseHalfH;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+
+      var lastTs = performance.now();
+      function tick(now) {
+        requestAnimationFrame(tick);
+        var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) * 0.001));
+        lastTs = now;
+
+        if (autoTurntable && activeStage !== 'z01b_slice') {
+          orbitYaw += dt * 0.65;
+        }
+
+        if (cutinTimer > 0) {
+          cutinTimer -= dt;
+          if (cutinTimer <= 0) {
+            document.getElementById('studio-cutin').classList.remove('active');
+          }
+        }
+
+        // Sandbox WASD Control in Z-01B Full Slice Mode
+        if (activeStage === 'z01b_slice' && playerCtrl) {
+          var mx = 0, mz = 0;
+          if (sandboxKeys.KeyW || sandboxKeys.ArrowUp) mz -= 1;
+          if (sandboxKeys.KeyS || sandboxKeys.ArrowDown) mz += 1;
+          if (sandboxKeys.KeyA || sandboxKeys.ArrowLeft) mx -= 1;
+          if (sandboxKeys.KeyD || sandboxKeys.ArrowRight) mx += 1;
+
+          var sneaking = Boolean(sandboxKeys.ShiftLeft || sandboxKeys.ShiftRight);
+          var spd = sneaking ? 3.8 : 7.6;
+          var vx = 0, vz = 0;
+          if (mx !== 0 || mz !== 0) {
+            var l = Math.hypot(mx, mz);
+            var nx = mx / l, nz = mz / l;
+            var sinY = Math.sin(orbitYaw), cosY = Math.cos(orbitYaw);
+            var rightX = cosY, rightZ = -sinY;
+            var fwdX = -sinY, fwdZ = -cosY;
+            vx = (nx * rightX + (-nz) * fwdX) * spd;
+            vz = (nx * rightZ + (-nz) * fwdZ) * spd;
+            sandboxPlayerPos.x = Math.max(24.0, Math.min(58.0, sandboxPlayerPos.x + vx * dt));
+            sandboxPlayerPos.z = Math.max(22.2, Math.min(68.0, sandboxPlayerPos.z + vz * dt));
+            playerCtrl.container.position.copy(sandboxPlayerPos);
+          }
+
+          if (sandboxActionTimer > 0) {
+            sandboxActionTimer -= dt;
+            playerCtrl.update(dt, { vx: vx, vz: vz, elapsed: now * 0.001 });
+          } else {
+            var locAct = (mx !== 0 || mz !== 0) ? (sneaking ? 'sneak_torch' : 'run') : 'idle';
+            playerCtrl.update(dt, { vx: vx, vz: vz, action: locAct, isSlowSneak: sneaking, elapsed: now * 0.001 });
+          }
+          lookTarget.lerp(new THREE.Vector3(sandboxPlayerPos.x, 0.75, sandboxPlayerPos.z), 1 - Math.exp(-8 * dt));
+          if (bossCtrl) {
+            var yawToP = Math.atan2(sandboxPlayerPos.x - 46.5, sandboxPlayerPos.z - 33.8);
+            bossCtrl.update(dt, { facingYaw: yawToP, elapsed: now * 0.001 });
+          }
+        } else {
+          if (playerCtrl) playerCtrl.update(dt, { elapsed: now * 0.001 });
+          if (bossCtrl) bossCtrl.update(dt, { elapsed: now * 0.001 });
+        }
+
+        // Maintain exact 30.18-deg isometric pitch ray across all stages
+        var distHoriz = 20.8;
+        var elevY = 12.1;
+        camera.position.set(
+          lookTarget.x + Math.sin(orbitYaw) * distHoriz,
+          lookTarget.y + elevY,
+          lookTarget.z + Math.cos(orbitYaw) * distHoriz
+        );
+        camera.lookAt(lookTarget);
+
+        var desiredZ = targetZoom * userZoomMult;
+        if (Math.abs(camera.zoom - desiredZ) > 0.002) {
+          camera.zoom += (desiredZ - camera.zoom) * (1 - Math.exp(-10 * dt));
+          camera.updateProjectionMatrix();
+        }
+
+        torchSpot.position.set(lookTarget.x - 4.5, lookTarget.y + 4.2, lookTarget.z + 5.5);
+        torchSpot.target.position.copy(lookTarget);
+        crimsonLantern.position.set(lookTarget.x + 3.4, lookTarget.y + 1.8, lookTarget.z - 1.8);
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>
