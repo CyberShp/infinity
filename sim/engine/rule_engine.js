@@ -487,10 +487,12 @@
       state = parsed;
       ensureCastRelationships();
       recalcDerivedStats(state.player, state.mode === 'hall');
-      return state;
     } catch (e) {
       return null;
     }
+    var pending = state.mode === 'exam' && state.exam && !state.exam.ended && state.exam.pendingSettlement;
+    if (pending) settle25DExam(pending.endingType, pending.examStats);
+    return state;
   }
 
   function init() {
@@ -1272,6 +1274,10 @@
 
   function enterScenario(scenarioId) {
     if (!state) init();
+    if (state.player.erased) return erasedExamError();
+    if (state.mode === 'exam' && state.exam && state.exam.pendingSettlement) {
+      return { ok: false, error: '第四轮清场清算已锁定。' };
+    }
     var id = scenarioId || 'station_zero';
     var scenario = getScenarioDef(id);
     var normNodes = normalizeNodes(scenario.nodes);
@@ -2118,14 +2124,190 @@
     });
   }
 
+  var EXAM_OUTCOMES = {
+    perfect_override: { grade: 'S', pool: 120, bonus: 60, label: '轨控改写 · 真破局撤离' },
+    sealed_inspector: { grade: 'S-', pool: 120, bonus: 45, label: '宵练镇界 · 封印检票长' },
+    kill_inspector: { grade: 'A', pool: 120, bonus: 30, label: '斩断规则 · 肃清零号检票长' },
+    round2_rule_clear: { grade: 'B', pool: 65, bonus: 25, label: '环线凭据 · 合规登车' },
+    forced_board_survive: { grade: 'C', pool: 45, bonus: 10, label: '强行登车 · 险象撤离' },
+    wipeout: { grade: 'D', drag: 25, label: '体征归零 · 空间紧急拉回' },
+    abandoned_wipeout: { grade: 'D', drag: 25, label: '中途溃逃 · 强制拉回' },
+    fourth_round_annihilation: { grade: 'D-', drag: 45, label: '第四轮 · 母轨清场' },
+    fallen: { grade: 'D', drag: 25, label: '濒死强行拉回' }
+  };
+
+  function erasedExamError() {
+    return { ok: false, erased: true, error: '积分穿仓已被死考空间抹杀，请重塑新受试者。' };
+  }
+
+  function examVital(stats, player, key, fallback) {
+    var value = stats[key] != null ? stats[key] : player[key];
+    return value != null && Number.isFinite(Number(value)) ? Number(value) : fallback;
+  }
+
+  function computeExamLedger(endingType, examStats, playerBefore) {
+    if (!Object.prototype.hasOwnProperty.call(EXAM_OUTCOMES, endingType)) return null;
+    var outcome = EXAM_OUTCOMES[endingType];
+    var stats = examStats || {};
+    var player = playerBefore || {};
+    var defeat = !!outcome.drag;
+    var cluesFoundCount = Number(stats.cluesFoundCount) || 0;
+    var envCluesFoundCount = Number(stats.envCluesFoundCount) || 0;
+    var elapsedSec = Number(stats.elapsedSec) || 0;
+    var speedBonus = defeat || elapsedSec <= 0 ? 0 : (elapsedSec <= 240 ? 25 : (elapsedSec <= 360 ? 15 : 0));
+    var hasRoundPoints = stats.roundPoints != null && stats.roundPoints !== '' && Number.isFinite(Number(stats.roundPoints));
+    var roundPool = defeat ? 0 : (hasRoundPoints ? Math.max(0, Math.round(Number(stats.roundPoints))) : outcome.pool);
+    var endingBonus = outcome.bonus || 0;
+    var clueBonus = defeat ? 0 : Math.min(60, cluesFoundCount * 7 + (cluesFoundCount >= 8 ? 4 : 0));
+    var envClueBonus = defeat ? 0 : Math.min(30, Math.round(envCluesFoundCount * 1.5));
+    var breakthroughBonus = defeat ? 0 : Math.min(85,
+      (stats.limitBreakUsed ? 35 : 0) + Math.min(20, (Number(stats.sweetSpotParries) || 0) * 5) +
+      (stats.shenyanCountered ? 15 : 0) + (stats.paradoxShattered ? 10 : 0) +
+      (stats.trainCrushedBoss ? 10 : 0) + speedBonus);
+    var grossReward = roundPool + endingBonus + clueBonus + envClueBonus + breakthroughBonus;
+    var baseSurvivalFee = 60;
+    var ruleFines = Math.max(0, Math.round(Number(stats.ruleFines) || 0));
+    var squadDeaths = Math.max(0, Math.round(Number(stats.squadDeaths) || 0));
+    var casualtyPenalty = squadDeaths * 25;
+    var maxHp = examVital(stats, player, 'maxHp', 100);
+    var maxSanity = examVital(stats, player, 'maxSanity', 100);
+    var missingHpRatio = Math.min(1, Math.max(0, (maxHp - examVital(stats, player, 'hp', maxHp)) / Math.max(1, maxHp)));
+    var missingSanRatio = Math.min(1, Math.max(0, (maxSanity - examVital(stats, player, 'sanity', maxSanity)) / Math.max(1, maxSanity)));
+    var emergencyDragFee = outcome.drag || 0;
+    var injuryRepairFee = Math.round(missingHpRatio * 28 + missingSanRatio * 16) +
+      (stats.weaponDamaged ? 12 : 0) + emergencyDragFee;
+    var totalDeductions = baseSurvivalFee + ruleFines + casualtyPenalty + injuryRepairFee;
+    var netDelta = grossReward - totalDeductions;
+    var pointsBefore = Number(player.points) || 0;
+    var pointsAfter = pointsBefore + netDelta;
+    var loadout = Array.isArray(player.loadout) ? player.loadout : [];
+    var pawnedItems = [];
+    var pawnedIndices = [];
+    if (pointsAfter < 0) {
+      var candidates = loadout.map(function (item, index) {
+        return { item: item, index: index, pawnValue: Math.max(1, Math.round((Number(item.paidPrice || item.price) || 10) * 0.8)) };
+      }).sort(function (a, b) { return b.pawnValue - a.pawnValue || a.index - b.index; });
+      for (var i = 0; i < candidates.length && pointsAfter < 0; i++) {
+        var candidate = candidates[i];
+        pointsAfter += candidate.pawnValue;
+        pawnedIndices.push(candidate.index);
+        pawnedItems.push({ id: candidate.item.id, name: candidate.item.name, pawnValue: candidate.pawnValue });
+      }
+    }
+    return {
+      endingType: endingType, grade: outcome.grade, endingLabel: outcome.label, defeat: defeat,
+      cluesFoundCount: cluesFoundCount, envCluesFoundCount: envCluesFoundCount, speedBonus: speedBonus,
+      roundPool: roundPool, endingBonus: endingBonus, clueBonus: clueBonus, envClueBonus: envClueBonus,
+      breakthroughBonus: breakthroughBonus, grossReward: grossReward, baseSurvivalFee: baseSurvivalFee,
+      ruleFines: ruleFines, squadDeaths: squadDeaths, casualtyPenalty: casualtyPenalty, emergencyDragFee: emergencyDragFee,
+      injuryRepairFee: injuryRepairFee, totalDeductions: totalDeductions, netDelta: netDelta,
+      pointsBefore: pointsBefore, pointsAfter: pointsAfter, pawnedItems: pawnedItems, pawnedIndices: pawnedIndices,
+      erased: pointsAfter < 0
+    };
+  }
+
+  function promoteStationZeroPermission(grade) {
+    var permission = state.player.permission;
+    var promotedTo = null;
+    if (grade === 'B' && permission === 'D') promotedTo = 'C';
+    if ((grade === 'A' || grade === 'S-' || grade === 'S') && TIER_RANK[permission] < TIER_RANK.B) promotedTo = 'B';
+    if (promotedTo) state.player.permission = promotedTo;
+    return promotedTo;
+  }
+
+  function commitPendingExamDefeat(endingType, examStats) {
+    if (!state || state.mode !== 'exam' || !state.exam || state.exam.ended) return false;
+    var ending = endingType || 'fourth_round_annihilation';
+    if (!Object.prototype.hasOwnProperty.call(EXAM_OUTCOMES, ending) || !EXAM_OUTCOMES[ending].drag) return false;
+    if (!state.exam.pendingSettlement) {
+      state.exam.pendingSettlement = { endingType: ending, examStats: Object.assign({}, examStats, { hp: 0 }) };
+    }
+    return save();
+  }
+
+  function abortUnmountedExam(reason) {
+    if (!state || state.mode !== 'exam' || !state.exam || state.exam.ended || state.exam.pendingSettlement) {
+      return { ok: false };
+    }
+    state.mode = 'hall';
+    state.exam = null;
+    save();
+    return { ok: true };
+  }
+
+  function settle25DExam(endingType, examStats) {
+    if (!state) init();
+    if (state.player.erased) return erasedExamError();
+    var exam = state.exam;
+    if (!exam || exam.ended || state.mode !== 'exam') return { ok: false, error: '当前没有可结算的考场记录。' };
+    var player = state.player;
+    var pending = exam.pendingSettlement;
+    var stats = pending
+      ? Object.assign({}, examStats, pending.examStats, {
+          review: (examStats && examStats.review) || (pending.examStats && pending.examStats.review) || null,
+          hp: 0
+        })
+      : Object.assign({}, examStats);
+    if (pending) {
+      endingType = pending.endingType;
+    }
+    var foundIds = Array.isArray(stats.discoveredClueIds) ? Array.from(new Set(stats.discoveredClueIds)) : exam.cluesFound;
+    if (stats.cluesFoundCount == null) stats.cluesFoundCount = foundIds.length;
+    var ledger = computeExamLedger(endingType, stats, player);
+    if (!ledger) return { ok: false, error: '无法识别本次考场终局。' };
+
+    exam.pendingSettlement = null;
+    exam.cluesFound = foundIds.slice();
+    player.points = ledger.pointsAfter;
+    player.loadout = player.loadout.filter(function (_, index) { return ledger.pawnedIndices.indexOf(index) === -1; });
+    player.erased = ledger.erased;
+    player.hp = examVital(stats, player, 'hp', player.maxHp);
+    player.energy = examVital(stats, player, 'energy', player.maxEnergy);
+    player.sanity = examVital(stats, player, 'sanity', player.maxSanity);
+    recalcDerivedStats(player, false);
+    if (!ledger.defeat) player.examsCleared += 1;
+    state.cycle += 1;
+    var promotedTo = promoteStationZeroPermission(ledger.grade);
+    var trustDelta = ledger.squadDeaths > 0 ? -12 : (ledger.defeat ? 0 : 6 + (stats.alliesRevived > 0 ? 4 : 0));
+    if (trustDelta) {
+      ensureCastRelationships();
+      ['yanci', 'lujin', 'xutan'].forEach(function (id) {
+        var relationship = state.relationships[id];
+        if (relationship) relationship.trust = clampInt(relationship.trust + trustDelta, 0, 100);
+      });
+    }
+    delete ledger.pawnedIndices;
+    var scenarioEndings = getScenarioDef(exam.scenarioId).endings || {};
+    var canonEnding = scenarioEndings[endingType];
+    var settlement = Object.assign(ledger, {
+      scenarioId: exam.scenarioId,
+      title: exam.title,
+      pointsReward: ledger.grossReward,
+      epilogue: canonEnding && canonEnding.epilogue || (ledger.defeat ? '腕表启动强制拉回程序，空间按折戟记录清算。' : ''),
+      score: Number(stats.score) || 0,
+      elapsedSec: Number(stats.elapsedSec) || 0,
+      overridePct: Number(stats.overridePct) || 0,
+      discoveredClueIds: foundIds.slice(),
+      alliesRevived: Number(stats.alliesRevived) || 0,
+      witnessedAlienSilhouette: !!stats.witnessedAlienSilhouette,
+      review: stats.review || null,
+      promotedTo: promotedTo,
+      sparkNotes: exam.sparkNotes.slice(),
+      settledAt: nowTimeStr()
+    });
+    return publishExamSettlement(exam, settlement);
+  }
+
   function extractFromScenario(endingType) {
     if (!state) init();
-    if (!state.exam) {
+    if (state.player.erased) return erasedExamError();
+    if (!state.exam || state.exam.ended || state.mode !== 'exam') {
       return { ok: false, error: '当前没有可结算的考场记录。' };
     }
 
     var exam = state.exam;
     var ending = String(endingType || 'standard');
+    if (exam.pendingSettlement || Object.prototype.hasOwnProperty.call(EXAM_OUTCOMES, ending)) return settle25DExam(ending);
     var clueCount = exam.cluesFound.length;
 
     // Auto-classify ending if 'manual' or 'auto'
@@ -2144,12 +2326,7 @@
     var endingLabel = '常规撤离';
     var pointsReward = 80;
 
-    if (ending === 'fallen') {
-      endingLabel = '濒死强行拉回（高额修复扣费）';
-      grade = 'D';
-      pointsReward = 25;
-      score = 35;
-    } else if (ending === 'true_break') {
+    if (ending === 'true_break') {
       endingLabel = '真·规则破局（切断拟态广播并扳动应急道岔）';
       grade = 'S';
       pointsReward = 220;
@@ -2168,7 +2345,6 @@
 
     // Bonus for crisis survival & remaining vitals
     var bonus = (exam.crisisSurvived || 0) * 15 + (state.player.hp >= 80 ? 15 : 0);
-    if (ending === 'fallen') bonus = 0;
     var totalReward = pointsReward + bonus;
 
     state.player.points += totalReward;
@@ -2177,7 +2353,9 @@
 
     // Permission promotion on B / A / S clear
     var promotedTo = null;
-    if ((grade === 'B' || grade === 'A' || grade === 'S') && TIER_RANK[state.player.permission] < TIER_RANK.B) {
+    if (exam.scenarioId === 'station_zero') {
+      promotedTo = promoteStationZeroPermission(grade);
+    } else if ((grade === 'B' || grade === 'A' || grade === 'S') && TIER_RANK[state.player.permission] < TIER_RANK.B) {
       state.player.permission = 'B';
       promotedTo = 'B';
     } else if (grade === 'S' && TIER_RANK[state.player.permission] < TIER_RANK.A) {
@@ -2201,6 +2379,10 @@
       settledAt: nowTimeStr()
     };
 
+    return publishExamSettlement(exam, settlement);
+  }
+
+  function publishExamSettlement(exam, settlement) {
     state.player.history.unshift(settlement);
     state.lastSettlement = settlement;
     state.exam.ended = true;
@@ -2214,8 +2396,10 @@
       cycle: state.cycle,
       source: '战区结算播报',
       tag: '你的战绩',
-      title: state.player.callsign + ' 以 ' + grade + ' 级评级走出' + exam.title,
-      body: endingLabel + '。共勘破 ' + clueCount + ' 条核心线索，获授 ' + totalReward + ' 积分' + (promotedTo ? '，兑换权限晋升至 ' + promotedTo + ' 级。' : '。'),
+      title: state.player.callsign + ' · ' + exam.title + ' · ' + settlement.grade + ' 级',
+      body: settlement.endingLabel + '。共勘破 ' + settlement.cluesFoundCount + ' 条核心线索，积分变动 ' +
+        (settlement.netDelta != null ? settlement.netDelta : settlement.pointsReward) +
+        (settlement.promotedTo ? '，兑换权限晋升至 ' + settlement.promotedTo + ' 级。' : '。'),
       relatedCast: ['yanci', 'lujin', 'xutan'],
       impactHint: '返回空间大厅后可继续兑换高阶条目或进行血统融合。'
     });
@@ -2228,6 +2412,10 @@
 
   function returnToHall() {
     if (!state) init();
+    if (state.player.erased) return erasedExamError();
+    if (state.mode === 'exam' && state.exam && state.exam.pendingSettlement) {
+      return { ok: false, error: '第四轮清场清算已锁定。' };
+    }
     state.mode = 'hall';
     if (state.exam) state.exam.activeCrisis = null;
 
@@ -2283,6 +2471,10 @@
     submitFreeAction: submitFreeAction,
     resolveCrisis: resolveCrisis,
     placeWardOrMark: placeWardOrMark,
+    computeExamLedger: computeExamLedger,
+    commitPendingExamDefeat: commitPendingExamDefeat,
+    abortUnmountedExam: abortUnmountedExam,
+    settle25DExam: settle25DExam,
     extractFromScenario: extractFromScenario,
     returnToHall: returnToHall
   };

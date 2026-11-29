@@ -714,12 +714,15 @@
       }
 
       function readButtonParam(params, groupId, key, fallback) {
-        var value = params.get(key);
+        var aliasKey = key === 'stage' ? 'view' : (key === 'gear' ? 'zoom' : null);
+        var value = params.get(key) || (aliasKey ? params.get(aliasKey) : null);
         var buttons = Array.from(document.querySelectorAll('#' + groupId + ' [data-' + key + ']'));
         return buttons.some(function (button) { return button.dataset[key] === value; }) ? value : fallback;
       }
 
+      var activeGear = 'explore';
       function selectGear(gear) {
+        activeGear = gear;
         targetZoom = cameraGears[gear].zoom;
         userZoomMult = 1.0;
         setActiveButton('zoom-gear-group', 'gear', gear);
@@ -901,7 +904,7 @@
             moduleCount = mountZ06Slice();
             sandboxBounds = { minX: 170, maxX: 206.4, minZ: 46, maxZ: 101, focusX: 11.3 };
             sandboxPlayerPos.set(191.5, 0.04, 74.5);
-            lookTarget.set(sandboxPlayerPos.x + sandboxBounds.focusX, 0.79, sandboxPlayerPos.z);
+            lookTarget.set(sandboxPlayerPos.x + (activeGear === 'closeup' ? 0 : sandboxBounds.focusX), 0.79, sandboxPlayerPos.z);
             orbitYaw = 0.36;
           } else {
             moduleCount = HeavyInk3D.mountModularSceneKit(THREE, stageRoot, gltfs.kit, z01bLayout).spawnedCount;
@@ -1147,7 +1150,7 @@
             playerCtrl.update(dt, { vx: vx, vz: vz, action: locAct, isSlowSneak: sneaking, elapsed: now * 0.001 });
           }
           cameraFocus.copy(sandboxPlayerPos);
-          cameraFocus.x += sandboxBounds.focusX;
+          cameraFocus.x += (activeGear === 'closeup' ? 0 : sandboxBounds.focusX);
           cameraFocus.y += 0.75;
           lookTarget.lerp(cameraFocus, 1 - Math.exp(-8 * dt));
           if (bossCtrl) {
@@ -1177,7 +1180,7 @@
           var pitch = Math.atan2(elevY, distHoriz);
           var verticalSpan = moduleSize.y * Math.cos(pitch) + horizontalSpan * Math.sin(pitch);
           framedZoom = Math.min(targetZoom, baseHalfH * 1.76 * Math.min(aspect / horizontalSpan, 1 / verticalSpan));
-        } else if (activeStage === 'z06_slice') {
+        } else if (activeStage === 'z06_slice' && activeGear !== 'closeup') {
           framedZoom *= Math.min(0.65, baseHalfH * 2 * aspect / (31 * cameraGears.combat.zoom));
         }
         var desiredZ = framedZoom * userZoomMult;

@@ -49,7 +49,11 @@ function loadClassicRuntime() {
     'sim/world25d/engine_25d.js'
   ];
   for (const rel of scripts) {
-    const code = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    let code = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    if (rel === 'sim/world25d/engine_25d.js') {
+      const marker = '  INFINITY.World25D = {';
+      code = code.replace(marker, '  global.TestSession = EngineSession;\n' + marker);
+    }
     vm.runInContext(code, sandbox, { filename: rel });
   }
   return sandbox;
@@ -162,9 +166,8 @@ test('Two-Gear Orthographic Camera Guard: 18% explore/investigation gear <-> 13%
 });
 
 test('Damaged cover does not trigger the player inspection pose or camera gear', () => {
-  const { INFINITY, THREE } = loadClassicRuntime();
-  INFINITY.World25D.mount(null);
-  const session = INFINITY.World25D._getSession();
+  const { THREE, TestSession } = loadClassicRuntime();
+  const session = new TestSession(null);
   const sprite = new THREE.Object3D();
   let rigAction;
   session.player = {
@@ -447,7 +450,8 @@ test('Full station replaces the geometry and collision for all three obstacle ki
   const interactables = map.getInteractables();
   assert.equal(zones.length, 6);
   assert.equal(subZones.length, 24);
-  assert.equal(interactables.length, 9);
+  assert.equal(interactables.length, 19);
+  assert.equal(interactables.filter(item => item.type === 'clue').length, 8);
   const goals = [
     ...zones.map(id => ({ id, ...map.getZoneCenter(id) })),
     ...subZones.map(zone => ({ id: zone.id, x: zone.cx + 0.5, z: zone.cz + 0.5 })),
@@ -457,7 +461,10 @@ test('Full station replaces the geometry and collision for all three obstacle ki
     assert.equal(map.isWalkable(goal.x, goal.z), true, goal.id);
     const path = map.findPath(start.x, start.z, goal.x, goal.z);
     assert.ok(path.length > 0, goal.id);
-    assert.ok(Math.hypot(path.at(-1).x - goal.x, path.at(-1).z - goal.z) < 1e-8, goal.id);
+    const center = { x: Math.floor(goal.x) + 0.5, z: Math.floor(goal.z) + 0.5 };
+    assert.deepEqual({ ...path.at(-1) }, center, goal.id);
+    const finalStep = World25D.resolveSweptMovement(map, center.x, center.z, goal.x, goal.z, 0.42);
+    assert.equal(finalStep.hit, false, goal.id);
   }
   let from = start;
   const bossPlatform = { x: 188.5, z: 74.5 };

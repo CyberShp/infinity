@@ -17,9 +17,30 @@
   var PLATFORM_Y = 0.04;
   var HAZARD_Y = 0.05;
   var TRAIN_X = 213.5;
-  var TRAIN_CYCLE_SEC = 55;
-  var TRAIN_DWELL_SEC = 10;
+  var TRAIN_CYCLE_SEC = 180;
+  var TRAIN_DWELL_SEC = 18;
   var EXAM_DURATION_SEC = 540; // 9 minutes real-time compressed exam clock
+  var CONCOURSE_GRACE_SEC = 45;
+  var MANUAL_LATCH_PCT = 80;
+  var SUBSTATION_LOCK_PCT = 75;
+  var SUBSTATION_BOLT = { x: 34.5, z: 90.5, radius: 1.15 };
+  var RESCUE_RANGE = 2.6;
+  var ALLY_BLEEDOUT_SEC = 35;
+  var SQUAD_SKILL_CD = { yanci: 13, lujin: 14.5, xutan: 16 };
+  var RETURN_VORTEX_SEC = 15;
+  var LIMIT_RADIUS = 6.5;
+  var HOLLOW_CAP = 16;
+  var HOLLOW_SPAWNS = {
+    wanderer: [[24.5, 23.5], [65.5, 55.5], [96.5, 61.5], [126.5, 80.5], [151.5, 69.5],
+      [51.5, 106.5], [111.5, 134.5], [148.5, 118.5], [185.5, 120.5]],
+    repeater: [[62.5, 16.5], [122.5, 58.5], [122.5, 39.5], [18.5, 118.5], [108.5, 114.5]]
+  };
+  var PLATFORM_PILLAR_Z = [20, 38, 56, 74, 92, 110, 128];
+  var PLATFORM_COVER_Z = [29, 49, 65, 83, 101, 119, 135];
+  var RAIL_CLIMB_RANGE = 3.6;
+  var ALIEN_PURGE_DURATION = 5.5;
+  var ROUND_BASE_POINTS = [0, 25, 40, 55, 0];
+  var FIRST_ROUND_CLUES = ['clue_ticket_stub', 'clue_broadcast_echo', 'clue_inspector_sight'];
   var HUD_TICK_INTERVAL = 0.1; // ~10 Hz
   var INTERACT_RANGE = 2.4;
 
@@ -84,6 +105,68 @@
     slamRadius: 7.8
   };
 
+  function getPlayerEquippedItems(pState) {
+    return (pState && Array.isArray(pState.loadout) && pState.loadout.length > 0)
+      ? pState.loadout
+      : ((pState && Array.isArray(pState.ownedItems)) ? pState.ownedItems : []);
+  }
+
+  function evaluateParryTiming(telegraphLeft, telegraphMax) {
+    if (!(telegraphLeft > 0)) return 'miss';
+    return telegraphLeft <= 0.255 ? 'sweet_spot' : 'early_guard';
+  }
+
+  // The reducer returns fresh arrays and leaves both its input and the event untouched.
+  function evaluateExamRoundProgression(state, evt) {
+    evt = evt || {};
+    var published = (state.publishedRounds || [1]).slice();
+    var completed = (state.roundsCompleted || []).slice();
+    var clues = state.discoveredClueIds || [];
+    var zone = evt.zoneId || state.zoneId;
+    var inner = ['corridor', 'substation', 'dispatch', 'tunnel', 'platform0'].indexOf(zone) !== -1;
+    var legalEntry = state.enteredInnerLegally ||
+      (evt.previousZoneId === 'concourse' && (state.afcGateCleared || evt.southBypass));
+    if (completed.indexOf(1) === -1 && !state.whistle1Departed && evt.type !== 'whistle1_departed' &&
+        !state.whistle2Departed && evt.type !== 'whistle2_departed' && inner &&
+        ((legalEntry && FIRST_ROUND_CLUES.some(function (id) { return clues.indexOf(id) !== -1; })) ||
+         state.elapsedSec >= TRAIN_CYCLE_SEC)) {
+      completed.push(1);
+    }
+    if (completed.indexOf(1) !== -1 && published.indexOf(2) === -1) published.push(2);
+
+    if (completed.indexOf(1) !== -1 && published.indexOf(2) !== -1 && completed.indexOf(2) === -1 &&
+        published.indexOf(3) === -1 && !state.whistle2Departed && evt.type !== 'whistle2_departed' &&
+        (state.hasRedStampPass || state.substationProgress >= 100)) {
+      completed.push(2);
+    }
+
+    var inspector = state.inspector;
+    var inspectorResolved = inspector && (inspector.alive === false || inspector.sealedPct >= 100);
+    var resolved = state.overridePct >= 100 || inspectorResolved;
+    if (completed.indexOf(1) !== -1 && published.indexOf(2) !== -1 && published.indexOf(3) === -1 &&
+        (state.whistle2Departed || state.dispatchStarted ||
+         ['stay_round3', 'whistle2_departed', 'dispatch_started', 'inspector_phase2'].indexOf(evt.type) !== -1 ||
+         (inspector && inspector.phase >= 2) || resolved)) {
+      published.push(3);
+    }
+
+    var opensVortex = completed.indexOf(1) !== -1 && completed.indexOf(2) !== -1 &&
+      published.indexOf(3) !== -1 && completed.indexOf(3) === -1 && resolved;
+    if (opensVortex) {
+      completed.push(3);
+      if (published.indexOf(4) === -1) published.push(4);
+    }
+    completed.sort(function (a, b) { return a - b; });
+    return {
+      currentRound: published[published.length - 1],
+      publishedRounds: published,
+      roundsCompleted: completed,
+      roundPoints: completed.reduce(function (total, id) { return total + (ROUND_BASE_POINTS[id] || 0); }, 0),
+      returnVortexOpen: opensVortex || !!state.returnVortexOpen,
+      returnVortexTimer: opensVortex ? RETURN_VORTEX_SEC : (state.returnVortexTimer || 0)
+    };
+  }
+
   function computePlayerOrbiterCount(ownedItems, charVis) {
     if (!Array.isArray(ownedItems) || ownedItems.length === 0) {
       return 0;
@@ -142,21 +225,45 @@
       return { damage: Math.max(1, Math.round(base)), armorMitigated: false, armorVulnerable: false };
     }
     var broken = (Number(st.armorBrokenTimer) || 0) > 0 || (Number(st.stunTimer) || 0) > 0;
-    if (broken) {
-      return {
-        damage: Math.max(1, Math.round(base * BOSS_DEATH_EXAM_CONFIG.armorBrokenMult)),
-        armorMitigated: false,
-        armorVulnerable: true
-      };
-    }
-    var mult = (Number(st.overridePct) || 0) >= 50
+    var armoredMult = (Number(st.overridePct) || 0) >= 50
       ? BOSS_DEATH_EXAM_CONFIG.ruleArmorOverride50Mult
       : BOSS_DEATH_EXAM_CONFIG.ruleArmorMult;
+    var truthBonus = clamp(Number(st.truthCount) || 0, 0, 8) * 0.035;
+    var mult = (broken ? BOSS_DEATH_EXAM_CONFIG.armorBrokenMult : armoredMult) +
+      truthBonus + (st.paradoxShattered ? 0.22 : 0);
     return {
       damage: Math.max(1, Math.round(base * mult)),
-      armorMitigated: true,
-      armorVulnerable: false
+      armorMitigated: mult < 1,
+      armorVulnerable: broken
     };
+  }
+
+  function evaluateInspectorPerception(params) {
+    params = params || {};
+    var earlyPhase = (params.phase || 1) === 1 && (params.currentRound || 1) < 3;
+    var blindspot = earlyPhase && !params.flashlightOn && (!params.moving || !!params.isSneaking) &&
+      !params.hasForgedTicket && !params.inYellowLine;
+    var baseSight = params.flashlightOn ? (21.5 + 4.5) : Number((21.5 * 0.55).toFixed(2));
+    var range = blindspot ? (params.hasSightClue ? 2.0 : 3.2) : (params.stealthActive ? 5.2 : baseSight);
+    var detected = !!params.hasLos && params.dist <= range;
+    var suspicionRate = blindspot ? -20 : (detected
+      ? (28 + 38 * (1 - clamp(params.dist / range, 0, 1))) * (params.hasForgedTicket ? 2.2 : 1)
+      : -12);
+    return { detected: detected, blindspotActive: blindspot, effectiveSightRange: range, suspicionRate: suspicionRate };
+  }
+
+  function hasPlatformVacuumCover(x, z) {
+    var row = x >= 174.5 && x <= 178.2 ? PLATFORM_PILLAR_Z :
+      (x >= 190.8 && x <= 194.2 ? PLATFORM_COVER_Z : null);
+    return !!row && row.some(function (coverZ) { return Math.abs(z - coverZ) <= 1.8; });
+  }
+
+  function isPresentNpc(npc) {
+    return !!(npc && npc.alive && !npc.downed && !npc.neutralized);
+  }
+
+  function isFriendlyNpc(npc) {
+    return !!(npc && SQUAD_SKILL_CD[npc.id]);
   }
 
   // Sub-stepped swept collision against StationMap walls (grid=1) and rail_trench (grid=4).
@@ -291,9 +398,9 @@
   // enter separate sectors and execute independent multi-zone survival routines unless explicitly ordered.
   var DEFAULT_NPC_SPAWNS = [
     { id: 'yanci',   zone: 'corridor',   dx: -24.0, dz: -4.0,  hp: 110, speed: 6.6 },
-    { id: 'lujin',   zone: 'platform0',  dx: -14.0, dz: -18.0, hp: 135, speed: 7.4 },
+    { id: 'lujin',   zone: 'platform0',  dx: -16.0, dz: -46.0, hp: 135, speed: 7.4 },
     { id: 'xutan',   zone: 'dispatch',   dx: -10.0, dz: 4.0,   hp: 95,  speed: 6.9 },
-    { id: 'shenyan', zone: 'substation', dx: 14.0,  dz: 10.0,  hp: 115, speed: 6.7 }
+    { id: 'shenyan', zone: 'substation', dx: 14.0,  dz: 10.0,  hp: 115, speed: 6.7, isExternal: true, faction: 'outsider' }
   ];
 
   var NPC_PATROL_ROUTES = {
@@ -692,7 +799,6 @@
     this.callbacks = callbacks || {};
     this.mounted = false;
     this.ended = false;
-    this.webglFailed = false;
 
     this.THREE = global.THREE;
     this.mapApi = getMapApi();
@@ -720,6 +826,7 @@
     this.floatersLayer = null;
     this.tagsLayer = null;
     this.promptEl = null;
+    this.examStatusEl = null;
 
     // Time & control states
     this.lastFrameTs = 0;
@@ -731,6 +838,50 @@
     this.hitStopTimer = 0;
     this.timeRemainingSec = EXAM_DURATION_SEC;
     this.focusWaypoint = null;
+    this.currentRound = 1;
+    this.publishedRounds = [1];
+    this.roundsCompleted = [];
+    this.roundPoints = 0;
+    this.whistleCount = 0;
+    this.whistle1Departed = false;
+    this.whistle2Departed = false;
+    this.round3StayChosen = false;
+    this.watchVibrationTimer = 0;
+    this.hasRedStampPass = false;
+    var savedPlayer = this.state.player || {};
+    this.hasForgedTicket = !!savedPlayer.hasForgedTicket;
+    this.hasTechUnlock = !!savedPlayer.hasTechUnlock || getPlayerEquippedItems(savedPlayer).some(function (item) {
+      return item && (item.energyType === '科技' || item.category === 'tech' ||
+        (Array.isArray(item.tags) && (item.tags.indexOf('科技') !== -1 || item.tags.indexOf('EMP') !== -1)));
+    });
+    this.ticketFragments = 0;
+    this.hasMaintenanceSlip = false;
+    this.afcGateCleared = false;
+    this.afcGateForced = false;
+    this.ruleFines = 0;
+    this.ruleFineReasons = [];
+    this.returnVortexOpen = false;
+    this.returnVortexTimer = 0;
+    this.round4ForcedStay = false;
+    this.round4Active = false;
+    this.alienExecutioner = null;
+    this.flashlightOn = true;
+    this.stationFlickerTimer = 0;
+    this.stationBlackoutTimer = 0;
+    this.mimicRelayCut = false;
+    this.salvageParts = 0;
+    this.calmVents = [];
+    this.revealedClueIds = [];
+    this.shenyanExposed = false;
+    this.shenyanOfferAccepted = false;
+    this.shenyanBetrayalTriggered = false;
+    this.substationDoorLocked = false;
+    this.substationBoltHp = 0;
+    this.substationBoltVisual = null;
+    this.substationIntervention = null;
+    this.shiftPressedAt = null;
+    this.mimicIllusions = [];
+    this.nextMimicIn = 0;
 
     // Input state
     this.keys = Object.create(null);
@@ -800,6 +951,9 @@
     this.passives = null;
     this.player = null;
     this.inspector = null;
+    this.hollows = [];
+    this.nextHollowId = 1;
+    this.actorRigAssets = null;
     this.squad = [];
     this.squadById = Object.create(null);
     this.interactables = [];
@@ -843,14 +997,22 @@
     this.trainWarned = false;
 
     // Broadcast & ambient AI timers
-    this.fakeBroadcastTimer = 28;
+    this.fakeBroadcastCooldown = 28;
     this.fakeBroadcastIndex = 0;
     this.activeFakeBroadcastTimer = 0;
+    this.lastFakeBroadcastAt = null;
     this.pendingYanciExposeTimer = 0;
     this.stats = {
       damageDealt: 0,
       damageTaken: 0,
       parries: 0,
+      sweetSpotParries: 0,
+      limitBreakUsed: false,
+      paradoxShattered: false,
+      alliesRevived: 0,
+      squadDeaths: 0,
+      shenyanCountered: false,
+      misfires: 0,
       skillsCast: 0,
       cluesFound: 0,
       coversDestroyed: 0,
@@ -858,6 +1020,8 @@
       fakeBroadcastsCancelled: 0,
       inspectorDefeated: false,
       inspectorSealed: false,
+      trainCrushedBoss: false,
+      witnessedAlienSilhouette: false,
       elapsedSec: 0
     };
 
@@ -1041,9 +1205,134 @@
   };
 
   EngineSession.prototype.emitRadio = function (entry) {
+    if (entry.npcId && this.squadById[entry.npcId] && !isPresentNpc(this.squadById[entry.npcId])) return;
     if (this.callbacks && typeof this.callbacks.onRadioEvent === 'function') {
       try { this.callbacks.onRadioEvent(entry); } catch (_) {}
     }
+  };
+
+  EngineSession.prototype.handleStageRadioCommand = function (text) {
+    var command = String(text || '').trim();
+    var named = /^(严辞|陆烬|许檀)[，,:：\s]*/.exec(command);
+    var npcId = named && { 严辞: 'yanci', 陆烬: 'lujin', 许檀: 'xutan' }[named[1]];
+    if (named) command = command.slice(named[0].length);
+    command = command.replace(/^[【\[]|[】\]。！!\s]+$/g, '');
+    if (command === '确认合闸' || command === '强行拉闸') {
+      return this.confirmRemoteConsoleLatch(npcId) ? '无线电合闸已执行。' : '需要80%预热，并有能行动的队友守在控制台边。';
+    }
+    if (command === '曝光沈砚' || command === '揭穿沈砚' || command === '借检票员之刀') {
+      return this.exposeShenYanToInspector() ? '已向检票员广播伪票签名。' : '需要门闩仍锁定、伪票证据及可行动的检票员和沈砚。';
+    }
+    if (command === '解除门闩' || command === '打开门闩' || command === '从外侧解除门闩') {
+      return this.orderSubstationUnlatch(npcId) ? '队友正赶往门闩外侧。' : '当前没有可执行门闩救援的队友。';
+    }
+    return null;
+  };
+
+  EngineSession.prototype.bindLiveRadio = function () {
+    var ai = INFINITY.AI;
+    if (!ai || typeof ai.handleLiveRadio !== 'function') return;
+    var original = ai.handleLiveRadio;
+    var session = this;
+    function isPresent(entry) {
+      return isPresentNpc(session.squadById[entry.npcId || entry.id]);
+    }
+    function handleRadio(ctx) {
+      if (!session.mounted || session.ended) return original.apply(this, arguments);
+      var reply = session.handleStageRadioCommand(ctx && ctx.text);
+      if (reply) return Promise.resolve({ narration: reply, dialogues: [], squadOrders: [] });
+      var snapshot = (ctx && ctx.snapshot) || {};
+      var roster = Array.isArray(snapshot.squad) ? snapshot.squad.filter(isPresent) : [];
+      var args = Object.assign({}, ctx, { snapshot: Object.assign({}, snapshot, { squad: roster }) });
+      return Promise.resolve(original.call(this, args)).then(function (result) {
+        if (!result || !session.mounted || session.ended) return null;
+        return Object.assign({}, result, {
+          dialogues: Array.isArray(result.dialogues) ? result.dialogues.filter(isPresent) : [],
+          squadOrders: Array.isArray(result.squadOrders) ? result.squadOrders.filter(isPresent) : []
+        });
+      });
+    }
+    ai.handleLiveRadio = handleRadio;
+    this.restoreLiveRadio = function () {
+      if (ai.handleLiveRadio === handleRadio) ai.handleLiveRadio = original;
+    };
+  };
+
+  EngineSession.prototype.publishExamRound = function (id) {
+    var scenario = INFINITY.SCENARIOS && INFINITY.SCENARIOS.station_zero;
+    var round = scenario && scenario.rounds && scenario.rounds[id - 1];
+    var notices = [
+      '',
+      '核准腕表物理震动。东侧AFC闸口与南侧检修通道将在45秒后解锁。',
+      '验证1999年环线凭据。第二次鸣笛开放合规回归。',
+      '首席检票员解放。金白闪光时按[Q]或右键弹反，凭环线证据在弱点暴露时按[E]击碎制度悖论。',
+      '星耀族／碎星巡游者先遣官接管母轨。15秒内按[E]踏入血色白光立即回归。按[R]强行留场挑战第四轮异族死考，本赛季死亡率100%。'
+    ];
+    this.watchVibrationTimer = 2.4;
+    if (this.userInteracted && global.navigator && typeof global.navigator.vibrate === 'function') {
+      try { global.navigator.vibrate([180, 100, 180]); } catch (_) {}
+    }
+    this.spawnFloatingText(this.player.x, 2.8, this.player.z, '腕表震动 · 第' + id + '轮', '#f0c46c');
+    var title = round ? round.title : '第' + id + '轮';
+    var detail = round ? round.briefing : notices[id];
+    this.recordMissionEvent('progress', title, detail);
+    this.emitRadio({ type: 'system', speaker: '系统腕表', text: title + '　' + detail });
+    if (id === 4) {
+      this.emitRadio({
+        type: 'narration',
+        speaker: this.squadById.yanci && this.squadById.yanci.alive ? '严辞' : '许檀',
+        text: notices[4]
+      });
+    }
+  };
+
+  EngineSession.prototype.advanceExamRounds = function (event) {
+    if (this.ended) return;
+    var substation = this.interactablesById.int_console_substation;
+    var previousPublished = this.publishedRounds.length;
+    var previousCompleted = this.roundsCompleted;
+    var next = evaluateExamRoundProgression({
+      publishedRounds: this.publishedRounds,
+      roundsCompleted: this.roundsCompleted,
+      zoneId: this.mapApi.getZoneAt(this.player.x, this.player.z),
+      afcGateCleared: this.afcGateCleared,
+      enteredInnerLegally: this.enteredInnerLegally,
+      discoveredClueIds: this.discoveredClueIds,
+      elapsedSec: this.stats.elapsedSec,
+      hasRedStampPass: this.hasRedStampPass,
+      substationProgress: substation && substation.progress,
+      whistle1Departed: this.whistle1Departed,
+      whistle2Departed: this.whistle2Departed,
+      dispatchStarted: this.missionFlags.console_started_int_console_dispatch,
+      inspector: this.inspector,
+      overridePct: this.overridePct,
+      returnVortexOpen: this.returnVortexOpen,
+      returnVortexTimer: this.returnVortexTimer
+    }, event);
+    this.currentRound = next.currentRound;
+    this.publishedRounds = next.publishedRounds;
+    this.roundsCompleted = next.roundsCompleted;
+    this.roundPoints = next.roundPoints;
+    next.roundsCompleted.forEach(function (id) {
+      if (previousCompleted.indexOf(id) === -1) {
+        this.recordMissionEvent('progress', '第' + id + '轮完成', '轮次奖励池 +' + ROUND_BASE_POINTS[id] + ' 分');
+      }
+    }, this);
+    if (!this.returnVortexOpen && next.returnVortexOpen) {
+      var exit = this.interactablesById.int_exit_platform0;
+      if (exit) this.spawnShockRing(exit.x, exit.z, 4.5, 0xff3154, 0.85);
+    }
+    this.returnVortexOpen = next.returnVortexOpen;
+    this.returnVortexTimer = next.returnVortexTimer;
+    for (var i = previousPublished; i < next.publishedRounds.length; i++) {
+      this.publishExamRound(next.publishedRounds[i]);
+    }
+  };
+
+  EngineSession.prototype.addRuleFine = function (points, reason) {
+    this.ruleFines += points;
+    this.ruleFineReasons.push(reason);
+    this.emitRadio({ type: 'system', text: '【规则扣罚】' + reason + ' · -' + points + ' 分' });
   };
 
   EngineSession.prototype.formatElapsedMMSS = function (sec) {
@@ -1126,11 +1415,19 @@
   // ---------------------------------------------------------------------------
   EngineSession.prototype.mount = function () {
     if (!this.containerEl) return false;
+    try {
+      this.mountScene();
+      if (this.mounted === true) return true;
+    } catch (_) {}
+    this.mounted = false;
+    try { this.unmount(); } catch (_) {}
+    try { this.renderFallbackError('2.5D 初始化失败，请检查浏览器的 WebGL 与硬件加速设置。'); } catch (_) {}
+    return false;
+  };
+
+  EngineSession.prototype.mountScene = function () {
     var THREE = this.THREE;
-    if (!THREE) {
-      this.renderFallbackError('Three.js r147 未加载，无法启动 2.5D 实时渲染引擎。');
-      return false;
-    }
+    if (!THREE) return;
 
     // Prepare container
     var cs = global.getComputedStyle ? global.getComputedStyle(this.containerEl) : null;
@@ -1156,24 +1453,12 @@
     } catch (_) {}
     this.isSoftwareGl = isSoftwareGl;
 
-    // WebGL Renderer with graceful error guard
-    try {
-      this.renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: false,
-        powerPreference: 'high-performance'
-      });
-    } catch (err) {
-      this.webglFailed = true;
-      this.renderFallbackError('WebGL 上下文初始化失败：请检查浏览器硬件加速设置。');
-      return false;
-    }
-
-    if (!this.renderer || !this.renderer.getContext()) {
-      this.webglFailed = true;
-      this.renderFallbackError('浏览器未提供可用的 WebGL 渲染上下文。');
-      return false;
-    }
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+    if (!this.renderer.getContext()) return;
 
     this.renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(global.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
@@ -1250,6 +1535,7 @@
     this.bindResize();
 
     this.mounted = true;
+    this.bindLiveRadio();
     this.lastFrameTs = performance.now();
 
     // Opening radio atmosphere, initial zone scene assets/ambience & HUD push
@@ -1260,13 +1546,14 @@
     this.recordMissionEvent(
       'progress',
       '接入《零号回廊 · 停摆站台》',
-      '主目标：联动信号调度室与旧变电间反转主轨至 100%，或正面肃清/封印零号检票员后从 0 号站台撤离。',
+      '第一轮：核验腕表震动与票根，从检票大厅进入内区。',
       { zoneId: 'concourse' }
     );
     this.emitRadio({
       type: 'narration',
       text: '【考场切入】空间折跃存在离散偏差——其余考生已分散落入不同扇区各自行动。你独自处于 B1 检票大厅（Z-01）。'
     });
+    this.publishExamRound(1);
     this.emitHudSnapshot();
 
     // Start 60fps loop (with gentle yield pacing on software WebGL so UI/browser stays responsive)
@@ -1288,7 +1575,6 @@
       scheduleNext();
     }
     this.rafId = global.requestAnimationFrame(tick);
-    return true;
   };
 
   EngineSession.prototype.renderFallbackError = function (msg) {
@@ -1332,6 +1618,13 @@
       'letter-spacing:0.5px;border-radius:3px;box-shadow:0 0 14px rgba(111,216,234,0.35);white-space:nowrap;';
     root.appendChild(prompt);
 
+    var examStatus = document.createElement('div');
+    examStatus.style.cssText =
+      'position:absolute;display:none;bottom:12px;left:50%;transform:translateX(-50%);' +
+      'max-width:calc(100% - 24px);padding:5px 10px;background:rgba(8,12,18,0.88);' +
+      'border:1px solid currentColor;font-size:12px;text-align:center;';
+    root.appendChild(examStatus);
+
     var cutIn = document.createElement('div');
     cutIn.className = 'w25d-cutin-banner';
     cutIn.innerHTML =
@@ -1358,6 +1651,7 @@
     this.bubblesLayer = bubbles;
     this.floatersLayer = floaters;
     this.promptEl = prompt;
+    this.examStatusEl = examStatus;
     this.cutInBannerEl = cutIn;
     this.zoneBannerEl = zoneBanner;
   };
@@ -1414,7 +1708,9 @@
     var built = null;
     if (this.skillsApi && typeof this.skillsApi.buildCombatLoadout === 'function') {
       try {
-        built = this.skillsApi.buildCombatLoadout(playerState);
+        built = this.skillsApi.buildCombatLoadout(Object.assign({}, playerState, {
+          loadout: getPlayerEquippedItems(playerState)
+        }));
       } catch (_) {
         built = null;
       }
@@ -1463,6 +1759,9 @@
         key: String(i + 1),
         archetype: archId,
         itemId: src.itemId || null,
+        discounted: !!src.discounted,
+        noise: Math.max(0, Number(src.noise) || 0),
+        castCount: 0,
         name: src.name || DEFAULT_SLOTS[i].name,
         tier: src.tier || vfxProfile.tier || 'C',
         color: slotColor,
@@ -1959,8 +2258,9 @@
       var group = new THREE.Group();
       group.position.set(d.x, 0, d.z);
 
-      var texName = type === 'console' ? 'console_off' : (type === 'exit' ? 'exit_gate' : 'clue_glow');
-      var ringColor = type === 'console' ? 0xf2a944 : (type === 'exit' ? 0xe85d4a : 0x6fd8ea);
+      var texName = { console: 'console_off', exit: 'exit_gate', stamp_issuer: 'console_off', afc_gate: 'console_off' }[type] || 'clue_glow';
+      var ringColor = { console: 0xf2a944, exit: 0xe85d4a, stamp_issuer: 0xc2364b,
+        afc_gate: 0xf2a944, train_door: 0x5ce8c8, rail_ladder: 0xeec434 }[type] || 0x6fd8ea;
       var tex = this.getPropTex(texName, type === 'console' ? '#d68a38' : '#6fd8ea');
 
       var pMat = this.trackMat(new THREE.MeshLambertMaterial({
@@ -2001,7 +2301,7 @@
         zoneId: d.zoneId || this.mapApi.getZoneAt(d.x, d.z),
         label: d.label || (type === 'console' ? '道岔控制台' : (type === 'exit' ? '0号站台撤离闸门' : '异常线索')),
         clueId: d.clueId || null,
-        overrideValue: Number(d.overrideValue) || 50,
+        overrideValue: Number(d.overrideValue) || (type === 'console' ? 50 : 0),
         done: false,
         progress: 0, // 0..100 for consoles
         group: group,
@@ -2341,6 +2641,7 @@
     var startHp = clamp(Number(pState.hp) || baseMaxHp, 35, baseMaxHp);
     var maxEnergy = Math.max(80, Number(pState.maxEnergy) || 100);
     var maxSanity = Math.max(80, Number(pState.maxSanity) || 100);
+    var startSanity = pState.sanity == null ? maxSanity : Number(pState.sanity);
 
     var charVis = (this.loadout && this.loadout.characterVisual) || {};
     var pVis = this.createActorVisual('player', ACTOR_DIMENSIONS.player.width, ACTOR_DIMENSIONS.player.height, charVis.auraColor || '#6fd8ea', false);
@@ -2377,7 +2678,22 @@
       maxHp: baseMaxHp,
       energy: maxEnergy,
       maxEnergy: maxEnergy,
-      sanity: clamp(Number(pState.sanity) || maxSanity, 30, maxSanity),
+      baseMaxEnergy: maxEnergy,
+      focusOverheatTimer: 0,
+      parryCd: 0,
+      guardStanceTimer: 0,
+      dodgeCd: 0,
+      isSneaking: false,
+      limitGauge: 0,
+      limitActiveTimer: 0,
+      limitExhausted: false,
+      limitLowVitalsGranted: false,
+      weaponDamaged: false,
+      sanityCollapseTimer: null,
+      inRailTrench: false,
+      vacuumEdgeTimer: 0,
+      hollowSlowTimer: 0,
+      sanity: isFinite(startSanity) ? clamp(startSanity, 0, maxSanity) : maxSanity,
       maxSanity: maxSanity,
       shieldHp: 0,
       shieldTimer: 0,
@@ -2435,7 +2751,9 @@
         id: sp.id,
         name: meta.name,
         role: meta.role,
-        accentColor: meta.accentColor || '#7ca7d9',
+        accentColor: sp.isExternal ? '#a6aab3' : (meta.accentColor || '#7ca7d9'),
+        isExternal: !!sp.isExternal,
+        faction: sp.faction || 'squad',
         x: safePos.x,
         z: safePos.z,
         vx: 0,
@@ -2447,6 +2765,12 @@
         sanity: sp.id === 'shenyan' ? 62 : (sp.id === 'lujin' ? 92 : (sp.id === 'xutan' ? 96 : 100)),
         maxSanity: 100,
         alive: true,
+        downed: false,
+        bleedoutTimer: 0,
+        invulnTimer: 0,
+        skillCd: SQUAD_SKILL_CD[sp.id] || 0,
+        shieldHp: 0,
+        shieldTimer: 0,
         facingLeft: false,
         order: 'auto',
         orderLabel: ORDER_LABELS.auto,
@@ -2474,8 +2798,7 @@
     }
 
     // Build Inspector Boss
-    var bossCenter = mapApi.getZoneCenter('platform0') || { x: 46, z: 18 };
-    var bossPos = mapApi.resolveCircleWallCollision(bossCenter.x - 2.0, bossCenter.z, 0.56);
+    var bossPos = mapApi.resolveCircleWallCollision(195.5, 128.5, 0.56);
     var bossVis = this.createActorVisual('inspector', ACTOR_DIMENSIONS.inspector.width, ACTOR_DIMENSIONS.inspector.height, '#ff2a3c', true);
     bossVis.group.position.set(bossPos.x, 0, bossPos.z);
 
@@ -2684,6 +3007,16 @@
       hp: BOSS_DEATH_EXAM_CONFIG.maxHp,
       maxHp: BOSS_DEATH_EXAM_CONFIG.maxHp,
       phase: 1,
+      suspicion: 0,
+      blindspotActive: false,
+      effectiveSightRange: 26,
+      forcedHuntTimer: 0,
+      paradoxShattered: false,
+      railShockCd: 0,
+      inRailTrench: false,
+      inRailTrenchTimer: 0,
+      yellowBlinkCd: 0,
+      yellowBlinkTimer: 0,
       phase2AuraGroup: phase2AuraGroup,
       p2FloorRing: p2FloorRing,
       p2BladeL: p2BladeL,
@@ -2695,8 +3028,8 @@
       sealedPct: 0,
       alive: true,
       state: 'PATROL', // 'PATROL' | 'INVESTIGATE' | 'HUNT'
-      patrolZones: ['platform0', 'corridor', 'tunnel', 'substation', 'corridor', 'dispatch'],
-      patrolIdx: 1,
+      patrolZones: ['platform0', 'corridor', 'concourse', 'substation', 'tunnel', 'dispatch', 'corridor'],
+      patrolIdx: 0,
       investigateTarget: null,
       investigateTimer: 0,
       huntTargetId: 'player',
@@ -2714,6 +3047,7 @@
       pendingWeakpoint: null,
       weakpointVis: weakpointVis,
       chainTimer: 0,
+      strongChainTimer: 0,
       chainMeshes: [],
       blinkCd: 4.5,
       blinkTelegraph: 0,
@@ -2771,6 +3105,256 @@
     };
 
     this.createWorldTag('inspector', '零号检票员', '#ff3b4f', true);
+    this.spawnInitialHollows();
+  };
+
+  EngineSession.prototype.spawnInitialHollows = function () {
+    ['wanderer', 'repeater'].forEach(function (kind) {
+      HOLLOW_SPAWNS[kind].forEach(function (point) {
+        this.spawnHollow(kind, point[0], point[1]);
+      }, this);
+    }, this);
+  };
+
+  EngineSession.prototype.spawnHollow = function (kind, x, z) {
+    if (this.hollows.length >= HOLLOW_CAP) return null;
+    var repeater = kind === 'repeater';
+    var tint = repeater ? 0x8c62b8 : 0x4f7882;
+    var pos = this.mapApi.resolveCircleWallCollision(x, z, 0.43);
+    var vis = this.createActorVisual('player', ACTOR_DIMENSIONS.squad.width, ACTOR_DIMENSIONS.squad.height, tint, false);
+    vis.group.position.set(pos.x, 0, pos.z);
+    vis.mat.color.setHex(tint);
+    var hollow = {
+      id: 'hollow_' + this.nextHollowId++, spriteId: 'player', kind: kind, vitalHex: tint,
+      x: pos.x, z: pos.z, homeX: pos.x, homeZ: pos.z, radius: 0.43,
+      hp: repeater ? 68 : 55, maxHp: repeater ? 68 : 55, speed: repeater ? 1.4 : 2.3, frenzySpeed: 5.7,
+      alive: true, state: repeater ? 'REPEAT' : 'WANDER', animFrame: 'idle', animTimer: 0,
+      vx: 0, vz: 0, frenzyTimer: 0, litFor: 0, attackCd: 0, actionTimer: 0, stunTimer: 0, hitFlash: 0,
+      patrolTimer: 0, patrolIndex: this.nextHollowId % 8, pulseTimer: 0.2 + (this.nextHollowId % 5) * 0.3,
+      vis: vis
+    };
+    vis.group.visible = this.canSeeWorldPoint(hollow.x, hollow.z);
+    this.hollows.push(hollow);
+    this.attachActorRig(hollow, false, null, tint);
+    return hollow;
+  };
+
+  EngineSession.prototype.spawnDockHollows = function () {
+    this.spawnHollow('wanderer', 205.5, 58.5);
+    this.spawnHollow('wanderer', 205.5, 90.5);
+  };
+
+  EngineSession.prototype.grantRepeaterFragment = function (hollow) {
+    if (hollow.kind !== 'repeater' || hollow.fragmentGranted) return;
+    hollow.fragmentGranted = true;
+    this.ticketFragments++;
+    this.spawnFloatingText(hollow.x, 2.0, hollow.z, '获得残票碎片 (' + this.ticketFragments + '/3)', '#f0c46c');
+  };
+
+  EngineSession.prototype.disposeEncounterActor = function (actor) {
+    if (actor && actor.id && this.worldTags && this.worldTags[actor.id]) {
+      var wt = this.worldTags[actor.id];
+      if (wt.el && wt.el.parentNode) wt.el.parentNode.removeChild(wt.el);
+      delete this.worldTags[actor.id];
+    }
+    var vis = actor.vis;
+    this.scene.remove(vis.group);
+    var rig = vis.rig3d;
+    if (rig) {
+      // Source GLB geometries and textures are shared by cloned rigs.
+      rig.mixer.stopAllAction();
+      rig.mixer.uncacheRoot(rig.modelRoot);
+      var skeletons = new Set();
+      rig.modelRoot.traverse(function (obj) {
+        if (obj.material) {
+          var materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach(disposeOwned);
+        }
+        if (obj.userData._isInkHelper) disposeOwned(obj.geometry);
+        if (obj.isSkinnedMesh && obj.skeleton) skeletons.add(obj.skeleton);
+      });
+      skeletons.forEach(disposeOwned);
+      vis.group.remove(rig.container);
+      vis.rig3d = null;
+    }
+    vis.group.traverse(function (obj) {
+      var geoIndex = this.ownedGeometries.indexOf(obj.geometry);
+      if (geoIndex >= 0) disposeOwned(this.ownedGeometries.splice(geoIndex, 1)[0]);
+      var matIndex = this.ownedMaterials.indexOf(obj.material);
+      if (matIndex >= 0) disposeOwned(this.ownedMaterials.splice(matIndex, 1)[0]);
+    }.bind(this));
+  };
+
+  EngineSession.prototype.defeatHollow = function (hollow) {
+    if (!hollow.alive) return;
+    hollow.alive = false;
+    hollow.hp = 0;
+    this.grantRepeaterFragment(hollow);
+    this.spawnSparkBurst(hollow.x, hollow.inRailTrench ? RAIL_Y + 0.6 : 0.9, hollow.z, hollow.vitalHex, 12);
+    this.disposeEncounterActor(hollow);
+    this.hollows.splice(this.hollows.indexOf(hollow), 1);
+  };
+
+  EngineSession.prototype.damageEncounterTarget = function (actor, damage, kbX, kbZ, opts) {
+    if (!actor || !actor.alive || this.ended) return;
+    if (actor === this.alienExecutioner) {
+      this.spawnFloatingText(actor.x, 3.4, actor.z, '[阶位鸿沟 · 免疫 (0)]', '#ffd25a');
+      return;
+    }
+    if (actor === this.inspector) {
+      this.damageInspector(damage, kbX, kbZ, !!(opts && opts.crit), opts);
+      return;
+    }
+    if (!actor.kind || this.round4Active) return;
+    if (opts && opts.fragment) this.grantRepeaterFragment(actor);
+    if (opts && opts.stun) actor.stunTimer = Math.max(actor.stunTimer, opts.stun);
+    var actual = Math.min(actor.hp, Math.max(0, Math.round(damage)));
+    actor.hp -= actual;
+    this.stats.damageDealt += actual;
+    actor.hitFlash = 0.24;
+    this.triggerActorSquash(actor, 0.82, 1.16);
+    this.spawnFloatingText(actor.x, 2.0, actor.z, '-' + actual + ' HP', '#e5f6ff');
+    this.applyKnockbackWithWallBounce(actor, kbX, kbZ, 0.30);
+    if (actor.alive && actor.hp <= 0) this.defeatHollow(actor);
+  };
+
+  EngineSession.prototype.hitAdditionalEnemies = function (x, z, hits, damage, knockback, opts) {
+    var actors = this.round4Active ? [this.alienExecutioner] : this.hollows.slice();
+    for (var i = 0; i < actors.length; i++) {
+      var actor = actors[i];
+      if (!actor || !hits.call(this, actor) || !this.mapApi.hasLineOfSight(x, z, actor.x, actor.z)) continue;
+      var dx = actor.x - x;
+      var dz = actor.z - z;
+      var len = Math.hypot(dx, dz) || 1;
+      this.damageEncounterTarget(actor, damage, dx / len * knockback, dz / len * knockback, opts);
+    }
+  };
+
+  EngineSession.prototype.hitAdditionalEnemiesInArc = function (origin, dir, range, minDot, damage, knockback, opts) {
+    this.hitAdditionalEnemies(origin.x, origin.z, function (actor) {
+      return this.isPointInArc(origin.x, origin.z, dir.x, dir.z, actor.x, actor.z, range + actor.radius, minDot);
+    }, damage, knockback, opts);
+  };
+
+  EngineSession.prototype.hitAdditionalEnemiesInRadius = function (x, z, radius, damage, knockback, opts) {
+    this.hitAdditionalEnemies(x, z, function (actor) {
+      return dist2D(x, z, actor.x, actor.z) <= radius + actor.radius;
+    }, damage, knockback, opts);
+  };
+
+  EngineSession.prototype.findEncounterTarget = function (x, z, range, hits) {
+    var actors = this.round4Active ? [this.alienExecutioner] : [this.inspector].concat(this.hollows);
+    var best = null;
+    var minDist = range;
+    for (var i = 0; i < actors.length; i++) {
+      var actor = actors[i];
+      if (!actor || !actor.alive) continue;
+      var distance = dist2D(x, z, actor.x, actor.z);
+      if (distance > minDist || (hits && !hits.call(this, actor)) ||
+          !this.mapApi.hasLineOfSight(x, z, actor.x, actor.z)) continue;
+      minDist = distance;
+      best = actor;
+    }
+    return best;
+  };
+
+  EngineSession.prototype.frenzyHollow = function (hollow) {
+    if (!hollow.alive || hollow.kind !== 'wanderer') return;
+    var entering = hollow.frenzyTimer <= 0;
+    hollow.state = 'FRENZY';
+    hollow.frenzyTimer = 6;
+    if (entering) this.emitSoundRipple(hollow.x, hollow.z, 62, 'hollow_shriek');
+  };
+
+  EngineSession.prototype.updateHollows = function (simDt) {
+    var p = this.player;
+    var aim = this.getAimDir();
+    var map = this.mapApi;
+    var inGrace = this.stats.elapsedSec < CONCOURSE_GRACE_SEC;
+    for (var i = this.hollows.length - 1; i >= 0; i--) {
+      var h = this.hollows[i];
+      h.stunTimer = Math.max(0, h.stunTimer - simDt);
+      h.chainTimer = Math.max(0, (h.chainTimer || 0) - simDt);
+      h.hitFlash = Math.max(0, h.hitFlash - simDt);
+      h.attackCd = Math.max(0, h.attackCd - simDt);
+      h.actionTimer = Math.max(0, h.actionTimer - simDt);
+      h.frenzyTimer = Math.max(0, h.frenzyTimer - simDt);
+      h.vx = 0;
+      h.vz = 0;
+      var d = dist2D(p.x, p.z, h.x, h.z);
+      var los = d <= 24 && map.hasLineOfSight(h.x, h.z, p.x, p.z);
+      var near = d <= 8 && !this.isInsideAnyWard(p.x, p.z);
+      if (h.kind === 'repeater') {
+        h.pulseTimer -= simDt;
+        if (h.stunTimer <= 0) {
+          if (near) p.sanity = Math.max(0, p.sanity - 2.5 * (1 - this.passives.memeResist) * simDt);
+          if (h.pulseTimer <= 0 && d <= 28) {
+            this.spawnShockRing(h.x, h.z, 8, h.vitalHex, 0.8);
+            h.pulseTimer = 2.2;
+          }
+          this.moveHollow(h, { x: h.homeX, z: h.homeZ }, h.speed, simDt);
+        }
+      } else {
+        var illuminated = los && this.flashlightOn &&
+          this.isPointInArc(p.x, p.z, aim.x, aim.z, h.x, h.z, 10, Math.cos(Math.PI / 4.2));
+        h.litFor = illuminated ? h.litFor + simDt : 0;
+        if (h.litFor >= 0.6 || this.activeFakeBroadcastTimer > 0) this.frenzyHollow(h);
+        var frenzied = h.frenzyTimer > 0;
+        var seesPlayer = los && d <= (!this.flashlightOn && p.isSneaking ? 2.6 : 7.5);
+        var chase = !(inGrace && map.getZoneAt(p.x, p.z) === 'concourse') &&
+          !p.inRailTrench && (seesPlayer || (frenzied && los && d <= 11));
+        h.state = frenzied ? 'FRENZY' : (chase ? 'FOLLOW' : 'WANDER');
+        if (h.stunTimer <= 0 && frenzied && chase && d <= 1.65 && h.attackCd <= 0) {
+          h.attackCd = 1.45;
+          h.actionTimer = 0.34;
+          if (p.invulnTimer <= 0) {
+            p.ruleBindTimer = Math.max(p.ruleBindTimer, 0.8);
+            p.hollowSlowTimer = Math.max(p.hollowSlowTimer, 1.4);
+            this.damagePlayer(16, 0, 0, { sanityLoss: 8, attacker: h });
+            if (this.ended) return;
+          }
+        }
+        if (h.stunTimer <= 0 && h.actionTimer <= 0) {
+          this.moveHollow(h, chase ? p : null, frenzied ? h.frenzySpeed : h.speed, simDt);
+        }
+      }
+      if (!h.alive) continue;
+      h.vis.group.visible = this.canSeeWorldPoint(h.x, h.z);
+      if (h.vis.group.visible) this.updateActorSprite(h, simDt, Math.abs(h.vx) + Math.abs(h.vz) > 0.05);
+    }
+  };
+
+  EngineSession.prototype.moveHollow = function (h, target, speed, dt) {
+    if (dt <= 0) return;
+    if (h.chainTimer > 0) speed *= 0.65;
+    var map = this.mapApi;
+    var x = h.patrolX;
+    var z = h.patrolZ;
+    h.patrolTimer -= dt;
+    if (target) {
+      x = target.x;
+      z = target.z;
+    } else if (h.patrolTimer <= 0 || dist2D(h.x, h.z, x, z) <= 0.6) {
+      var angle = (++h.patrolIndex) * 2.399963;
+      x = h.homeX + Math.cos(angle) * 5.5;
+      z = h.homeZ + Math.sin(angle) * 5.5;
+      h.patrolX = x;
+      h.patrolZ = z;
+      h.patrolTimer = 2.7;
+    }
+    if (!map.isWalkable(x, z)) return;
+    var d = dist2D(h.x, h.z, x, z);
+    if (d <= (target ? 1.15 : 0.3)) return;
+    var dx = (x - h.x) / d * speed;
+    var dz = (z - h.z) / d * speed;
+    var step = this.moveEntityWithCollision(h.x, h.z, h.x + dx * dt, h.z + dz * dt, h.radius);
+    this.applyRailEdgeResult(h, step);
+    if (!h.alive) return;
+    h.vx = (step.x - h.x) / dt;
+    h.vz = (step.z - h.z) / dt;
+    h.facingLeft = dx < 0;
+    h.x = step.x;
+    h.z = step.z;
   };
 
   // Build player build-driven rotating sigil & 1..4 floating orbiting relics (covering all 500 items/bloodlines)
@@ -2781,9 +3365,7 @@
     var accentHex = hexToInt(charVis && charVis.accentColor, 0xf0c46c);
     var sigilKey = 'sigil_' + ((charVis && charVis.sigilStyle) || 'bagua');
     var orbiterType = (charVis && charVis.orbiterType) || 'sword';
-    var ownedItems = (this.state && this.state.player && Array.isArray(this.state.player.ownedItems))
-      ? this.state.player.ownedItems
-      : [];
+    var ownedItems = getPlayerEquippedItems(this.state && this.state.player);
     var orbiterCount = computePlayerOrbiterCount(ownedItems, charVis);
 
     // Subtle etched under-foot build sigil (restrained idle presence, flares on cast pulse)
@@ -3502,9 +4084,7 @@
   };
 
   EngineSession.prototype.hasPassiveReconCapability = function () {
-    var owned = (this.state && this.state.player && Array.isArray(this.state.player.ownedItems))
-      ? this.state.player.ownedItems
-      : [];
+    var owned = getPlayerEquippedItems(this.state && this.state.player);
     return hasPassiveReconItem(owned);
   };
 
@@ -4065,7 +4645,9 @@
     var self = this;
     var canvas = this.renderer.domElement;
 
+    this.addListener(global, 'pointerdown', function () { self.userInteracted = true; });
     this.addListener(global, 'keydown', function (e) {
+      self.userInteracted = true;
       if (!self.mounted || self.ended) return;
       if (self.isTypingInDom()) return;
 
@@ -4086,6 +4668,11 @@
       self.keys[code] = true;
 
       if (!e.repeat) {
+        if ((code === 'ShiftLeft' || code === 'ShiftRight') && !self.inputPaused && self.shiftPressedAt === null) {
+          self.shiftPressedAt = self.elapsedReal;
+          var move = self.getPlayerMoveDir();
+          self.shiftDodged = (move.x !== 0 || move.z !== 0) && self.performDodgeStep(move);
+        }
         if (code === 'Escape' || key === 'escape') {
           if (self.previewSlotIdx >= 0) {
             e.preventDefault();
@@ -4103,6 +4690,20 @@
           self.handleSlotKeyDown(slotPressed);
         } else if (key === 'e' || code === 'KeyE') {
           self.triggerInteract();
+        } else if (code === 'KeyQ') {
+          self.performUniversalParry();
+        } else if (code === 'KeyF') {
+          self.toggleFlashlight();
+        } else if (code === 'KeyV') {
+          self.triggerLimitBreak();
+        } else if (code === 'KeyR' && !self.inputPaused) {
+          if (self.returnVortexOpen) {
+            if (!self.activeChannelConsole) self.startRound4AlienPurge();
+          } else if (!self.forceNearbyConsole() && self.canBoardRound2()) {
+            self.round3StayChosen = true;
+            self.advanceExamRounds({ type: 'stay_round3' });
+            self.emitRadio({ type: 'system', text: '【留场已确认】第二轮合规回归资格已放弃。' });
+          }
         }
       }
     });
@@ -4112,6 +4713,13 @@
       var key = (e.key || '').toLowerCase();
       self.keys[key] = false;
       self.keys[code] = false;
+      if ((code === 'ShiftLeft' || code === 'ShiftRight') &&
+          !self.keys.ShiftLeft && !self.keys.ShiftRight && self.shiftPressedAt !== null) {
+        var tapped = self.elapsedReal - self.shiftPressedAt < 0.22;
+        self.shiftPressedAt = null;
+        self.player.isSneaking = false;
+        if (tapped && !self.shiftDodged && !self.isTypingInDom()) self.performDodgeStep(self.getPlayerMoveDir());
+      }
 
       var slotReleased = -1;
       if (key === '1' || code === 'Digit1') slotReleased = 0;
@@ -4130,6 +4738,8 @@
     this.addListener(global, 'blur', function () {
       self.keys = Object.create(null);
       self.mouseDownLmb = false;
+      self.shiftPressedAt = null;
+      self.player.isSneaking = false;
       self.cancelAimPreview();
     });
 
@@ -4146,8 +4756,9 @@
       if (INFINITY.Audio && typeof INFINITY.Audio.unlock === 'function') {
         try { INFINITY.Audio.unlock(); } catch (_) {}
       }
-      if (e.button === 2 && self.previewSlotIdx >= 0) {
+      if (e.button === 2) {
         self.cancelAimPreview();
+        self.performUniversalParry();
         return;
       }
       if (e.button === 0) {
@@ -4212,32 +4823,45 @@
     if (this.hitStopTimer > 0) {
       this.hitStopTimer -= realDt;
       timeScale = 0.03;
-    } else if (this.inputPaused) {
-      timeScale = 0.08;
-    } else if (this.slowMo) {
-      timeScale = 0.12;
     }
+    if (this.inputPaused) timeScale = 0.08;
+    else if (this.slowMo) timeScale = 0.18;
 
     var simDt = realDt * timeScale;
+    var examDt = this.inputPaused ? 0 : realDt;
     this.elapsedSim += simDt;
 
     if (!this.ended) {
-      this.stats.elapsedSec += simDt;
-      this.timeRemainingSec = Math.max(0, this.timeRemainingSec - simDt);
+      var previousElapsed = this.stats.elapsedSec;
+      this.stats.elapsedSec += examDt;
+      this.timeRemainingSec = Math.max(0, EXAM_DURATION_SEC - this.stats.elapsedSec);
+      this.watchVibrationTimer = Math.max(0, this.watchVibrationTimer - realDt);
+      this.updateExamHazards(previousElapsed, simDt, examDt);
 
       this.updateMouseAim();
       this.updatePlayer(simDt, realDt);
       this.updateInteractables(simDt);
-      this.updateSquad(simDt);
-      this.updateInspector(simDt);
-      this.updateGhostTrain(simDt);
+      if (!this.round4Active) {
+        this.updateSquad(simDt);
+        this.updateSubstationIntervention(simDt);
+        this.updateHollows(simDt);
+        if (!this.mounted) return;
+        this.updateInspector(simDt);
+        if (!this.mounted) return;
+        this.updateGhostTrain(simDt, examDt);
+      }
       this.updateProjectiles(simDt);
       this.updateWards(simDt);
       this.updateDrones(simDt);
       this.updateDecoys(simDt);
-      this.updateBroadcasts(simDt);
+      if (this.round4Active) this.updateAlienPurge(realDt);
+      else {
+        this.updateMimicIllusions(simDt);
+        this.updateBroadcasts(simDt);
+      }
       this.updateSoundAndThreat(simDt);
-      this.checkWinLoss();
+      this.checkWinLoss(simDt);
+      if (!this.mounted) return;
     }
 
     // Smooth real-time decay for PostFX glitch, parry flash, impact frame & inspector white hit-flash
@@ -4596,11 +5220,12 @@
 
   EngineSession.prototype.moveEntityWithCollision = function (fromX, fromZ, toX, toZ, radius) {
     var res = resolveSweptMovement(this.mapApi, fromX, fromZ, toX, toZ, radius);
-    var covers = this.destructibleCovers;
-    if (covers && covers.length > 0) {
+    var covers = this.destructibleCovers || [];
+    var coverCount = covers.length + (this.substationDoorLocked ? 1 : 0);
+    if (coverCount > 0) {
       var r = (typeof radius === 'number' && radius > 0) ? radius : 0.4;
-      for (var i = 0; i < covers.length; i++) {
-        var c = covers[i];
+      for (var i = 0; i < coverCount; i++) {
+        var c = i === covers.length ? SUBSTATION_BOLT : covers[i];
         if (!c || c.destroyed) continue;
         var minDist = r + (c.radius || 0.72);
         var dx = res.x - c.x;
@@ -4767,9 +5392,14 @@
     var factor = typeof scale === 'number' ? scale : 0.26;
     var targetX = actor.x + (kbX || 0) * factor;
     var targetZ = actor.z + (kbZ || 0) * factor;
+    if (actor.inRailTrench) return null;
     var res = this.moveEntityWithCollision(actor.x, actor.z, targetX, targetZ, actor.radius || 0.42);
-    actor.x = res.x;
-    actor.z = res.z;
+    if (this.applyRailEdgeResult(actor, res, opts && opts.allowPlayerDrop)) return res;
+    if (actor === this.player) this.setPlayerPosition(res.x, res.z);
+    else {
+      actor.x = res.x;
+      actor.z = res.z;
+    }
 
     if (res.hit && res.hitWall) {
       var impactX = res.x - res.normalX * (actor.radius || 0.42);
@@ -4783,8 +5413,11 @@
           actor.z + res.normalZ * 0.26,
           actor.radius || 0.42
         );
-        actor.x = reb.x;
-        actor.z = reb.z;
+        if (actor === this.player) this.setPlayerPosition(reb.x, reb.z);
+        else {
+          actor.x = reb.x;
+          actor.z = reb.z;
+        }
       }
       // 35ms micro hit-stop + concrete debris sparks + impact squash
       this.hitStopTimer = Math.max(this.hitStopTimer || 0, 0.035);
@@ -4902,19 +5535,228 @@
     }
   };
 
+  EngineSession.prototype.getPlayerMoveDir = function () {
+    var keys = this.keys;
+    var x = 0;
+    var z = 0;
+    if (!this.inputPaused && !this.isTypingInDom()) {
+      if (keys.w || keys.KeyW || keys.ArrowUp) z -= 1;
+      if (keys.s || keys.KeyS || keys.ArrowDown) z += 1;
+      if (keys.a || keys.KeyA || keys.ArrowLeft) x -= 1;
+      if (keys.d || keys.KeyD || keys.ArrowRight) x += 1;
+    }
+    var len = Math.hypot(x, z) || 1;
+    if (this.camera && this.camera.isOrthographicCamera) {
+      // Screen-aligned isometric movement shared with the dodge step.
+      return { x: (x * 0.63932 - z * 0.76894) / len, z: (x * 0.76894 + z * 0.63932) / len };
+    }
+    return { x: x / len, z: z / len };
+  };
+
+  EngineSession.prototype.performDodgeStep = function (move) {
+    var p = this.player;
+    if (!this.mounted || this.ended || this.inputPaused || this.round4Active || p.dodgeCd > 0 || p.energy < 14) return false;
+    move = move || this.getPlayerMoveDir();
+    if (!move.x && !move.z) move = this.getAimDir();
+    p.dashTimer = 0.20;
+    p.invulnTimer = Math.max(p.invulnTimer, 0.20);
+    p.dashVx = move.x * 15.5;
+    p.dashVz = move.z * 15.5;
+    p.dashColor = semanticInt('dashTrailInt', 0x52e5ff);
+    p.dodgeCd = 0.85;
+    p.energy -= 14;
+    return true;
+  };
+
+  EngineSession.prototype.isPlayerInTrench = function () {
+    return this.player.inRailTrench;
+  };
+
+  EngineSession.prototype.setPlayerPosition = function (x, z) {
+    var p = this.player;
+    var fromZone = this.mapApi.getZoneAt(p.x, p.z);
+    var toZone = this.mapApi.getZoneAt(x, z);
+    var southBypass = fromZone === 'concourse' && toZone === 'substation' && z >= 71;
+    var enteringGate = fromZone === 'concourse' && x >= 80.2 && x <= 84.5 && z >= 53 && z <= 67;
+    if (fromZone === 'concourse' && this.stats.elapsedSec < CONCOURSE_GRACE_SEC &&
+        (enteringGate || toZone !== 'concourse')) return false;
+    if (enteringGate && !this.afcGateCleared && !this.afcGateForced) {
+      this.afcGateForced = true;
+      this.addRuleFine(5, '无票强翻检票闸机');
+      this.emitSoundRipple(x, z, 82, 'afc_alarm');
+      if (this.inspector.alive && this.inspector.state !== 'HUNT') {
+        this.inspector.state = 'INVESTIGATE';
+        this.inspector.investigateTarget = { x: x, z: z };
+        this.inspector.investigateTimer = 6;
+        this.inspector.repathTimer = 0;
+      }
+    }
+    p.x = x;
+    p.z = z;
+    if (southBypass && !this.hasMaintenanceSlip) {
+      this.hasMaintenanceSlip = true;
+      this.emitRadio({ type: 'system', text: '【检修联络口】南侧通道通行记录已写入检修凭条。' });
+    }
+    if (fromZone !== toZone) {
+      if (fromZone === 'concourse') this.enteredInnerLegally = this.afcGateCleared || southBypass;
+      if (toZone === 'concourse') this.enteredInnerLegally = false;
+      this.advanceExamRounds({ type: 'zone_transition', previousZoneId: fromZone, zoneId: toZone, southBypass: southBypass });
+    }
+    return true;
+  };
+
+  EngineSession.prototype.applyRulePressure = function (damage, sanityLoss) {
+    var p = this.player;
+    var floor = this.isInsideLimitWard(p.x, p.z) ? 1 : 0;
+    var hpLost = Math.min(Math.max(0, p.hp - floor), damage);
+    p.hp -= hpLost;
+    p.sanity = Math.max(0, p.sanity - sanityLoss);
+    this.stats.damageTaken += hpLost;
+  };
+
+  EngineSession.prototype.applyRailEdgeResult = function (actor, result, allowPlayerDrop) {
+    if (result.hitRailEdge !== true || actor.inRailTrench) return false;
+    if (actor === this.player) {
+      if (!allowPlayerDrop) return false;
+      this.dropPlayerIntoTrench(result.z);
+      return true;
+    }
+    if (actor === this.inspector) {
+      if (actor.railShockCd > 0 || !(actor.stunTimer > 0 || actor.armorBrokenTimer > 0 || actor.weakpointTimer > 0)) return false;
+      actor.inRailTrench = true;
+      actor.inRailTrenchTimer = 2.8;
+      actor.railShockCd = 8;
+      actor.stunTimer = Math.max(actor.stunTimer, 2.8);
+      this.cancelInspectorWindups();
+      actor.x = 209.8;
+      actor.z = result.z;
+      actor.vis.group.position.set(actor.x, RAIL_Y, actor.z);
+      this.spawnRailArc(actor);
+      this.damageInspector(65, 0, 0, false, { ignoreRuleArmor: true, skipWeakpoint: true, impactColor: 0x6deaff });
+      return true;
+    }
+    if (!actor.kind || !actor.alive) return false;
+    actor.inRailTrench = true;
+    actor.x = 209.5;
+    actor.z = result.z;
+    actor.vis.group.position.set(actor.x, RAIL_Y, actor.z);
+    this.spawnRailArc(actor);
+    this.defeatHollow(actor);
+    return true;
+  };
+
+  EngineSession.prototype.spawnRailArc = function (actor) {
+    this.spawnLightningBolt(212.5, RAIL_Y + 0.10, actor.z, actor.x, RAIL_Y + 0.95, actor.z, 0x8efaff, 0.32, 6);
+  };
+
+  EngineSession.prototype.dropPlayerIntoTrench = function (z) {
+    var p = this.player;
+    if (p.inRailTrench) return;
+    p.inRailTrench = true;
+    p.vacuumEdgeTimer = 0;
+    p.railArcTimer = 0;
+    p.dashTimer = 0;
+    p.x = 209.6;
+    p.z = clamp(z, 8, 142);
+    p.vis.group.position.set(p.x, RAIL_Y, p.z);
+    this.activeChannelConsole = null;
+    this.spawnFloatingText(p.x, 2.15, p.z, '750V 轨槽 · 寻找应急黄梯', '#ffdf65');
+  };
+
+  EngineSession.prototype.leaveRailTrench = function (actor, x, z) {
+    actor.inRailTrench = false;
+    actor.x = x;
+    actor.z = z;
+    actor.vis.group.position.set(x, FLOOR_Y, z);
+  };
+
+  EngineSession.prototype.findNearbyRailLadder = function () {
+    var p = this.player;
+    var nearest = null;
+    var range = RAIL_CLIMB_RANGE;
+    for (var i = 0; i < this.interactables.length; i++) {
+      var it = this.interactables[i];
+      if (it.type !== 'rail_ladder') continue;
+      var distance = dist2D(p.x, p.z, it.x, it.z);
+      if (distance <= range) { nearest = it; range = distance; }
+    }
+    return nearest;
+  };
+
+  EngineSession.prototype.climbRailLadder = function (ladder) {
+    var p = this.player;
+    if (!p.inRailTrench || !ladder) return false;
+    this.leaveRailTrench(p, 205.6, ladder.z);
+    p.invulnTimer = Math.max(p.invulnTimer, 0.45);
+    p.dashTimer = 0;
+    this.spawnFloatingText(p.x, 2.0, p.z, '已爬回月台', '#ffdf65');
+    return true;
+  };
+
+  EngineSession.prototype.toggleFlashlight = function () {
+    if (!this.mounted || this.ended || this.inputPaused) return;
+    this.flashlightOn = !this.flashlightOn;
+    playSfxSafe('ui_click');
+  };
+
+  EngineSession.prototype.updateExamHazards = function (previousElapsed, simDt, examDt) {
+    var elapsed = this.stats.elapsedSec;
+    this.stationFlickerTimer = Math.max(0, this.stationFlickerTimer - simDt);
+    if (Math.floor(elapsed / 42) > Math.floor(previousElapsed / 42)) this.stationFlickerTimer = 1.0;
+    if (previousElapsed < CONCOURSE_GRACE_SEC && elapsed >= CONCOURSE_GRACE_SEC) {
+      this.emitRadio({ type: 'system', text: '【CN-00001】初始封锁解除。持票根或频段物证前往东侧AFC闸口，也可走南侧检修通道。' });
+    }
+    this.stationBlackoutTimer = Math.max(0, this.stationBlackoutTimer - simDt);
+    var p = this.player;
+    var zone = this.mapApi.getZoneAt(p.x, p.z);
+    var empDark = this.empBlackoutTimer > 0 && dist2D(p.x, p.z, this.empBlackoutPos.x, this.empBlackoutPos.z) <= EMP_BLACKOUT_RADIUS;
+    var stationDark = this.stationFlickerTimer > 0 || this.stationBlackoutTimer > 0;
+    if (!this.flashlightOn && (stationDark || empDark || zone === 'tunnel' || zone === 'platform0') &&
+        !this.isInsideAnyWard(p.x, p.z) && !this.isInsideLimitWard(p.x, p.z)) {
+      p.sanity = Math.max(0, p.sanity - 0.55 * simDt);
+    }
+    if (this.returnVortexOpen) this.returnVortexTimer = Math.max(0, this.returnVortexTimer - examDt);
+    if (elapsed >= TRAIN_CYCLE_SEC && this.roundsCompleted.indexOf(1) === -1 && zone !== 'concourse') {
+      this.advanceExamRounds();
+    }
+    this.updateLimitBreak(simDt);
+  };
+
+  EngineSession.prototype.isInsideCalmVent = function (x, z) {
+    return this.calmVents.some(function (vent) {
+      return dist2D(x, z, vent.x, vent.z) <= vent.radius;
+    });
+  };
+
   EngineSession.prototype.updatePlayer = function (simDt, realDt) {
     var p = this.player;
     var isOverclock = p.overclockTimer > 0;
     var playerDt = isOverclock ? simDt * 1.35 : simDt;
 
-    // Regenerate energy
-    var regen = Math.max(8.5, this.passives.energyRegen || 11.0) * (isOverclock ? 1.35 : 1.0);
-    p.energy = Math.min(p.maxEnergy, p.energy + regen * simDt);
+    p.focusOverheatTimer = Math.max(0, p.focusOverheatTimer - realDt);
+    if (this.slowMo) {
+      if (!this.inputPaused) {
+        p.energy = Math.max(0, p.energy - 16 * realDt);
+        if (p.energy <= 1) {
+          p.focusOverheatTimer = 2.5;
+          this.setSlowMo(false);
+          this.spawnFloatingText(p.x, 2.6, p.z, '专注过热 · 2.5秒', '#ff8866');
+        }
+      }
+    } else {
+      var regen = Math.max(8.5, this.passives.energyRegen || 11.0) * (isOverclock ? 1.35 : 1.0);
+      p.energy = Math.min(p.maxEnergy, p.energy + regen * simDt);
+    }
+    p.parryCd = Math.max(0, p.parryCd - simDt);
+    p.guardStanceTimer = Math.max(0, p.guardStanceTimer - simDt);
+    p.dodgeCd = Math.max(0, p.dodgeCd - simDt);
+    p.isSneaking = this.shiftPressedAt !== null && this.elapsedReal - this.shiftPressedAt >= 0.22;
 
     // Passive ward circle benefits for player
     if (this.isInsideAnyWard(p.x, p.z)) {
       p.sanity = Math.min(p.maxSanity, p.sanity + 3.2 * simDt);
     }
+    if (this.isInsideCalmVent(p.x, p.z)) p.sanity = Math.min(p.maxSanity, p.sanity + 1.8 * simDt);
 
     // Cooldowns & timers
     if (p.attackCd > 0) p.attackCd = Math.max(0, p.attackCd - playerDt);
@@ -5036,39 +5878,21 @@
     }
 
     // Movement input (WASD / Arrows) or Dash
-    var mx = 0;
-    var mz = 0;
-    if (!this.isTypingInDom()) {
-      if (this.keys['w'] || this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
-      if (this.keys['s'] || this.keys['KeyS'] || this.keys['ArrowDown']) mz += 1;
-      if (this.keys['a'] || this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
-      if (this.keys['d'] || this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
-    }
-
-    var bindMult = (p.ruleBindTimer > 0) ? 0.45 : 1.0;
+    var move = this.getPlayerMoveDir();
+    var bindMult = p.ruleBindTimer > 0 || p.hollowSlowTimer > 0 ? 0.45 : 1.0;
+    p.hollowSlowTimer = Math.max(0, p.hollowSlowTimer - simDt);
     var speed = 8.8 * this.passives.moveSpeedMult * (isOverclock ? 1.65 : 1.0) * bindMult;
+    if (p.isSneaking) speed *= 0.62;
+    if (p.limitExhausted) speed *= 0.85;
+    if (this.round4Active) speed *= 0.15;
     if (p.dashTimer > 0) {
       p.dashTimer = Math.max(0, p.dashTimer - simDt);
       p.vx = p.dashVx;
       p.vz = p.dashVz;
       this.spawnAfterimage(p.x, p.z, 'player', p.facingLeft, p.dashColor || semanticInt('dashTrailInt', 0x52e5ff), 0.28, 'dash');
-    } else if (mx !== 0 || mz !== 0) {
-      var len = Math.sqrt(mx * mx + mz * mz);
-      var nxIn = mx / len;
-      var nzIn = mz / len;
-      if (this.camera && this.camera.isOrthographicCamera) {
-        // Screen-aligned isometric WASD: right = (+0.639, +0.769), screen-up (-mz) = (+0.769, -0.639)
-        var crX = 0.63932, crZ = 0.76894;
-        var cfX = 0.76894, cfZ = -0.63932;
-        p.vx = (nxIn * crX - nzIn * cfX) * speed;
-        p.vz = (nxIn * crZ - nzIn * cfZ) * speed;
-      } else {
-        p.vx = nxIn * speed;
-        p.vz = nzIn * speed;
-      }
     } else {
-      p.vx = 0;
-      p.vz = 0;
+      p.vx = move.x * speed;
+      p.vz = move.z * speed;
     }
 
     if (p.vx !== 0 || p.vz !== 0) {
@@ -5076,9 +5900,11 @@
       var prevZ = p.z;
       var nx = p.x + p.vx * simDt;
       var nz = p.z + p.vz * simDt;
-      var res = this.moveEntityWithCollision(p.x, p.z, nx, nz, p.radius);
-      p.x = res.x;
-      p.z = res.z;
+      var res = this.isPlayerInTrench() ? {
+        x: clamp(nx, 208.6, 216.8),
+        z: clamp(nz, 8, 142)
+      } : this.moveEntityWithCollision(p.x, p.z, nx, nz, p.radius);
+      this.setPlayerPosition(res.x, res.z);
       if (p.dashTimer > 0 && res.hit && res.hitWall) {
         p.dashTimer = 0;
         this.spawnWallImpactDebris(res.x - res.normalX * p.radius, res.z - res.normalZ * p.radius, res.normalX, res.normalZ);
@@ -5144,6 +5970,10 @@
     // Update sprite frame & kinematics
     var moving = (Math.abs(p.vx) + Math.abs(p.vz)) > 0.2;
     this.updateActorSprite(p, simDt, moving);
+    if (this.limitArray) {
+      this.limitArray.position.set(p.x, this.isPlayerInTrench() ? RAIL_Y + 0.10 : 0.10, p.z);
+      this.limitArray.rotation.y += simDt * 0.72;
+    }
 
     // Track newly visited zones for real-time exploration progress & mission log
     if (this.mapApi) {
@@ -5160,33 +5990,43 @@
       }
     }
 
-    // Yellow line rule check (entering hazard/rail strip before overridePct >= 100)
-    var hazardX = (this.mapApi && this.mapApi.HAZARD_X) || 103;
-    if (p.x >= hazardX && this.overridePct < 100 && this.inspector.alive && this.inspector.state !== 'HUNT') {
-      this.inspector.state = 'HUNT';
-      this.inspector.huntTargetId = 'player';
-      this.inspector.huntLoseTimer = 10;
-      this.emitSoundRipple(p.x, p.z, 90, 'yellow_line');
-      this.spawnFloatingText(p.x, 2.2, p.z, '越过黄线！检票员锁定！', '#ff3b4f');
-      playSfxSafe('alert');
-      if (!this.missionFlags.yellowLineViolated) {
-        this.missionFlags.yellowLineViolated = true;
-        this.setBranchState('yellow_line', 'warning', '未完成逆轨便越过 0 号站台黄线，触发检票员强制追猎！', 100);
-        this.recordMissionEvent(
-          'branch',
-          '触发逻辑分支 · 黄线即决违例',
-          '你在主轨极性未反转前踏入 0 号站台警戒黄线，零号检票员已切换为高危追猎锁定状态。',
-          { branchId: 'yellow_line', zoneId: 'platform0' }
-        );
-      } else {
-        this.recordMissionEvent(
-          'warning',
-          '再次越过黄线警戒区',
-          '检票员重新锁定你的坐标，请迅速撤离黄线内侧或展开结界防线。',
-          { branchId: 'yellow_line', zoneId: 'platform0' }
-        );
+    if (p.inRailTrench && !this.round4Active) {
+      this.applyRulePressure(18 * simDt, 0);
+      p.railArcTimer -= simDt;
+      if (p.railArcTimer <= 0) {
+        this.spawnRailArc(p);
+        p.railArcTimer = 0.6;
       }
     }
+    if (!this.round4Active) this.updateYellowLinePressure(simDt);
+  };
+
+  EngineSession.prototype.updateYellowLinePressure = function (simDt) {
+    var p = this.player;
+    var ins = this.inspector;
+    var violation = p.x >= (this.mapApi.HAZARD_X || 207) && this.overridePct < 100 &&
+      !this.hasRedStampPass && !p.inRailTrench;
+    if (violation) {
+      this.applyRulePressure(8 * simDt, 6 * simDt);
+      this.lockInspectorOnPlayer();
+      if (!this.missionFlags.yellowLineViolated) {
+        this.missionFlags.yellowLineViolated = true;
+        this.addRuleFine(15, '未持红章越过0号站台黄线');
+        this.setBranchState('yellow_line', 'warning', '未持乘务红章越过警戒黄线，触发即决查票。', 100);
+        this.emitSoundRipple(p.x, p.z, 90, 'yellow_line');
+      }
+      if (ins.alive && ins.yellowBlinkCd <= 0 && !ins.inRailTrench && dist2D(p.x, p.z, ins.x, ins.z) > 14) {
+        ins.yellowBlinkTimer = 1.2;
+        ins.yellowBlinkCd = 8;
+        ins.yellowBlinkZ = clamp(p.z, 12, 138);
+        this.spawnSigilPulse(203.5, ins.yellowBlinkZ, 3.4, 'blood_crest', 0xff253f, 1.2);
+        this.spawnStealthBurstVfx(203.5, ins.yellowBlinkZ, 0xff253f, 0x861a2e, {
+          primaryColor: '#ff253f', secondaryColor: '#861a2e'
+        });
+        this.spawnFloatingText(p.x, 2.65, p.z, '黄线即决 · 红雾正在凝聚', '#ff4a5e');
+      }
+    }
+    p.yellowLineViolation = violation;
   };
 
   var SQUAD_SIGNATURE_WEAPON_STYLE = {
@@ -5216,46 +6056,45 @@
       H3D.loadGlb(THREE, weaponsUrl)
     ]).then(function (loaded) {
       if (!self.mounted) return;
-      var playerGltf = loaded[0];
-      var bossGltf = loaded[1];
-      var weaponsGltf = loaded[2];
-
-      function attachRig(actor, gltf, wGltf, isBoss, wStyle, vitalHex) {
-        if (!actor || !actor.vis || !actor.vis.group) return;
-        var ctrl = H3D.createRiggedActorController(THREE, gltf, wGltf, {
-          id: actor.id,
-          isBoss: isBoss,
-          weaponStyle: wStyle || 'sword',
-          vitalHex: vitalHex,
-          stepped12Fps: true
-        });
-        actor.vis.rig3d = ctrl;
-        actor.vis.group.add(ctrl.container);
-        if (actor.vis.sprite) {
-          actor.vis.sprite.visible = false;
-        }
+      self.actorRigAssets = { player: loaded[0], boss: loaded[1], weapons: loaded[2] };
+      self.attachActorRig(self.player, false, self.playerWeaponStyle || 'sword', 0x68c8de);
+      for (var i = 0; i < self.squad.length; i++) {
+        var npc = self.squad[i];
+        self.attachActorRig(npc, false, SQUAD_SIGNATURE_WEAPON_STYLE[npc.id] || 'sword', hexToInt(npc.accentColor, 0x68c8de));
       }
-
-      if (self.player) {
-        attachRig(self.player, playerGltf, weaponsGltf, false, self.playerWeaponStyle || 'sword', 0x68c8de);
-      }
-      if (Array.isArray(self.squad)) {
-        for (var i = 0; i < self.squad.length; i++) {
-          var npc = self.squad[i];
-          var npcWeapon = SQUAD_SIGNATURE_WEAPON_STYLE[npc.id] || 'sword';
-          attachRig(npc, playerGltf, weaponsGltf, false, npcWeapon, hexToInt(npc.accentColor, 0x68c8de));
-        }
-      }
-      if (self.inspector) {
-        attachRig(self.inspector, bossGltf, null, true, null, 0xff2840);
-        if (self.inspector.orb) {
-          self.inspector.orb.visible = false;
-        }
-      }
+      self.attachActorRig(self.inspector, true, null, 0xff2840);
+      if (self.inspector.orb && self.inspector.vis.rig3d) self.inspector.orb.visible = false;
+      self.hollows.forEach(function (hollow) {
+        self.attachActorRig(hollow, false, null, hollow.vitalHex);
+      });
+      if (self.alienExecutioner) self.attachActorRig(self.alienExecutioner, true, null, 0xffd25a);
       self.heavyInk3DReady = true;
     }).catch(function () {
       // Graceful fallback: 2D billboard sprites remain visible if GLB fetch fails
     });
+  };
+
+  EngineSession.prototype.attachActorRig = function (actor, isBoss, weaponStyle, vitalHex) {
+    var assets = this.actorRigAssets;
+    if (!assets || !actor || actor.vis.rig3d) return;
+    var THREE = this.THREE;
+    var ctrl = INFINITY.HeavyInk3D.createRiggedActorController(THREE, isBoss ? assets.boss : assets.player,
+      weaponStyle ? assets.weapons : null, {
+        id: actor.id, isBoss: isBoss, weaponStyle: weaponStyle, vitalHex: vitalHex, stepped12Fps: true
+      });
+    if (actor.kind || actor === this.alienExecutioner) {
+      var tint = new THREE.Color(vitalHex);
+      ctrl.modelRoot.traverse(function (obj) {
+        if (!obj.isMesh || obj.userData._isInkHelper) return;
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(function (mat) {
+          if (mat.color) mat.color.lerp(tint, 0.6);
+        });
+      });
+    }
+    actor.vis.rig3d = ctrl;
+    actor.vis.group.add(ctrl.container);
+    actor.vis.sprite.visible = false;
   };
 
   EngineSession.prototype.updateActorSprite = function (actor, dt, moving) {
@@ -5266,7 +6105,7 @@
     }
 
     var isDash = (actor.dashTimer > 0) || (actor.id === 'inspector' && actor.lungeActive > 0);
-    var isHurt = (actor.hitFlash > 0.09);
+    var isHurt = actor.downed || actor.hitFlash > 0.09;
     if (actor.combatPoseTimer > 0) {
       actor.combatPoseTimer = Math.max(0, actor.combatPoseTimer - safeDt);
     }
@@ -5295,9 +6134,10 @@
 
     if (actor.animFrame !== nextFrame) {
       actor.animFrame = nextFrame;
-      var tex = this.getCharTex(actor.id, nextFrame);
-      var norm = this.getCharNormalTex(actor.id, nextFrame);
-      var emTex = this.getCharEmissiveTex(actor.id, nextFrame);
+      var spriteId = actor.spriteId || actor.id;
+      var tex = this.getCharTex(spriteId, nextFrame);
+      var norm = this.getCharNormalTex(spriteId, nextFrame);
+      var emTex = this.getCharEmissiveTex(spriteId, nextFrame);
       if (tex && actor.vis.mat.map !== tex) {
         actor.vis.mat.map = tex;
         if (norm) actor.vis.mat.normalMap = norm;
@@ -5306,7 +6146,8 @@
       }
     }
 
-    actor.vis.group.position.set(actor.x, 0, actor.z);
+    var railY = actor.inRailTrench ? RAIL_Y : FLOOR_Y;
+    actor.vis.group.position.set(actor.x, railY, actor.z);
 
     // Smooth squash-and-stretch spring recovery + subtle breathing micro-scale
     var damp = 1 - Math.exp(-14 * safeDt);
@@ -5329,7 +6170,7 @@
     actor.vis.sprite.rotation.z = actor.leanZ;
 
     // Subtle grounded walk bob & dynamic dual-layer shadow sync
-    var spriteH = (actor.id === 'inspector' ? ACTOR_DIMENSIONS.inspector.height : (actor.id === 'player' ? ACTOR_DIMENSIONS.player.height : ACTOR_DIMENSIONS.squad.height));
+    var spriteH = ACTOR_DIMENSIONS[actor.spriteId || actor.id] ? ACTOR_DIMENSIONS[actor.spriteId || actor.id].height : ACTOR_DIMENSIONS.squad.height;
     var baseY = spriteH * 0.5 + 0.04;
     var bobOffset = moving ? Math.abs(Math.sin(actor.animTimer * Math.PI)) * 0.075 : 0;
     actor.vis.sprite.position.y = baseY + bobOffset + (actor.squashY - 1) * (spriteH * 0.35);
@@ -5376,6 +6217,19 @@
       // Sync True 3D Heavy-Ink SkinnedMesh Rig & RightHandSocket Weapon when active
       if (actor.vis.rig3d) {
         if (actor.vis.sprite) actor.vis.sprite.visible = false;
+        var rig = actor.vis.rig3d;
+        var kneeling = rig.actions && rig.actions.interact_crouch;
+        if (actor.downed && kneeling && !actor.downedPoseHeld) {
+          rig.playAction('interact_crouch', true);
+          // The authored one-knee pose is at frame 17 of the 24fps clip.
+          kneeling.time = 17 / 24;
+          kneeling.paused = true;
+          rig.mixer.update(0);
+          actor.downedPoseHeld = true;
+        } else if (!actor.downed && actor.downedPoseHeld) {
+          if (kneeling) kneeling.paused = false;
+          actor.downedPoseHeld = false;
+        }
         var wStyle = actor.id === 'player'
           ? (this.playerWeaponStyle || 'sword')
           : (SQUAD_SIGNATURE_WEAPON_STYLE[actor.id] || 'sword');
@@ -5402,16 +6256,16 @@
         var aimYaw;
         if (actor.id === 'player' && (actor.actionTimer > 0 || !moving) && this.aimWorld) {
           aimYaw = Math.atan2(this.aimWorld.x - actor.x, this.aimWorld.z - actor.z);
-        } else if (actor.id === 'inspector' && this.player && !moving) {
+        } else if ((actor.id === 'inspector' || actor === this.alienExecutioner) && this.player && !moving) {
           aimYaw = Math.atan2(this.player.x - actor.x, this.player.z - actor.z);
         }
 
-        actor.vis.rig3d.update(safeDt, {
+        rig.update(safeDt, {
           vx: actor.vx || 0,
           vz: actor.vz || 0,
           aimYaw: aimYaw,
           weaponStyle: wStyle,
-          action: rigAction,
+          action: actor.downed && (kneeling || rig.currentActionName === 'hurt_down') ? null : rigAction,
           isSlowSneak: isSneakMode,
           hitFlash: clamp(actor.hitFlash || 0, 0, 1),
           whiteFlash: clamp(actor.whiteFlash || 0, 0, 1),
@@ -5444,9 +6298,236 @@
     return { x: dx / len, z: dz / len, angle: Math.atan2(dz, dx) };
   };
 
+  EngineSession.prototype.getInspectorParryTiming = function () {
+    var p = this.player;
+    var ins = this.inspector;
+    if (!ins.alive || dist2D(p.x, p.z, ins.x, ins.z) > 4.8 || !this.mapApi.hasLineOfSight(p.x, p.z, ins.x, ins.z)) {
+      return 'miss';
+    }
+    return ins.cleaveTelegraph > 0
+      ? evaluateParryTiming(ins.cleaveTelegraph, ins.phase >= 2 ? 0.48 : 0.55)
+      : evaluateParryTiming(ins.lungeTelegraph, ins.lungeTelegraphMax);
+  };
+
+  EngineSession.prototype.performUniversalParry = function () {
+    var p = this.player;
+    if (!this.mounted || this.ended || this.inputPaused || p.parryCd > 0 || p.energy < 8) return false;
+    p.energy -= 8;
+    this.resolvePlayerParry(this.getInspectorParryTiming(), 0);
+    return true;
+  };
+
+  EngineSession.prototype.resolvePlayerParry = function (timing, arcDamage) {
+    var p = this.player;
+    var ins = this.inspector;
+    if (timing !== 'sweet_spot') {
+      p.guardStanceTimer = 0.45;
+      p.parryCd = 1.8;
+      this.spawnFloatingText(p.x, 2.25, p.z, '架剑守势', '#94c8dc');
+      return false;
+    }
+
+    ins.lungeTelegraph = 0;
+    ins.lungeWindup = 0;
+    ins.lungeActive = 0;
+    ins.cleaveTelegraph = 0;
+    ins.pendingWeakpoint = null;
+    ins.teleMesh.visible = false;
+    ins.teleFill.visible = false;
+    if (ins.cleaveMesh) ins.cleaveMesh.visible = false;
+    if (ins.teleParryGlint) ins.teleParryGlint.visible = false;
+    ins.stunTimer = Math.max(ins.stunTimer, 2.6);
+    ins.armorBrokenTimer = Math.max(ins.armorBrokenTimer, BOSS_DEATH_EXAM_CONFIG.armorBreakDuration);
+    p.energy = Math.min(p.maxEnergy, p.energy + 22);
+    p.parryCd = 0.35;
+    p.guardStanceTimer = 0;
+    this.addLimitGauge(35);
+    this.stats.parries++;
+    this.stats.sweetSpotParries++;
+    this.triggerInstitutionalParadox();
+
+    var dir = this.getAimDir();
+    if (arcDamage > 0 || p.limitActiveTimer > 0) {
+      this.damageInspector(arcDamage, dir.x * 6.5, dir.z * 6.5, true, {
+        playerImpact: true, hitStop: 0.08, impactColor: 0xffe484,
+        ignoreRuleArmor: true, severRuleTether: true, skipWeakpoint: true
+      });
+    }
+    if (ins.alive) this.exposeInspectorWeakpoint('parry_shatter', 4.5);
+    this.hitStopTimer = 0.08;
+    this.parryFlashTimer = 0.24;
+    this.triggerImpactFrame(0.085);
+    p.combatPose = 'parry';
+    p.combatPoseTimer = 0.34;
+    this.triggerSkillCutIn('完美弹反 · 规则破甲', '弱点暴露 · 返还22 EN', '#ffd86b');
+    this.triggerOnomatopoeia(ins.x, 2.2, ins.z, '鏗!', '#ffe484');
+    if (this.directorTimeline) {
+      this.directorTimeline.triggerBeat({ zoom: 0.56, holdSec: 0.52, letterbox: 0.082, chromatic: 0.78, inkEdge: 0.75 });
+    }
+    this.camFovPunch = -3.4;
+    this.addCameraShake(0.48, 0.34);
+    this.addCameraKick(dir.x * 0.62, dir.z * 0.62);
+    this.spawnImpactStar(ins.x, 1.45, ins.z, 0xffe484, 3.2, 0.36);
+    this.spawnShockRing(ins.x, ins.z, 5.2, 0xffe484, 0.50);
+    this.spawnSparkBurst(ins.x, 1.35, ins.z, 0xffe07d, 26);
+    playSfxSafe('parry_clang');
+    return true;
+  };
+
+  EngineSession.prototype.addLimitGauge = function (amount) {
+    var p = this.player;
+    if (this.currentRound >= 3 && !this.stats.limitBreakUsed) p.limitGauge = Math.min(100, p.limitGauge + amount);
+  };
+
+  EngineSession.prototype.isInsideLimitWard = function (x, z) {
+    var p = this.player;
+    return p.limitActiveTimer > 0 && dist2D(p.x, p.z, x, z) <= LIMIT_RADIUS;
+  };
+
+  EngineSession.prototype.triggerLimitBreak = function () {
+    var p = this.player;
+    if (!this.mounted || this.ended || this.inputPaused || this.currentRound < 3 ||
+        p.limitGauge < 100 || p.limitActiveTimer > 0 || p.limitExhausted) return false;
+    p.limitActiveTimer = 10;
+    p.limitGauge = 0;
+    p.weaponDamaged = true;
+    this.stats.limitBreakUsed = true;
+
+    var THREE = this.THREE;
+    var array = new THREE.Group();
+    var cyan = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x55f9ff, side: THREE.DoubleSide }));
+    var gold = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xffdc72, side: THREE.DoubleSide }));
+    var outer = this.trackGeo(new THREE.RingGeometry(LIMIT_RADIUS - 0.09, LIMIT_RADIUS, 64));
+    outer.rotateX(-Math.PI / 2);
+    array.add(new THREE.Mesh(outer, cyan));
+    var inner = this.trackGeo(new THREE.RingGeometry(LIMIT_RADIUS - 0.43, LIMIT_RADIUS - 0.38, 8));
+    inner.rotateX(-Math.PI / 2);
+    array.add(new THREE.Mesh(inner, gold));
+    var bladeGeo = this.trackGeo(new THREE.ConeGeometry(0.16, 1.2, 4));
+    var guardGeo = this.trackGeo(new THREE.BoxGeometry(0.55, 0.08, 0.10));
+    for (var i = 0; i < 8; i++) {
+      var sword = new THREE.Group();
+      var blade = new THREE.Mesh(bladeGeo, cyan);
+      var hilt = new THREE.Mesh(guardGeo, gold);
+      hilt.position.y = -0.54;
+      sword.add(blade, hilt);
+      var angle = i * Math.PI / 4;
+      sword.position.set(Math.cos(angle) * 5.7, 0.8, Math.sin(angle) * 5.7);
+      array.add(sword);
+    }
+    array.position.set(p.x, 0.10, p.z);
+    this.scene.add(array);
+    this.limitArray = array;
+    this.spawnShockRing(p.x, p.z, LIMIT_RADIUS, 0x55f9ff, 0.8);
+    this.hitAdditionalEnemiesInRadius(p.x, p.z, LIMIT_RADIUS, 30, 9, { stun: 1.3 });
+    this.triggerSkillCutIn('宵练不杀镇界', '10秒 · 剑阵护命', '#55f9ff');
+    playSfxSafe('fusion');
+    var ins = this.inspector;
+    if (ins.alive && this.isInsideLimitWard(ins.x, ins.z)) {
+      var dx = ins.x - p.x;
+      var dz = ins.z - p.z;
+      var len = Math.hypot(dx, dz) || 1;
+      this.applyKnockbackWithWallBounce(ins, (dx / len || 1) * 8, dz / len * 8, 0.25);
+    }
+    return true;
+  };
+
+  EngineSession.prototype.updateLimitBreak = function (simDt) {
+    var p = this.player;
+    if (p.limitActiveTimer > 0) {
+      p.limitActiveTimer = Math.max(0, p.limitActiveTimer - simDt);
+      if (p.limitActiveTimer === 0) {
+        p.limitExhausted = true;
+        p.maxEnergy = p.baseMaxEnergy * 0.5;
+        p.energy = Math.min(p.energy, p.maxEnergy);
+        this.scene.remove(this.limitArray);
+        this.limitArray = null;
+        this.spawnFloatingText(p.x, 2.6, p.z, '剑骨透支 · 法剑受损', '#ffbf80');
+      }
+      return;
+    }
+    if (this.currentRound < 3 || this.stats.limitBreakUsed) return;
+    if (!p.limitLowVitalsGranted && (p.hp <= p.maxHp * 0.35 || p.sanity <= 35)) {
+      p.limitLowVitalsGranted = true;
+      this.addLimitGauge(40);
+    }
+    var ins = this.inspector;
+    if (ins.alive && dist2D(p.x, p.z, ins.x, ins.z) <= 9 &&
+        this.mapApi.hasLineOfSight(p.x, p.z, ins.x, ins.z)) this.addLimitGauge(4 * simDt);
+  };
+
+  EngineSession.prototype.removeMimicIllusion = function (index, shattered) {
+    var ghost = this.mimicIllusions.splice(index, 1)[0];
+    this.scene.remove(ghost.mesh);
+    disposeOwned(ghost.mesh.geometry);
+    disposeOwned(ghost.mesh.material);
+    if (shattered === undefined) return;
+    var p = this.player;
+    p.sanity = clamp(p.sanity + (shattered ? -10 : 3), 0, p.maxSanity);
+    if (shattered) this.emitSoundRipple(ghost.x, ghost.z, 68, 'mimic_shatter');
+    this.spawnShockRing(ghost.x, ghost.z, 2.1, shattered ? 0xff5170 : 0xa9f6ff, 0.38);
+    this.spawnFloatingText(ghost.x, 2.0, ghost.z, shattered ? '拟态碎裂 · -10 SAN' : '识破拟态 · +3 SAN', shattered ? '#ff5170' : '#a9f6ff');
+  };
+
+  EngineSession.prototype.hitMimicIllusions = function (hits) {
+    var hit = false;
+    for (var i = this.mimicIllusions.length - 1; i >= 0; i--) {
+      if (hits.call(this, this.mimicIllusions[i])) {
+        this.removeMimicIllusion(i, true);
+        hit = true;
+      }
+    }
+    return hit;
+  };
+
+  EngineSession.prototype.updateMimicIllusions = function (simDt) {
+    var p = this.player;
+    var aim = this.getAimDir();
+    var zone = this.mapApi.getZoneAt(p.x, p.z);
+    for (var i = this.mimicIllusions.length - 1; i >= 0; i--) {
+      var ghost = this.mimicIllusions[i];
+      var visible = zone === ghost.zone && this.mapApi.hasLineOfSight(p.x, p.z, ghost.x, ghost.z);
+      var illuminated = visible && this.flashlightOn &&
+        this.isPointInArc(p.x, p.z, aim.x, aim.z, ghost.x, ghost.z, 9, Math.cos(Math.PI / 4.2));
+      ghost.exposure = illuminated ? ghost.exposure + simDt : 0;
+      ghost.mesh.visible = visible;
+      ghost.mesh.material.opacity = 0.46 + 0.12 * Math.sin(this.elapsedReal * 11 + i);
+      ghost.mesh.position.y = 1.4 + 0.10 * Math.sin(this.elapsedReal * 4 + i);
+      if (ghost.exposure >= 0.45) this.removeMimicIllusion(i, false);
+      else if (dist2D(p.x, p.z, ghost.x, ghost.z) > 24) this.removeMimicIllusion(i);
+    }
+    this.nextMimicIn = Math.max(0, this.nextMimicIn - simDt);
+    if (p.sanity >= 40 || this.mimicIllusions.length >= 2 || this.nextMimicIn > 0) return;
+
+    var start = Math.random() * Math.PI * 2;
+    for (var j = 0; j < 12; j++) {
+      var angle = start + j * Math.PI / 6;
+      var x = p.x + Math.cos(angle) * 5.5;
+      var z = p.z + Math.sin(angle) * 5.5;
+      if (!this.mapApi.isWalkable(x, z) || this.mapApi.getZoneAt(x, z) !== zone ||
+          !this.mapApi.hasLineOfSight(p.x, p.z, x, z)) continue;
+      var THREE = this.THREE;
+      var mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 2.65), new THREE.MeshBasicMaterial({
+        map: this.getCharTex('inspector', 'idle'),
+        color: 0xa9dcff,
+        transparent: true,
+        opacity: 0.46,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      }));
+      mesh.rotation.y = CAMERA_25D_SPEC.isoYaw;
+      mesh.position.set(x, 1.4, z);
+      this.scene.add(mesh);
+      this.mimicIllusions.push({ x: x, z: z, zone: zone, hp: 1, exposure: 0, mesh: mesh });
+      this.nextMimicIn = 14;
+      return;
+    }
+    this.nextMimicIn = 1;
+  };
+
   EngineSession.prototype.performBasicAttack = function () {
     var p = this.player;
-    if (p.attackCd > 0 || this.ended) return;
+    if (p.attackCd > 0 || this.ended || this.inputPaused) return;
 
     var basic = this.loadout.basicAttack;
     var vfx = basic.vfxProfile || null;
@@ -5495,6 +6576,8 @@
       this.emitSoundRipple(p.x, p.z, 30 * this.passives.noiseMult, 'attack');
       playSfxSafe('sword_slash');
 
+      this.hitAdditionalEnemiesInArc(p, dir, range, 0.35, dmg, Math.max(2.2, kb));
+
       // Hit check against Inspector
       if (this.inspector.alive && this.isPointInArc(p.x, p.z, dir.x, dir.z, this.inspector.x, this.inspector.z, range + this.inspector.radius, 0.35)) {
         this.damageInspector(dmg, dir.x * Math.max(2.2, kb), dir.z * Math.max(2.2, kb), false, {
@@ -5507,6 +6590,10 @@
 
       // Hit check against intact destructible covers
       this.damageDestructibleCoversInArc(p.x, p.z, dir.x, dir.z, range + 0.55, 0.25, Math.max(22, dmg));
+      this.hitMimicIllusions(function (mimic) {
+        return this.isPointInArc(p.x, p.z, dir.x, dir.z, mimic.x, mimic.z, range, 0.35) &&
+          this.mapApi.hasLineOfSight(p.x, p.z, mimic.x, mimic.z);
+      });
     }
   };
 
@@ -5521,7 +6608,7 @@
   };
 
   EngineSession.prototype.castSlot = function (slotIdx) {
-    if (!this.mounted || this.ended) return false;
+    if (!this.mounted || this.ended || this.inputPaused) return false;
     var sl = this.loadout.slots[slotIdx];
     if (!sl) return false;
 
@@ -5529,6 +6616,12 @@
 
     // Special 2-stage check for blink_mark: recall uses 0 energy and triggers full CD
     var isBlinkRecall = (sl.archetype === 'blink_mark' && this.blinkBeacon !== null);
+    var escapingRail = sl.archetype === 'blink_mark' && p.inRailTrench;
+    var railLadder = escapingRail ? this.findNearbyRailLadder() : null;
+    if (escapingRail && !railLadder) {
+      this.spawnFloatingText(p.x, 2.0, p.z, '接近应急黄梯后可折跃脱出', '#ffdf65');
+      return false;
+    }
 
     if (!isBlinkRecall && sl.cooldownLeft > 0) {
       this.spawnFloatingText(p.x, 2.0, p.z, '冷却中 ' + sl.cooldownLeft.toFixed(1) + 's', '#9aa8bd');
@@ -5547,6 +6640,16 @@
     this.combatFocusTimer = Math.max(this.combatFocusTimer || 0, 5.5);
     this.triggerActorSquash(p, 1.22, 0.84);
     this.stats.skillsCast += 1;
+    sl.castCount++;
+    var loudSkills = { sword_arc: 46, emp_blast: 70, rail_shot: 76, berserk_strike: 72 };
+    var castNoise = Math.max(sl.noise, loudSkills[sl.archetype] || 0) *
+      this.passives.noiseMult * this.getPlayerAcousticMultiplier();
+    if (castNoise >= 25) {
+      this.alertHollowsFromNoise(p.x, p.z);
+      if (this.activeFakeBroadcastTimer > 0 && p.stealthTimer <= 0 && !this.isInsideAnyWard(p.x, p.z)) {
+        this.lockInspectorOnPlayer();
+      }
+    }
 
     // Limbus-style Skill Cut-In Banner + Director Camera Push + Letterbox Beat
     var isMajorCast = (sl.archetype === 'sword_arc' || sl.archetype === 'berserk_strike' || sl.archetype === 'emp_blast' || sl.archetype === 'rail_shot' || sl.archetype === 'seal_chain' || sl.archetype === 'overclock');
@@ -5606,7 +6709,8 @@
         p.sanity = Math.min(p.maxSanity, p.sanity + rb.sanBonus);
       }
       if (rb.slowBonusSec > 0 && ins && ins.alive && dist2D(p.x, p.z, ins.x, ins.z) <= Math.max(radius + 4.5, 9.5)) {
-        ins.chainTimer = Math.max(ins.chainTimer || 0, rb.slowBonusSec);
+        ins.chainTimer = Math.max(ins.chainTimer, rb.slowBonusSec);
+        ins.strongChainTimer = Math.max(ins.strongChainTimer, rb.slowBonusSec);
         if (activeResonance.affinityId === 'frost') {
           ins.stunTimer = Math.max(ins.stunTimer || 0, rb.slowBonusSec * 0.45);
         }
@@ -5670,63 +6774,19 @@
         playSfxSafe('sword_slash');
         this.emitSoundRipple(p.x, p.z, 46 * this.passives.noiseMult, 'skill');
 
-        // Check PERFECT PARRY during Inspector red lunge or close shear cleave telegraph!
-        var dIns = dist2D(p.x, p.z, ins.x, ins.z);
-        var parryableWindow = (ins.lungeWindup > 0 || ins.lungeTelegraph > 0 || ins.lungeActive > 0 || ins.cleaveTelegraph > 0);
-        if (ins.alive && parryableWindow && dIns <= arcRange + 1.2) {
-          ins.lungeTelegraph = 0;
-          ins.lungeWindup = 0;
-          ins.lungeActive = 0;
-          ins.cleaveTelegraph = 0;
-          ins.blinkTelegraph = 0;
-          ins.pendingWeakpoint = null;
-          ins.teleMesh.visible = false;
-          ins.teleFill.visible = false;
-          if (ins.cleaveMesh) ins.cleaveMesh.visible = false;
-          if (ins.teleParryGlint) ins.teleParryGlint.visible = false;
-          ins.stunTimer = Math.max(ins.stunTimer, 2.6);
-          ins.armorBrokenTimer = Math.max(ins.armorBrokenTimer || 0, BOSS_DEATH_EXAM_CONFIG.armorBreakDuration);
-          p.energy = Math.min(p.maxEnergy, p.energy + 25);
-          this.stats.parries += 1;
-          var parryDmg = Math.round(power * 1.9);
-          this.damageInspector(parryDmg, dir.x * 6.5, dir.z * 6.5, true, {
-            playerImpact: true,
-            hitStop: 0.08,
-            impactColor: 0xffe484,
-            ignoreRuleArmor: true
-          });
-          if (ins.alive) {
-            this.exposeInspectorWeakpoint('parry_shatter', 4.5);
-          }
-          this.hitStopTimer = 0.08;
-          this.parryFlashTimer = 0.24;
-          this.triggerImpactFrame(0.085);
-          p.combatPose = 'parry';
-          p.combatPoseTimer = 0.34;
-          this.triggerSkillCutIn('完美弹反 · ' + (sl.name || '宵练断势'), 'CLASH WIN // COUNTER EXECUTION', '#ffd86b');
-          this.triggerOnomatopoeia(ins.x, 2.2, ins.z, '鏗!', '#ffe484');
-          if (this.directorTimeline) {
-            this.directorTimeline.triggerBeat({ zoom: 0.56, holdSec: 0.52, letterbox: 0.082, chromatic: 0.78, inkEdge: 0.75 });
-          }
-          this.camFovPunch = -3.4;
-          this.addCameraShake(0.48, 0.34);
-          this.addCameraKick(dir.x * 0.62, dir.z * 0.62);
-          this.spawnImpactStar(ins.x, 1.45, ins.z, 0xffe484, 3.2, 0.36);
-          this.spawnShockRing(ins.x, ins.z, 5.2, 0xffe484, 0.50);
-          this.spawnShockRing(ins.x, ins.z, 2.8, 0xffffff, 0.28);
-          this.spawnSparkBurst(ins.x, 1.35, ins.z, 0xffe07d, 26);
-          playSfxSafe('parry_clang');
-          this.spawnFloatingText(ins.x, 3.0, ins.z, '✦ 完美弹反 · 规则破甲! ' + (sl.name || '宵练断势'), '#ffd86b', 'parry');
-          this.emitRadio({
-            type: 'spark',
-            speaker: '系统校验',
-            text: '【完美弹反 · 弱点暴露】你以「' + (sl.name || '宵练剑弧') + '」截断了零号检票员的处决攻势，震碎规则护甲并暴露胸口核心 4.5 秒，返还 25 点能量！'
-          });
-        } else if (ins.alive && this.isPointInArc(p.x, p.z, dir.x, dir.z, ins.x, ins.z, arcRange + ins.radius, 0.15)) {
+        this.hitMimicIllusions(function (mimic) {
+          return this.isPointInArc(p.x, p.z, dir.x, dir.z, mimic.x, mimic.z, arcRange, 0.15) &&
+            this.mapApi.hasLineOfSight(p.x, p.z, mimic.x, mimic.z);
+        });
+        this.hitAdditionalEnemiesInArc(p, dir, arcRange, 0.15, power, 5);
+        this.damageSubstationBoltInArc(p.x, p.z, dir.x, dir.z, arcRange, 0.15, power);
+        var parried = this.resolvePlayerParry(this.getInspectorParryTiming(), Math.round(power * 1.9));
+        if (!parried && ins.alive && this.isPointInArc(p.x, p.z, dir.x, dir.z, ins.x, ins.z, arcRange + ins.radius, 0.15)) {
           this.damageInspector(power, dir.x * 5.0, dir.z * 5.0, vfx.isHighTier, {
             playerImpact: true,
             hitStop: 0.055,
-            impactColor: colorHex
+            impactColor: colorHex,
+            severRuleTether: true
           });
           this.spawnImpactStar(ins.x, 1.35, ins.z, colorHex, 1.9, 0.24);
           this.addCameraShake(0.24, 0.18);
@@ -5779,6 +6839,16 @@
         this.camFovPunch = 2.0;
         playSfxSafe('rail_fire');
 
+        var bolt = SUBSTATION_BOLT;
+        if (this.substationDoorLocked && this.segmentCircleHit(p.x, p.z, endPt.x, endPt.z, bolt.x, bolt.z, bolt.radius)) {
+          this.damageSubstationBolt(Math.round(power * 1.35));
+        }
+        this.hitMimicIllusions(function (mimic) {
+          return this.segmentCircleHit(p.x, p.z, endPt.x, endPt.z, mimic.x, mimic.z, 0.55);
+        });
+        this.hitAdditionalEnemies(p.x, p.z, function (actor) {
+          return this.segmentCircleHit(p.x, p.z, endPt.x, endPt.z, actor.x, actor.z, actor.radius + 0.55);
+        }, Math.round(power * 1.35), 7.2);
         if (ins.alive && this.segmentCircleHit(p.x, p.z, endPt.x, endPt.z, ins.x, ins.z, ins.radius + 0.55)) {
           this.damageInspector(Math.round(power * 1.35), dir.x * 7.2, dir.z * 7.2, true, {
             playerImpact: true,
@@ -5792,7 +6862,14 @@
       }
 
       case 'blink_mark': {
-        if (!this.blinkBeacon) {
+        if (this.substationDoorLocked && this.mapApi.getZoneAt(p.x, p.z) === 'substation') {
+          this.releaseSubstationLock('空间折跃绕开门禁联锁');
+        }
+        if (escapingRail) {
+          this.climbRailLadder(railLadder);
+          if (this.blinkBeacon) this.removeBlinkBeacon();
+          sl.cooldownLeft = sl.cooldownMax;
+        } else if (!this.blinkBeacon) {
           this.placeBlinkBeacon(p.x, p.z, colorHex, vfx);
           playSfxSafe('ward_place');
           this.spawnFloatingText(p.x, 2.0, p.z, (sl.name || '空间锚点') + '已布设 (再按召回)', vfx.primaryColor || '#66e8ff');
@@ -5810,8 +6887,7 @@
             this.spawnAfterimage(lerp(ox, bx, frac), lerp(oz, bz, frac), 'player', p.facingLeft, ai % 2 === 0 ? colorHex : secHex, 0.46 - frac * 0.06, 'dash');
           }
           var safeBlink = this.mapApi.resolveCircleWallCollision(bx, bz, p.radius);
-          p.x = safeBlink.x;
-          p.z = safeBlink.z;
+          this.setPlayerPosition(safeBlink.x, safeBlink.z);
           this.playerTrailPrev = { x: p.x, z: p.z };
           this.playerTrailAccum = 0;
           p.invulnTimer = 0.55;
@@ -5885,7 +6961,11 @@
         this.spawnFloatingText(p.x, 2.2, p.z, '+30 HP / +20 SAN', vfx.primaryColor || '#4af2a1');
         for (var hi = 0; hi < this.squad.length; hi++) {
           var ally = this.squad[hi];
-          if (ally.alive && dist2D(p.x, p.z, ally.x, ally.z) <= hRad) {
+          if (ally.alive && dist2D(p.x, p.z, ally.x, ally.z) <= hRad && this.mapApi.hasLineOfSight(p.x, p.z, ally.x, ally.z)) {
+            if (ally.downed) {
+              this.reviveAlly(ally, 0.4, true);
+              continue;
+            }
             ally.hp = Math.min(ally.maxHp, ally.hp + 30);
             ally.sanity = Math.min(ally.maxSanity || 100, (ally.sanity != null ? ally.sanity : 100) + 20);
             this.spawnHealPillarVfx(ally.x, ally.z, 1.6, colorHex, secHex, vfx);
@@ -5923,9 +7003,23 @@
           : 10.5;
         var chainRange = Math.max(feelMin, radius);
         var dToBoss = dist2D(p.x, p.z, ins.x, ins.z);
-        if (ins.alive && dToBoss <= chainRange) {
+        if (this.hitMimicIllusions(function (mimic) {
+          return this.isPointInArc(p.x, p.z, dir.x, dir.z, mimic.x, mimic.z, chainRange, 0.8) &&
+            this.mapApi.hasLineOfSight(p.x, p.z, mimic.x, mimic.z);
+        })) {
+          sl.cooldownLeft = sl.cooldownMax;
+          break;
+        }
+        this.hitAdditionalEnemiesInArc(p, dir, chainRange, 0.15, Math.round(power * 0.75), 3.2, { fragment: true, stun: 2.3 });
+        if (ins.alive && dToBoss <= chainRange && this.mapApi.hasLineOfSight(p.x, p.z, ins.x, ins.z)) {
+          this.triggerInstitutionalParadox();
+          if (!ins.alive) {
+            sl.cooldownLeft = sl.cooldownMax;
+            break;
+          }
           var sealAdd = 24 + (activeResonance && activeResonance.bonuses ? (activeResonance.bonuses.sealBonusPct || 0) : 0);
           ins.chainTimer = Math.max(ins.chainTimer, Math.max(5.0, duration));
+          ins.strongChainTimer = Math.max(ins.strongChainTimer, Math.max(5.0, duration));
           ins.armorBrokenTimer = Math.max(ins.armorBrokenTimer || 0, 4.2);
           ins.sealedPct = Math.min(100, ins.sealedPct + sealAdd);
           this.spawnSealChainsVfx(p.x, p.z, ins.x, ins.z, colorHex, vfx);
@@ -6013,7 +7107,7 @@
 
       case 'berserk_strike': {
         var dashDist = 4.2;
-        p.dashTimer = 0.16;
+        p.dashTimer = this.round4Active ? 0 : 0.16;
         p.dashVx = dir.x * (dashDist / 0.16);
         p.dashVz = dir.z * (dashDist / 0.16);
         p.dashColor = colorHex;
@@ -6038,6 +7132,14 @@
               self.addCameraShake(0.46, 0.30);
               self.emitSoundRipple(p.x, p.z, 72 * self.passives.noiseMult, 'skill');
               playSfxSafe('fusion');
+              self.hitMimicIllusions(function (mimic) {
+                return dist2D(p.x, p.z, mimic.x, mimic.z) <= slamRad &&
+                  this.mapApi.hasLineOfSight(p.x, p.z, mimic.x, mimic.z);
+              });
+              self.hitAdditionalEnemiesInRadius(p.x, p.z, slamRad, slamDmg, 6.8, { stun: 1 });
+              var lock = SUBSTATION_BOLT;
+              if (dist2D(p.x, p.z, lock.x, lock.z) <= slamRad + lock.radius &&
+                  self.mapApi.hasLineOfSight(p.x, p.z, lock.x, lock.z)) self.damageSubstationBolt(slamDmg);
               if (ins.alive && dist2D(p.x, p.z, ins.x, ins.z) <= slamRad + ins.radius) {
                 var bx = ins.x - p.x;
                 var bz = ins.z - p.z;
@@ -6062,6 +7164,11 @@
         // Safe fallback slash
         this.spawnSlashArc(p.x, p.z, dir.angle, 3.6, colorHex, 0.28, true, vfx);
         playSfxSafe('sword_slash');
+        this.hitMimicIllusions(function (mimic) {
+          return this.isPointInArc(p.x, p.z, dir.x, dir.z, mimic.x, mimic.z, 3.6, 0.35) &&
+            this.mapApi.hasLineOfSight(p.x, p.z, mimic.x, mimic.z);
+        });
+        this.hitAdditionalEnemiesInArc(p, dir, 3.6, 0.35, power, 3.5);
         if (ins.alive && dist2D(p.x, p.z, ins.x, ins.z) <= 4.0) {
           this.damageInspector(power, dir.x * 3.5, dir.z * 3.5, false, {
             playerImpact: true,
@@ -6074,6 +7181,13 @@
       }
     }
 
+    if (sl.discounted && (sl.castCount >= 6 || (p.sanity < 35 && Math.random() < 0.35))) {
+      p.hp = Math.max(1, p.hp - 8);
+      p.sanity = Math.max(0, p.sanity - 6);
+      this.stats.misfires++;
+      this.emitSoundRipple(p.x, p.z, 55, 'misfire');
+      this.spawnFloatingText(p.x, 2.6, p.z, '劣质走火反噬!', '#ff8866');
+    }
     return true;
   };
 
@@ -6143,7 +7257,7 @@
 
   EngineSession.prototype.enforceWardBlockOnInspector = function () {
     var ins = this.inspector;
-    if (!ins || !ins.alive) return false;
+    if (!ins || !ins.alive || ins.inRailTrench) return false;
     var blocked = false;
     for (var i = 0; i < this.wards.length; i++) {
       var w = this.wards[i];
@@ -6208,7 +7322,6 @@
   };
 
   EngineSession.prototype.updateDrones = function (simDt) {
-    var ins = this.inspector;
     for (var i = this.drones.length - 1; i >= 0; i--) {
       var dr = this.drones[i];
       dr.ttl -= simDt;
@@ -6216,35 +7329,35 @@
       dr.recoil = Math.max(0, (dr.recoil || 0) - simDt * 5.0);
       dr.group.position.y = 1.38 + Math.sin(this.elapsedReal * 4.5 + i) * 0.14 + dr.recoil * 0.10;
       if (dr.ring) dr.ring.rotation.z += simDt * 2.8;
-      if (ins.alive) {
-        dr.group.rotation.y = Math.atan2(ins.x - dr.x, ins.z - dr.z);
+      var target = this.findEncounterTarget(dr.x, dr.z, 13.5);
+      if (target) {
+        dr.group.rotation.y = Math.atan2(target.x - dr.x, target.z - dr.z);
       } else {
         dr.group.rotation.y += simDt * 1.2;
       }
 
-      if (dr.fireCd <= 0 && ins.alive) {
-        var d = dist2D(dr.x, dr.z, ins.x, ins.z);
-        if (d <= 13.5 && this.mapApi.hasLineOfSight(dr.x, dr.z, ins.x, ins.z)) {
-          dr.fireCd = 0.85;
-          dr.recoil = 1.0;
-          var dx = (ins.x - dr.x) / Math.max(0.01, d);
-          var dz = (ins.z - dr.z) / Math.max(0.01, d);
-          this.spawnSparkBurst(dr.x + dx * 0.35, 1.38, dr.z + dz * 0.35, dr.secHex || 0x58f5c8, 6);
-          this.spawnProjectile({
-            owner: 'drone',
-            x: dr.x,
-            z: dr.z,
-            vx: dx * 19,
-            vz: dz * 19,
-            damage: Math.round(9 * this.passives.damageMult),
-            knockback: 1.0,
-            color: dr.colorHex || 0x58f5c8,
-            secondaryColor: dr.secHex || 0xffffff,
-            radius: 0.22,
-            ttl: 0.9
-          });
-          playSfxSafe('ui_click');
-        }
+      if (dr.fireCd <= 0 && target) {
+        var d = dist2D(dr.x, dr.z, target.x, target.z);
+        dr.fireCd = 0.85;
+        dr.recoil = 1.0;
+        var dx = (target.x - dr.x) / Math.max(0.01, d);
+        var dz = (target.z - dr.z) / Math.max(0.01, d);
+        this.spawnSparkBurst(dr.x + dx * 0.35, 1.38, dr.z + dz * 0.35, dr.secHex || 0x58f5c8, 6);
+        this.spawnProjectile({
+          owner: 'drone',
+          x: dr.x,
+          z: dr.z,
+          vx: dx * 19,
+          vz: dz * 19,
+          damage: Math.round(9 * this.passives.damageMult),
+          knockback: 1.0,
+          color: dr.colorHex || 0x58f5c8,
+          secondaryColor: dr.secHex || 0xffffff,
+          radius: 0.22,
+          ttl: 0.9
+        });
+        this.emitSoundRipple(dr.x, dr.z, 34, 'npc_attack');
+        playSfxSafe('ui_click');
       }
 
       if (dr.ttl <= 0) {
@@ -6683,7 +7796,6 @@
   };
 
   EngineSession.prototype.updateProjectiles = function (simDt) {
-    var ins = this.inspector;
     for (var i = this.projectiles.length - 1; i >= 0; i--) {
       var pr = this.projectiles[i];
       var remove = false;
@@ -6713,12 +7825,21 @@
         }
       } else {
         pr.ttl -= simDt;
+        var previousX = pr.x;
+        var previousZ = pr.z;
         pr.x += pr.vx * simDt;
         pr.z += pr.vz * simDt;
         pr.mesh.position.set(pr.x, 1.05, pr.z);
 
-        // Wall hit check
-        if (!this.mapApi.isWalkable(pr.x, pr.z)) {
+        // The live bolt sits on an existing waist-high cover tile.
+        var bolt = SUBSTATION_BOLT;
+        var hitsBolt = pr.owner === 'player' && this.substationDoorLocked &&
+          this.segmentCircleHit(previousX, previousZ, pr.x, pr.z, bolt.x, bolt.z, bolt.radius) &&
+          this.mapApi.hasLineOfSight(previousX, previousZ, bolt.x, bolt.z);
+        if (hitsBolt) {
+          this.damageSubstationBolt(Math.max(1, pr.damage));
+          remove = true;
+        } else if (!this.mapApi.isWalkable(pr.x, pr.z)) {
           this.spawnSparkBurst(pr.x, 1.0, pr.z, pr.color, 7);
           remove = true;
         } else {
@@ -6738,15 +7859,25 @@
             var pvLen = Math.max(0.01, Math.sqrt(pr.vx * pr.vx + pr.vz * pr.vz));
             this.damageDestructibleCover(hitCov, Math.max(20, pr.damage || 22), pr.vx / pvLen, pr.vz / pvLen, 'projectile');
             remove = true;
-          } else if (ins.alive && dist2D(pr.x, pr.z, ins.x, ins.z) <= ins.radius + pr.radius + 0.22) {
-            var vLen = Math.max(0.01, Math.sqrt(pr.vx * pr.vx + pr.vz * pr.vz));
-            this.damageInspector(pr.damage, (pr.vx / vLen) * pr.knockback, (pr.vz / vLen) * pr.knockback, false, {
-              impactColor: pr.color
+          } else if (pr.owner === 'player' && this.hitMimicIllusions(function (mimic) {
+            return dist2D(pr.x, pr.z, mimic.x, mimic.z) <= 0.55 + pr.radius;
+          })) {
+            remove = true;
+          } else {
+            var travel = dist2D(previousX, previousZ, pr.x, pr.z);
+            var target = this.findEncounterTarget(previousX, previousZ, travel + 1.5, function (actor) {
+              return this.segmentCircleHit(previousX, previousZ, pr.x, pr.z, actor.x, actor.z, actor.radius + pr.radius + 0.22);
             });
-            this.spawnSparkBurst(pr.x, 1.1, pr.z, pr.secondaryColor || pr.color, 10);
-            remove = true;
-          } else if (pr.ttl <= 0) {
-            remove = true;
+            if (target) {
+              var vLen = Math.hypot(pr.vx, pr.vz) || 1;
+              this.damageEncounterTarget(target, pr.damage, pr.vx / vLen * pr.knockback, pr.vz / vLen * pr.knockback, {
+                impactColor: pr.color,
+                playerAttack: pr.owner === 'player',
+                sourceActor: this.squadById[pr.owner]
+              });
+              this.spawnSparkBurst(pr.x, 1.1, pr.z, pr.secondaryColor || pr.color, 10);
+              remove = true;
+            } else if (pr.ttl <= 0) remove = true;
           }
         }
       }
@@ -6775,10 +7906,19 @@
     this.empSparkAccum = 0;
     this.glitchAmount = Math.max(this.glitchAmount, 0.5);
     playSfxSafe('emp_boom');
+    this.applyEmpToConsoles(x, z, radius);
+    this.hitMimicIllusions(function (mimic) {
+      return dist2D(x, z, mimic.x, mimic.z) <= radius && this.mapApi.hasLineOfSight(x, z, mimic.x, mimic.z);
+    });
+
+    this.hitAdditionalEnemiesInRadius(x, z, radius, power, 5.6, { fragment: true, stun: stunSec });
 
     // Stun Inspector if in radius + snap direct lightning arc onto Inspector & shatter Rule Armor!
     var ins = this.inspector;
-    if (ins.alive && dist2D(x, z, ins.x, ins.z) <= radius + ins.radius) {
+    var bossInBlast = ins.alive && dist2D(x, z, ins.x, ins.z) <= radius + ins.radius &&
+      this.mapApi.hasLineOfSight(x, z, ins.x, ins.z);
+    if (bossInBlast) this.triggerInstitutionalParadox();
+    if (bossInBlast && ins.alive) {
       var effectiveStun = (ins.stunImmuneTimer || 0) > 0 ? Math.min(1.2, stunSec * 0.4) : stunSec;
       ins.stunTimer = Math.max(ins.stunTimer, effectiveStun);
       ins.armorBrokenTimer = Math.max(ins.armorBrokenTimer || 0, BOSS_DEATH_EXAM_CONFIG.armorBreakDuration);
@@ -6837,11 +7977,314 @@
   // ---------------------------------------------------------------------------
   // Interactables & Track Override Logic (`E` / triggerInteract)
   // ---------------------------------------------------------------------------
+  EngineSession.prototype.canBoardRound2 = function () {
+    return this.currentRound < 4 && this.trainInStation && this.whistleCount === 2 && !this.whistle2Departed && !this.round3StayChosen &&
+      this.roundsCompleted.indexOf(2) !== -1;
+  };
+
+  EngineSession.prototype.isReturnVortexPoint = function (it) {
+    return this.returnVortexOpen && this.returnVortexTimer > 0 &&
+      (it.type === 'exit' || (it.type === 'train_door' && this.overridePct >= 100));
+  };
+
+  EngineSession.prototype.getLegalExtractionOption = function () {
+    var p = this.player;
+    if (this.ended || this.round4Active || p.inRailTrench) return null;
+    var canBoard = this.canBoardRound2();
+    var vortex = null;
+    var door = null;
+    var vortexDist = Infinity;
+    var doorDist = Infinity;
+    for (var i = 0; i < this.interactables.length; i++) {
+      var it = this.interactables[i];
+      var isVortex = this.isReturnVortexPoint(it);
+      if (!isVortex && !(canBoard && it.type === 'train_door')) continue;
+      var dist = dist2D(p.x, p.z, it.x, it.z);
+      if (dist > INTERACT_RANGE || !this.mapApi.hasLineOfSight(p.x, p.z, it.x, it.z)) continue;
+      if (isVortex && dist < vortexDist) {
+        vortex = it;
+        vortexDist = dist;
+      } else if (!isVortex && dist < doorDist) {
+        door = it;
+        doorDist = dist;
+      }
+    }
+    if (vortex) return {
+      mode: 'return_vortex',
+      ending: this.overridePct >= 100 ? 'perfect_override' :
+        ((this.stats.inspectorSealed || this.inspector.sealedPct >= 100) ? 'sealed_inspector' : 'kill_inspector'),
+      targetId: vortex.id,
+      prompt: '确认踏入血色白光，结算前三轮死考？'
+    };
+    if (door) return {
+      mode: 'round2_train', ending: 'round2_rule_clear', targetId: door.id,
+      prompt: '确认持合规凭据登车，结算第二轮死考？'
+    };
+    return null;
+  };
+
+  EngineSession.prototype.confirmExtraction = function (allowAbandon) {
+    var opt = this.getLegalExtractionOption();
+    if (opt) {
+      if (opt.mode === 'return_vortex') {
+        this.returnVortexOpen = false;
+        this.returnVortexTimer = 0;
+        this.stats.witnessedAlienSilhouette = true;
+        playSfxSafe('fusion');
+      }
+      this.finishExam(opt.ending);
+      return { ok: true, ending: opt.ending };
+    }
+    if (allowAbandon && !this.ended && !this.round4Active) {
+      this.finishExam('abandoned_wipeout');
+      return { ok: true, ending: 'abandoned_wipeout' };
+    }
+    return { ok: false };
+  };
+
+  EngineSession.prototype.startRound4AlienPurge = function () {
+    if (this.ended || this.round4Active || !this.returnVortexOpen) return false;
+    this.round4ForcedStay = true;
+    this.returnVortexOpen = false;
+    this.returnVortexTimer = 0;
+    this.round4Active = true;
+    this.currentRound = 4;
+    this.slowMo = false;
+    this.player.dashTimer = 0;
+    this.activeChannelConsole = null;
+    if (INFINITY.Engine && typeof INFINITY.Engine.commitPendingExamDefeat === 'function') {
+      INFINITY.Engine.commitPendingExamDefeat('fourth_round_annihilation', this.getExamStageStats());
+    }
+
+    var THREE = this.THREE;
+    var p = this.player;
+    var offX = p.x > 202.0 ? -2.2 : 1.6;
+    var offZ = p.z > 130.0 ? -2.6 : 2.6;
+    var spawnSpot = this.mapApi && typeof this.mapApi.resolveCircleWallCollision === 'function'
+      ? this.mapApi.resolveCircleWallCollision(p.x + offX, p.z + offZ, 0.78)
+      : { x: 202.5, z: 74.5 };
+    var vis = this.createActorVisual('inspector', ACTOR_DIMENSIONS.inspector.width, ACTOR_DIMENSIONS.inspector.height, '#ffd25a', true);
+    vis.group.position.set(spawnSpot.x, 0, spawnSpot.z);
+    vis.group.scale.setScalar(1.32);
+    vis.mat.color.setHex(0xffd25a);
+    var alienLight = new THREE.PointLight(0xffd25a, 2.8, 12.0, 1.5);
+    alienLight.position.set(0, 2.55, 0.35);
+    vis.group.add(alienLight);
+    var auraGeo = this.trackGeo(new THREE.RingGeometry(1.35, 2.05, 8));
+    auraGeo.rotateX(-Math.PI / 2);
+    var auraMat = this.trackMat(new THREE.MeshBasicMaterial({
+      color: 0xffd25a, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide
+    }));
+    var aura = new THREE.Mesh(auraGeo, auraMat);
+    aura.position.y = 0.13;
+    vis.group.add(aura);
+    this.alienExecutioner = {
+      id: 'alien_executioner', spriteId: 'inspector', name: '碎星巡游者先遣官', x: spawnSpot.x, z: spawnSpot.z,
+      facingLeft: p.x < spawnSpot.x,
+      radius: 0.78, alive: true, hp: 1, maxHp: 1, animFrame: 'idle', animTimer: 0, actionTimer: 0,
+      hitFlash: 0, vx: 0, vz: 0, elapsed: 0, beats: 0, immune: true, aura: aura, light: alienLight, vis: vis
+    };
+    this.attachActorRig(this.alienExecutioner, true, null, 0xffd25a);
+    this.createWorldTag('alien_executioner', '三阶异族 · 碎星巡游者', '#ffd25a', true);
+    this.triggerSkillCutIn('第四轮 · 异族死考', '碎星巡游者降临', '#ffd25a', 'boss');
+    this.emitRadio({ type: 'system', text: '【CN-00004】回归通道关闭。检测到10G重力与三阶异族，碎星斩将在5.5秒内落下。' });
+    this.spawnShockRing(spawnSpot.x, spawnSpot.z, 9, 0xffd25a, 1.25);
+    playSfxSafe('alert');
+    return true;
+  };
+
+  EngineSession.prototype.updateAlienPurge = function (realDt) {
+    var alien = this.alienExecutioner;
+    var p = this.player;
+    alien.elapsed += realDt;
+    alien.actionTimer = Math.max(0, alien.actionTimer - realDt);
+    alien.aura.rotation.y += realDt * 2.8;
+    alien.aura.material.opacity = 0.65 + Math.sin(alien.elapsed * 8) * 0.22;
+    if (alien.beats < 3 && alien.elapsed >= 1.25 + alien.beats * 1.35) {
+      alien.beats++;
+      alien.actionTimer = 0.40;
+      // Distort the distance to the player on the final warning, keeping the model on a walkable tile.
+      if (alien.beats === 3) this.closeAlienDistance(alien);
+      this.spawnShockRing(p.x, p.z, 3.5 + alien.beats * 1.65, 0xffd25a, 0.65);
+      this.spawnSlashArc(alien.x, alien.z, Math.atan2(p.z - alien.z, p.x - alien.x), 6 + alien.beats, 0xffd25a, 0.4, true);
+      this.addCameraShake(0.28 + alien.beats * 0.09, 0.35);
+      playSfxSafe('rail_fire');
+    }
+    if (!alien.executing && alien.elapsed >= 5.05) {
+      alien.executing = true;
+      alien.actionTimer = 0.45;
+      this.spawnLaserBeam(alien.x, alien.z, p.x, p.z, 0xffd25a, 0.55);
+      this.spawnFloatingText(p.x, 2.9, p.z, '【暗金碎星斩】', '#ffd25a', 'parry');
+      this.addCameraShake(0.68, 0.45);
+    }
+    this.updateActorSprite(alien, realDt, false);
+    if (alien.elapsed >= ALIEN_PURGE_DURATION) {
+      this.emitRadio({ type: 'system', text: '【暗金碎星斩】母轨清场执行。' });
+      p.hp = 0;
+      this.finishExam('fourth_round_annihilation');
+    }
+  };
+
+  EngineSession.prototype.closeAlienDistance = function (alien) {
+    var p = this.player;
+    if (dist2D(alien.x, alien.z, p.x, p.z) <= 9) return;
+    for (var i = 0; i < 8; i++) {
+      var angle = i * Math.PI / 4;
+      var x = p.x + Math.cos(angle) * 5;
+      var z = p.z + Math.sin(angle) * 5;
+      var spot = this.mapApi.resolveCircleWallCollision(x, z, alien.radius);
+      if (!this.mapApi.isWalkable(spot.x, spot.z) || !this.mapApi.hasLineOfSight(p.x, p.z, spot.x, spot.z)) continue;
+      alien.x = spot.x;
+      alien.z = spot.z;
+      if (alien.vis && alien.vis.group) alien.vis.group.position.set(alien.x, 0, alien.z);
+      return;
+    }
+  };
+
+  EngineSession.prototype.canTriggerParadox = function () {
+    return !this.round4Active && !this.ended && !!this.inspector && this.inspector.alive && !this.inspector.paradoxShattered &&
+      this.discoveredClueIds.indexOf('clue_loop_timetable') !== -1 &&
+      this.discoveredClueIds.indexOf('clue_ticket_stub') !== -1;
+  };
+
+  EngineSession.prototype.canQuestionInspector = function (nearby) {
+    var p = this.player;
+    var ins = this.inspector;
+    if (!this.canTriggerParadox() || p.inRailTrench || this.activeChannelConsole) return false;
+    var distance = dist2D(p.x, p.z, ins.x, ins.z);
+    if (nearby && (nearby.type === 'console' || nearby.type === 'exit') &&
+        dist2D(p.x, p.z, nearby.x, nearby.z) <= distance) return false;
+    return distance <= 6.5 && this.mapApi.hasLineOfSight(p.x, p.z, ins.x, ins.z);
+  };
+
+  EngineSession.prototype.canRadioQuestionInspector = function () {
+    var p = this.player;
+    var ins = this.inspector;
+    return this.canTriggerParadox() && !p.inRailTrench && (ins.state === 'HUNT' ||
+      (dist2D(p.x, p.z, ins.x, ins.z) <= 18 && this.mapApi.hasLineOfSight(p.x, p.z, ins.x, ins.z)));
+  };
+
+  EngineSession.prototype.cancelInspectorWindups = function () {
+    var ins = this.inspector;
+    ins.lungeTelegraph = ins.lungeWindup = ins.lungeActive = 0;
+    ins.cleaveTelegraph = ins.gazeTelegraph = ins.blinkTelegraph = ins.slamTelegraph = 0;
+    ins.pendingWeakpoint = null;
+    ['teleMesh', 'teleFill', 'teleParryGlint', 'cleaveMesh', 'gazeBeam', 'slamRing'].forEach(function (key) {
+      if (ins[key]) ins[key].visible = false;
+    });
+  };
+
+  EngineSession.prototype.triggerInstitutionalParadox = function () {
+    if (this.ended || !this.canTriggerParadox()) return false;
+    var ins = this.inspector;
+    ins.paradoxShattered = true;
+    this.stats.paradoxShattered = true;
+    this.cancelInspectorWindups();
+    ins.stunTimer = Math.max(ins.stunTimer, 2.8);
+    ins.sealedPct = Math.min(100, ins.sealedPct + 25);
+    this.exposeInspectorWeakpoint('parry_shatter', 4.5);
+    ins.weakpointGaugeAwarded = true;
+    if (!this.stats.limitBreakUsed) this.player.limitGauge = Math.min(100, this.player.limitGauge + 30);
+    this.damageInspector(Math.round(ins.maxHp * 0.15), 0, 0, false, {
+      ignoreRuleArmor: true, skipWeakpoint: true, impactColor: 0xffde82
+    });
+    this.triggerSkillCutIn('制度悖论 · 护壳崩裂', '停摆时刻表 × 残缺钢印票根', '#ffd86b');
+    this.emitRadio({ type: 'system', text: '【制度悖论击碎】1999年后列车无终点站，检票员无权以终点站制度处决考生。' });
+    this.recordMissionEvent('branch', '击碎制度悖论', '停摆时刻表与残缺钢印票根共同推翻检票制度。', { branchId: 'inspector_hunt' });
+    return true;
+  };
+
+  EngineSession.prototype.findNearbyDownedAlly = function () {
+    var p = this.player;
+    return this.squad.find(function (ally) {
+      return ally.alive && ally.downed && dist2D(p.x, p.z, ally.x, ally.z) <= RESCUE_RANGE &&
+        this.mapApi.hasLineOfSight(p.x, p.z, ally.x, ally.z);
+    }, this);
+  };
+
+  EngineSession.prototype.reviveAlly = function (ally, fraction, byPlayer) {
+    if (!ally || !ally.alive || !ally.downed) return false;
+    ally.downed = false;
+    ally.bleedoutTimer = 0;
+    ally.hp = Math.round(ally.maxHp * (fraction || 0.45));
+    ally.invulnTimer = 2;
+    ally.hitFlash = 0;
+    ally.repathTimer = 0;
+    ally.vis.baseRingMat.color.setHex(hexToInt(ally.accentColor, 0x6fd8ea));
+    ally.vis.baseRingMat.opacity = 0.20;
+    ally.vis.baseRing.scale.set(1, 1, 1);
+    this.stats.alliesRevived++;
+    if (byPlayer && !this.stats.limitBreakUsed) this.player.limitGauge = Math.min(100, this.player.limitGauge + 35);
+    this.spawnHealPillarVfx(ally.x, ally.z, 1.6, 0x4af2a1, 0xffffff);
+    this.emitRadio({ type: 'system', text: '【队友复苏】' + ally.name + '恢复生命体征。' });
+    return true;
+  };
+
+  EngineSession.prototype.updateDownedAlly = function (ally, simDt) {
+    ally.bleedoutTimer = Math.max(0, ally.bleedoutTimer - simDt);
+    if (ally.bleedoutTimer <= 1e-8) {
+      ally.bleedoutTimer = 0;
+      ally.alive = false;
+      ally.downed = false;
+      ally.vis.group.visible = false;
+      this.stats.squadDeaths++;
+      this.setBranchState('squad_tactics', 'warning', ally.name + '救援窗口耗尽，生命体征归零。', 100);
+      this.recordMissionEvent('warning', '队友死亡 · ' + ally.name, '35秒救援窗口已耗尽。', { branchId: 'squad_tactics' });
+      this.emitRadio({ type: 'system', text: '【生命体征归零】' + ally.name + '已错过救援窗口。' });
+      return;
+    }
+    this.updateActorSprite(ally, simDt, false);
+    var pulse = 0.5 + Math.sin(this.elapsedReal * 7) * 0.2;
+    ally.vis.baseRingMat.color.setHex(0xffad43);
+    ally.vis.baseRingMat.opacity = pulse;
+    var ringScale = 2.35 + pulse * 0.55;
+    ally.vis.baseRing.scale.set(ringScale, 1, ringScale);
+    ally.vis.group.visible = this.canSeeWorldPoint(ally.x, ally.z);
+  };
+
+  EngineSession.prototype.getNearbyExamInteraction = function () {
+    var p = this.player;
+    var extraction = this.getLegalExtractionOption();
+    if (extraction) return this.interactablesById[extraction.targetId];
+    var it = this.nearbyInteractable;
+    var inTrench = !!p.inRailTrench;
+    if (it && (dist2D(p.x, p.z, it.x, it.z) > (it.type === 'rail_ladder' ? RAIL_CLIMB_RANGE : INTERACT_RANGE) ||
+        !this.mapApi.hasLineOfSight(p.x, p.z, it.x, it.z) || (inTrench !== (it.type === 'rail_ladder')))) it = null;
+    if (inTrench || this.round4Active) return it;
+    var ally = this.findNearbyDownedAlly();
+    if (ally) return {
+      id: 'rescue_' + ally.id, type: 'rescue', x: ally.x, z: ally.z, ally: ally, progress: 0,
+      label: '救援濒死队友 · ' + ally.name + ' (' + Math.ceil(ally.bleedoutTimer) + 's)'
+    };
+    if (this.isNearSubstationBolt()) return {
+      id: 'substation_lock_bolt', type: 'substation_bolt', x: SUBSTATION_BOLT.x, z: SUBSTATION_BOLT.z,
+      label: '破拆高压电磁门闩', progress: 100 * (1 - this.substationBoltHp / 65)
+    };
+    if (it && it.type === 'console' && it.id === 'int_console_substation' && this.substationDoorLocked) return it;
+    if (this.canQuestionInspector(it)) return {
+      id: 'institutional_paradox', type: 'paradox', x: this.inspector.x, z: this.inspector.z, label: '质询制度悖论', progress: 0
+    };
+    var shenyan = this.squadById.shenyan;
+    if (this.canAcceptShenYanTicket() && (!it || dist2D(p.x, p.z, shenyan.x, shenyan.z) < dist2D(p.x, p.z, it.x, it.z))) {
+      return { id: 'shenyan_ticket', type: 'shenyan_ticket', x: shenyan.x, z: shenyan.z, label: '听取沈砚建议 · 接过旧车票', progress: 0 };
+    }
+    return it;
+  };
+
+  EngineSession.prototype.canAcceptShenYanTicket = function () {
+    var shenyan = this.squadById.shenyan;
+    var p = this.player;
+    return !this.shenyanExposed && !this.shenyanBetrayalTriggered && !this.shenyanOfferAccepted &&
+      !this.hasRedStampPass && !this.hasForgedTicket && isPresentNpc(shenyan) && dist2D(p.x, p.z, shenyan.x, shenyan.z) <= 4.2 &&
+      this.mapApi.hasLineOfSight(p.x, p.z, shenyan.x, shenyan.z);
+  };
+
   EngineSession.prototype.updateInteractables = function (simDt) {
     var p = this.player;
     var best = null;
-    var bestDist = INTERACT_RANGE;
-    var exitUnlocked = (this.overridePct >= 100 || !this.inspector.alive);
+    var bestDist = Infinity;
+    var inTrench = this.isPlayerInTrench();
+    var exitUnlocked = this.returnVortexOpen;
 
     var COL_PENDING  = semanticInt('interactInt', 0x5ce8c8);  // #5ce8c8 cyan
     var COL_ACTIVE   = semanticInt('parryGoldInt', 0xffd86b); // #ffd86b gold (in-progress)
@@ -6881,21 +8324,34 @@
       } else if (it.type === 'console') {
         it.ring.rotation.z += simDt * (it.done ? 0.5 : 1.5);
         var inProg = !it.done && ((it.progress || 0) > 0 || this.activeChannelConsole === it);
-        statusHex = it.done ? COL_DONE : (inProg ? COL_ACTIVE : COL_PENDING);
+        var consoleLocked = !it.done && !this.isConsoleUnlocked(it);
+        statusHex = it.done ? COL_DONE : (consoleLocked ? 0xee435a : (inProg ? COL_ACTIVE : COL_PENDING));
         pulseSpeed = inProg ? 3.2 : 1.8;
         it.ringMat.color.setHex(statusHex);
         it.ringMat.opacity = (it.done ? 0.20 : (inProg ? 0.56 : 0.34)) * Math.max(0.28, prox);
         if (it.beaconMat) it.beaconMat.color.setHex(statusHex);
       } else if (it.type === 'exit') {
         it.ring.rotation.z += simDt * (exitUnlocked ? 2.4 : 0.7);
-        statusHex = exitUnlocked ? COL_EXIT_RDY : (this.trainInStation ? COL_ACTIVE : COL_WARNING);
+        statusHex = exitUnlocked ? 0xff3154 : COL_WARNING;
         pulseSpeed = exitUnlocked ? 2.8 : 1.2;
         it.ringMat.color.setHex(statusHex);
         it.ringMat.opacity = exitUnlocked ? (0.54 + Math.sin(this.elapsedReal * 6) * 0.14) : 0.28;
         if (it.mat && it.mat.color) {
-          it.mat.color.setHex(statusHex);
+          it.mat.color.setHex(exitUnlocked ? COL_EXIT_RDY : statusHex);
           it.mat.opacity = exitUnlocked ? (0.56 + Math.sin(this.elapsedReal * 4) * 0.12) : 0.30;
         }
+      } else if (it.type === 'train_door' || it.type === 'afc_gate' || it.type === 'stamp_issuer' || it.type === 'rail_ladder') {
+        var ready = (it.type === 'train_door' && this.trainInStation) || it.done;
+        var vortexHere = this.isReturnVortexPoint(it);
+        statusHex = it.type === 'stamp_issuer' ? 0xc2364b : (it.type === 'rail_ladder' ? 0xeec434 : COL_WARNING);
+        if (ready) statusHex = COL_DONE;
+        if (vortexHere) statusHex = 0xff3154;
+        var pulsing = it.type === 'train_door' && (this.trainInStation || vortexHere);
+        pulseSpeed = pulsing ? 4 : 1;
+        it.ringMat.color.setHex(statusHex);
+        it.ringMat.opacity = pulsing ? 0.48 + Math.sin(this.elapsedReal * 7) * 0.19 : 0.38 * prox;
+        if (it.beaconMat) it.beaconMat.color.setHex(statusHex);
+        else if (it.mat && it.mat.color) it.mat.color.setHex(statusHex);
       } else if (it.type === 'destructible_cover') {
         it.ring.rotation.z += simDt * (it.destroyed ? 0.35 : 0.9);
         if (it.hitShake > 0) {
@@ -6951,12 +8407,12 @@
         }
       }
 
-      var rangeLim = it.type === 'destructible_cover' ? (bestDist + 0.35) : bestDist;
-      if (d <= rangeLim) {
-        if (it.type === 'exit' || !it.done) {
-          bestDist = Math.min(bestDist, d);
-          best = it;
-        }
+      var rangeLim = it.type === 'rail_ladder' ? (inTrench ? RAIL_CLIMB_RANGE : 0) : INTERACT_RANGE;
+      if (inTrench && it.type !== 'rail_ladder') continue;
+      if (d <= rangeLim && d < bestDist && (!it.done || it.type === 'exit') &&
+          this.mapApi.hasLineOfSight(p.x, p.z, it.x, it.z)) {
+        bestDist = d;
+        best = it;
       }
     }
 
@@ -6965,23 +8421,318 @@
     // Auto-channeling active console while player stays within range
     if (this.activeChannelConsole) {
       var c = this.activeChannelConsole;
-      if (c.done || dist2D(p.x, p.z, c.x, c.z) > INTERACT_RANGE + 0.4) {
+      if (!this.isConsoleUnlocked(c) || dist2D(p.x, p.z, c.x, c.z) > INTERACT_RANGE + 0.4 ||
+          !this.mapApi.hasLineOfSight(p.x, p.z, c.x, c.z)) {
         this.activeChannelConsole = null;
       } else {
-        this.advanceConsole(c, 40 * simDt, 'player');
+        var channelRate = this.discoveredClueIds.indexOf(c.clueId) !== -1 ? 10 : 5.8;
+        this.advanceConsole(c, channelRate * simDt, 'player');
       }
     }
   };
 
-  EngineSession.prototype.advanceConsole = function (consoleObj, deltaPct, actorTag) {
-    if (!consoleObj || consoleObj.done) return;
-    if (actorTag === 'player' && this.player) {
-      this.player.channelTimer = 0.22;
-    } else if (actorTag && this.squadById && this.squadById[actorTag]) {
-      this.squadById[actorTag].channelTimer = 0.25;
+  EngineSession.prototype.isConsoleUnlocked = function (consoleObj) {
+    if (!consoleObj || consoleObj.done || this.round4Active || this.ended) return false;
+    if (consoleObj.id === 'int_console_substation') return !this.substationDoorLocked;
+    if (consoleObj.id !== 'int_console_dispatch') return false;
+    var substation = this.interactablesById.int_console_substation;
+    return !!(substation && substation.done);
+  };
+
+  EngineSession.prototype.reportConsoleInterlock = function (consoleObj) {
+    var text = '需先合上 Z-04 旧变电间 B相逆极闸刀!';
+    this.spawnFloatingText(consoleObj.x, 2.1, consoleObj.z, text, '#ffae5c');
+    this.emitRadio({ type: 'system', text: '【Z-03 联锁】' + text });
+  };
+
+  EngineSession.prototype.confirmRemoteConsoleLatch = function (npcId) {
+    if (this.ended || this.round4Active) return false;
+    for (var i = 0; i < this.interactables.length; i++) {
+      var c = this.interactables[i];
+      if (c.type !== 'console' || c.progress < MANUAL_LATCH_PCT || !this.isConsoleUnlocked(c)) continue;
+      var helper = this.squad.find(function (npc) {
+        return isPresentNpc(npc) && isFriendlyNpc(npc) && (!npcId || npc.id === npcId) &&
+          dist2D(c.x, c.z, npc.x, npc.z) <= RESCUE_RANGE && this.mapApi.hasLineOfSight(npc.x, npc.z, c.x, c.z);
+      }, this);
+      if (!helper) continue;
+      this.emitRadio({ type: 'dialogue', npcId: helper.id, speaker: helper.name, text: '收到，执行最后合闸。' });
+      return this.advanceConsole(c, 100 - c.progress, helper.id, true);
     }
+    return false;
+  };
+
+  EngineSession.prototype.interruptConsoleChannel = function () {
+    var c = this.activeChannelConsole;
+    if (!c) return;
+    c.progress = Math.max(c.manualLatchReady || c.progress >= MANUAL_LATCH_PCT ? MANUAL_LATCH_PCT : 0, c.progress - 8);
+    this.activeChannelConsole = null;
+    this.player.channelTimer = 0;
+    this.spawnFloatingText(this.player.x, 2.6, this.player.z, '受击 · 合闸中断', '#ff8866');
+  };
+
+  EngineSession.prototype.forceNearbyConsole = function () {
+    var p = this.player;
+    if (this.ended || this.round4Active || this.returnVortexOpen || p.inRailTrench) return false;
+    var c = this.interactables.find(function (it) {
+      return it.type === 'console' && !it.done && dist2D(p.x, p.z, it.x, it.z) <= INTERACT_RANGE &&
+        this.mapApi.hasLineOfSight(p.x, p.z, it.x, it.z);
+    }, this);
+    if (this.substationDoorLocked && (this.isNearSubstationBolt() || (c && c.id === 'int_console_substation'))) {
+      this.burnPlayerOnConsole(14, SUBSTATION_BOLT.x, SUBSTATION_BOLT.z);
+      this.releaseSubstationLock('肩撞冲开门闩');
+      return true;
+    }
+    if (!c) return false;
+    if (!this.isConsoleUnlocked(c)) {
+      this.reportConsoleInterlock(c);
+      return true;
+    }
+    this.activeChannelConsole = null;
+    this.burnPlayerOnConsole(22, c.x, c.z);
+    this.advanceConsole(c, 45, 'player');
+    return true;
+  };
+
+  EngineSession.prototype.burnPlayerOnConsole = function (amount, x, z) {
+    var p = this.player;
+    var before = p.hp;
+    p.hp = Math.max(1, p.hp - amount);
+    this.stats.damageTaken += before - p.hp;
+    p.hitFlash = Math.max(p.hitFlash, 0.26);
+    this.emitSoundRipple(x, z, 95, 'high_voltage');
+    this.spawnLightningBolt(x, 1.15, z, p.x, 1.5, p.z, 0xffbd79, 0.4, 8);
+    this.spawnSparkBurst(x, 1.0, z, 0xffbd79, 15);
+    this.spawnFloatingText(p.x, 2.25, p.z, '强行破闸 · -' + (before - p.hp) + ' HP', '#ff9264');
+  };
+
+  EngineSession.prototype.startSubstationLockIn = function () {
+    this.shenyanBetrayalTriggered = true;
+    this.substationDoorLocked = true;
+    this.substationBoltHp = 65;
+    this.activeChannelConsole = null;
+    this.player.channelTimer = 0;
+    var bolt = SUBSTATION_BOLT;
+    var THREE = this.THREE;
+    var group = new THREE.Group();
+    var frame = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(2.3, 0.24, 0.22)),
+      this.trackMat(new THREE.MeshBasicMaterial({ color: 0xb72038 })));
+    frame.position.y = 1.45;
+    var seal = new THREE.Mesh(this.trackGeo(new THREE.OctahedronGeometry(0.34)),
+      this.trackMat(new THREE.MeshBasicMaterial({ color: 0xff3655 })));
+    seal.position.y = 1.65;
+    group.add(frame, seal);
+    group.position.set(bolt.x, 0, bolt.z);
+    this.scene.add(group);
+    this.substationBoltVisual = group;
+
+    var shenyan = this.squadById.shenyan;
+    if (isPresentNpc(shenyan) && !this.shenyanExposed) {
+      shenyan.x = 41.5;
+      shenyan.z = 86.5;
+      shenyan.vis.group.position.set(shenyan.x, 0, shenyan.z);
+      shenyan.path = [];
+      shenyan.repathTimer = 0;
+      this.emitSoundRipple(shenyan.x, shenyan.z, 92, 'high_voltage');
+      this.setBranchState('shenyan_secret', 'warning', '沈砚锁死变电间门闩，试图用考生伤亡抵扣历史罚分。', 75);
+      var taunt = '别怪我，你们越了黄线或死在配电室，我的60分扣罚就能清零。';
+      this.emitRadio({ type: 'dialogue', npcId: 'shenyan', speaker: shenyan.name, text: taunt });
+      this.showSpeechBubble('shenyan', taunt);
+    } else {
+      this.emitRadio({ type: 'system', text: '【高压电磁门闩自锁】逆极电流触发旧门禁死锁！' });
+    }
+    this.recordMissionEvent('warning', '变电间门闩锁死', '逆极回路停在75%。可凭证据引来检票员、破拆门闩或向外侧队友求援。',
+      { branchId: 'shenyan_secret', zoneId: 'substation' });
+    this.spawnShockRing(bolt.x, bolt.z, 3.8, 0xff3655, 0.65);
+  };
+
+  EngineSession.prototype.isNearSubstationBolt = function () {
+    var p = this.player;
+    var bolt = SUBSTATION_BOLT;
+    return this.substationDoorLocked && dist2D(p.x, p.z, bolt.x, bolt.z) <= INTERACT_RANGE &&
+      this.mapApi.hasLineOfSight(p.x, p.z, bolt.x, bolt.z);
+  };
+
+  EngineSession.prototype.interactWithSubstationLock = function (it) {
+    if (this.substationIntervention && this.substationIntervention.kind === 'knife') return true;
+    if (this.exposeShenYanToInspector()) return true;
+    if (this.salvageParts >= 1) {
+      this.salvageParts--;
+      this.releaseSubstationLock('使用工程破拆件拆开门闩');
+    } else {
+      this.spawnFloatingText(it.x, 2.15, it.z, '门闩锁定 · 攻击 / [R] 肩撞 / EMP / 折跃 / 求援', '#ff9264');
+    }
+    return true;
+  };
+
+  EngineSession.prototype.damageSubstationBolt = function (amount) {
+    if (!this.substationDoorLocked || !(amount > 0)) return false;
+    var bolt = SUBSTATION_BOLT;
+    this.substationBoltHp = Math.max(0, this.substationBoltHp - amount);
+    this.spawnSparkBurst(bolt.x, 1.45, bolt.z, 0xff7154, 8);
+    if (this.substationBoltHp === 0) this.releaseSubstationLock('门闩已被击碎');
+    else this.spawnFloatingText(bolt.x, 2.1, bolt.z, '门闩耐久 ' + Math.ceil(this.substationBoltHp) + '/65', '#ff9264');
+    return true;
+  };
+
+  EngineSession.prototype.damageSubstationBoltInArc = function (x, z, dx, dz, range, minDot, damage) {
+    var bolt = SUBSTATION_BOLT;
+    if (this.substationDoorLocked && this.isPointInArc(x, z, dx, dz, bolt.x, bolt.z, range + bolt.radius, minDot) &&
+        this.mapApi.hasLineOfSight(x, z, bolt.x, bolt.z)) this.damageSubstationBolt(damage);
+  };
+
+  EngineSession.prototype.applyEmpToConsoles = function (x, z, radius) {
+    var substation = this.interactablesById.int_console_substation;
+    var bolt = SUBSTATION_BOLT;
+    var reachesConsole = function (it) {
+      return it && dist2D(x, z, it.x, it.z) <= radius && this.mapApi.hasLineOfSight(x, z, it.x, it.z);
+    }.bind(this);
+    if (this.substationDoorLocked && (dist2D(x, z, bolt.x, bolt.z) <= radius + bolt.radius || reachesConsole(substation))) {
+      this.releaseSubstationLock('EMP 短接电磁门闩');
+    }
+    for (var i = 0; i < this.interactables.length; i++) {
+      var it = this.interactables[i];
+      if (it.type === 'console' && reachesConsole(it) && this.advanceConsole(it, 25, 'emp')) {
+        this.spawnFloatingText(it.x, 2.15, it.z, 'EMP 预热 · ' + Math.round(it.progress) + '%', '#8efaff');
+      }
+    }
+  };
+
+  EngineSession.prototype.releaseSubstationLock = function (reason) {
+    if (!this.substationDoorLocked) return false;
+    this.substationDoorLocked = false;
+    this.substationBoltHp = 0;
+    this.substationIntervention = null;
+    for (var i = 0; i < this.squad.length; i++) {
+      var npc = this.squad[i];
+      if (npc.order === 'unlatch_substation') {
+        npc.order = 'auto';
+        npc.orderLabel = ORDER_LABELS.auto;
+        npc.repathTimer = 0;
+      }
+    }
+    if (this.substationBoltVisual) {
+      this.scene.remove(this.substationBoltVisual);
+      this.substationBoltVisual = null;
+    }
+    this.spawnShockRing(SUBSTATION_BOLT.x, SUBSTATION_BOLT.z, 3, 0x55e8ae, 0.5);
+    this.emitRadio({ type: 'system', text: '【门闩解除】' + reason + '，可继续合上B相逆极闸刀。' });
+    this.recordMissionEvent('progress', '变电间重新开放', reason, { zoneId: 'substation' });
+    return true;
+  };
+
+  EngineSession.prototype.exposeShenYanToInspector = function () {
+    var shenyan = this.squadById.shenyan;
+    var ins = this.inspector;
+    var hasEvidence = this.shenyanExposed || this.discoveredClueIds.indexOf('clue_shenyan_ledger') !== -1;
+    if (this.ended || this.round4Active || !this.substationDoorLocked || !hasEvidence || !isPresentNpc(shenyan) ||
+        !ins.alive || ins.inRailTrench || (this.substationIntervention && this.substationIntervention.kind === 'knife')) return false;
+    this.substationIntervention = { kind: 'knife', remaining: 0.85 };
+    this.cancelInspectorWindups();
+    ins.state = 'HUNT';
+    ins.huntTargetId = shenyan.id;
+    ins.huntLoseTimer = 7;
+    ins.forcedHuntTimer = 0;
+    ins.investigateTarget = { x: shenyan.x, z: shenyan.z };
+    this.spawnAfterimage(ins.x, ins.z, 'inspector', ins.facingLeft, 0xff2238, 0.4, 'dash');
+    var spot = this.mapApi.resolveCircleWallCollision(shenyan.x + 1.2, shenyan.z, ins.radius);
+    ins.x = spot.x;
+    ins.z = spot.z;
+    ins.vis.group.position.set(spot.x, 0, spot.z);
+    ins.actionTimer = 0.35;
+    this.spawnSigilPulse(shenyan.x, shenyan.z, 2.4, 'blood_crest', 0xff4155, 0.8);
+    this.emitRadio({ type: 'system', text: '【伪票签名已广播】检票员转向沈砚。' });
+    return true;
+  };
+
+  EngineSession.prototype.neutralizeShenYan = function () {
+    var shenyan = this.squadById.shenyan;
+    if (!shenyan) return;
+    shenyan.neutralized = true;
+    shenyan.alive = false;
+    shenyan.downed = false;
+    shenyan.hp = 0;
+    shenyan.vis.group.visible = false;
+    this.shenyanExposed = true;
+    this.hasForgedTicket = false;
+    this.stats.shenyanCountered = true;
+    this.setBranchState('shenyan_secret', 'completed', '沈砚已失去行动能力，伪票局解除。', 100);
+  };
+
+  EngineSession.prototype.orderSubstationUnlatch = function (npcId) {
+    if (this.ended || this.round4Active || !this.substationDoorLocked) return false;
+    var helper = null;
+    var nearest = Infinity;
+    for (var i = 0; i < this.squad.length; i++) {
+      var npc = this.squad[i];
+      if (!isPresentNpc(npc) || !isFriendlyNpc(npc) || (npcId && npc.id !== npcId)) continue;
+      var distance = dist2D(npc.x, npc.z, SUBSTATION_BOLT.x, SUBSTATION_BOLT.z);
+      if (distance < nearest) {
+        nearest = distance;
+        helper = npc;
+      }
+    }
+    if (!helper) return false;
+    helper.order = 'unlatch_substation';
+    helper.orderLabel = '从外侧解除门闩';
+    helper.repathTimer = 0;
+    return true;
+  };
+
+  EngineSession.prototype.updateSubstationIntervention = function (simDt) {
+    if (!this.substationDoorLocked) return;
+    var response = this.substationIntervention;
+    if (response && response.kind === 'knife') {
+      var shenyan = this.squadById.shenyan;
+      if (!isPresentNpc(shenyan) || !this.inspector.alive) {
+        this.substationIntervention = null;
+      } else {
+        response.remaining -= simDt;
+        if (response.remaining <= 1e-8) {
+          this.spawnImpactStar(shenyan.x, 1.25, shenyan.z, 0xff4155, 2.8, 0.48);
+          this.neutralizeShenYan();
+          this.salvageParts += 2;
+          this.spawnFloatingText(shenyan.x, 2.3, shenyan.z, '+2 工程破拆件', '#ffd482');
+          this.releaseSubstationLock('借检票员之刀反制');
+        }
+        return;
+      }
+    }
+    var helper = this.squad.find(function (npc) {
+      return isPresentNpc(npc) && isFriendlyNpc(npc) &&
+        npc.z < SUBSTATION_BOLT.z && dist2D(npc.x, npc.z, SUBSTATION_BOLT.x, SUBSTATION_BOLT.z) <= 18;
+    });
+    if (!helper) {
+      this.substationIntervention = null;
+      return;
+    }
+    if (!response || response.kind !== 'unlatch' || response.actorId !== helper.id) {
+      response = this.substationIntervention = { kind: 'unlatch', actorId: helper.id, remaining: 4.5 };
+    }
+    response.remaining -= simDt;
+    if (response.remaining <= 1e-8) {
+      this.neutralizeShenYan();
+      this.releaseSubstationLock(helper.name + '从外侧解除门闩');
+    }
+  };
+
+  EngineSession.prototype.advanceConsole = function (consoleObj, deltaPct, actorTag, remoteConfirmed) {
+    if (!this.isConsoleUnlocked(consoleObj) || !(deltaPct > 0)) return false;
+    var isDispatch = consoleObj.id === 'int_console_dispatch';
+    var actor = this.squadById[actorTag];
+    if (actor && (!isFriendlyNpc(actor) || !isPresentNpc(actor))) return false;
+    var canFinish = actorTag === 'player' || (remoteConfirmed && actor && consoleObj.progress >= MANUAL_LATCH_PCT &&
+      dist2D(actor.x, actor.z, consoleObj.x, consoleObj.z) <= RESCUE_RANGE &&
+      this.mapApi.hasLineOfSight(actor.x, actor.z, consoleObj.x, consoleObj.z));
+    var progressCap = canFinish ? 100 : MANUAL_LATCH_PCT;
     var prev = consoleObj.progress;
-    consoleObj.progress = clamp(consoleObj.progress + deltaPct, 0, 100);
+    if (prev >= progressCap) return false;
+    if (actorTag === 'player') this.player.channelTimer = 0.22;
+    else if (actor) actor.channelTimer = 0.25;
+    var next = Math.min(progressCap, prev + deltaPct);
+    if (progressCap - next < 1e-8) next = progressCap;
+    var triggersLock = !isDispatch && !this.shenyanBetrayalTriggered && next + 1e-8 >= SUBSTATION_LOCK_PCT;
+    consoleObj.progress = triggersLock ? SUBSTATION_LOCK_PCT : next;
+    if (consoleObj.progress >= MANUAL_LATCH_PCT) consoleObj.manualLatchReady = true;
 
     // Emit visible sound wave rings at 25/55/85% while hacking
     if (
@@ -6989,7 +8740,8 @@
       (prev < 55 && consoleObj.progress >= 55) ||
       (prev < 85 && consoleObj.progress >= 85)
     ) {
-      this.emitSoundRipple(consoleObj.x, consoleObj.z, actorTag === 'xutan' ? 42 : 70, 'console');
+      this.emitSoundRipple(consoleObj.x, consoleObj.z, actorTag === 'xutan' ? 42 : 70,
+        actorTag === 'player' ? 'console' : 'npc_console');
       this.spawnSparkBurst(consoleObj.x, 1.1, consoleObj.z, 0xf2a944, 8);
       if (actorTag === 'player') playSfxSafe('ui_click');
     }
@@ -7005,6 +8757,18 @@
         actorName + '开始操作控制台，高分贝继电器声波可能吸引检票员注意。',
         { branchId: 'track_override', zoneId: consoleObj.zoneId }
       );
+      if (isDispatch) this.advanceExamRounds({ type: 'dispatch_started' });
+    }
+
+    if (triggersLock) {
+      this.startSubstationLockIn();
+      return true;
+    }
+    if (actorTag === 'xutan' && prev < MANUAL_LATCH_PCT && consoleObj.progress === MANUAL_LATCH_PCT &&
+        !consoleObj.xutanLatchPrompted) {
+      consoleObj.xutanLatchPrompted = true;
+      this.emitRadio({ type: 'dialogue', npcId: 'xutan', speaker: '许檀',
+        text: '回路已预热至 80%！最后 20% 合闸会爆强电弧，等你到场按 [E]/[R] 或无线电下令【确认合闸】！' });
     }
 
     if (consoleObj.progress >= 100 && !consoleObj.done) {
@@ -7019,10 +8783,26 @@
 
       this.overridePct = clamp(this.overridePct + (consoleObj.overrideValue || 50), 0, 100);
       this.spawnShockRing(consoleObj.x, consoleObj.z, 4.5, 0x4af2a1, 0.65);
-      this.emitSoundRipple(consoleObj.x, consoleObj.z, 84, 'console_done');
+      this.emitSoundRipple(consoleObj.x, consoleObj.z, isDispatch ? 84 : 92,
+        isDispatch ? (actorTag === 'player' ? 'console_done' : 'npc_console') : 'high_voltage');
       this.addCameraShake(0.24, 0.25);
       playSfxSafe('fusion');
       this.spawnFloatingText(consoleObj.x, 2.3, consoleObj.z, '联锁反转完成! ' + this.overridePct + '%', '#4af2a1');
+      if (consoleObj.id === 'int_console_substation') {
+        this.stationBlackoutTimer = 6;
+        this.mimicRelayCut = true;
+        this.fakeBroadcastCooldown *= 2;
+        this.activeFakeBroadcastTimer = 0;
+        this.pendingYanciExposeTimer = 0;
+        if (this.discoveredClueIds.indexOf('clue_relay_polarity') !== -1) {
+          var p = this.player;
+          p.shieldHp = Math.max(p.shieldHp, 30);
+          p.shieldTimer = Math.max(p.shieldTimer, 2.5);
+          this.spawnFloatingText(p.x, 2.5, p.z, '电弧隔离 · 30 护盾', '#8efaff');
+        }
+        this.emitRadio({ type: 'system', text: '【B相逆极】全站断电6秒。拟态中继已切断，调度室联锁开放。' });
+      }
+      this.advanceExamRounds({ type: 'console_complete' });
 
       if (this.overridePct >= 100) {
         this.setBranchState('track_override', 'completed', '调度室与变电间双端联锁 100% 完成，0 号站台应急撤离闸门已解锁（S级真破局就绪）。', 100);
@@ -7032,10 +8812,7 @@
           '「' + consoleObj.label + '」完成最终合闸！0 号站台应急闸门解锁，前往 0 号站台按 E 即可完美撤离。',
           { branchId: 'track_override', zoneId: consoleObj.zoneId }
         );
-        this.emitRadio({
-          type: 'system',
-          text: '【主轨极性已彻底反转 100%】0号站台应急撤离闸门已解锁！全员立即前往0号站台撤离！'
-        });
+        this.emitRadio({ type: 'system', text: '【主轨极性反转100%】应急脱出闸门与三处车门均可进入血色白光。' });
         this.showSpeechBubble('yanci', '道岔已全部反转！全员向0号站台闸门汇合撤离！');
       } else {
         this.setBranchState('track_override', 'active', '已完成「' + consoleObj.label + '」（进度 ' + this.overridePct + '%），还需完成另一处轨控终端。', this.overridePct);
@@ -7051,14 +8828,27 @@
         });
       }
     }
+    return true;
   };
 
   EngineSession.prototype.triggerInteract = function () {
-    if (!this.mounted || this.ended) return false;
-    var it = this.nearbyInteractable;
-    if (!it) return false;
+    if (!this.mounted || this.ended || this.inputPaused || this.round4Active) return false;
+    if (this.confirmExtraction(false).ok) return true;
+    var p = this.player;
+    var it = this.getNearbyExamInteraction();
 
-    this.player.actionTimer = 0.28;
+    if (!it) return false;
+    if (it.type === 'paradox') return this.triggerInstitutionalParadox();
+    if (it.type === 'rescue') return this.reviveAlly(it.ally, 0.45, true);
+    if (it.type === 'shenyan_ticket') {
+      this.hasForgedTicket = true;
+      this.shenyanOfferAccepted = true;
+      this.spawnFloatingText(p.x, 2.4, p.z, '获得：刮改旧车票 (存疑)', '#d7c4a3');
+      this.emitRadio({ type: 'dialogue', npcId: 'shenyan', speaker: '沈砚', text: '旧票还能用。等车门开了，跟我跨黄线。' });
+      return true;
+    }
+
+    p.actionTimer = 0.28;
 
     if (it.type === 'clue' && !it.done) {
       it.done = true;
@@ -7068,6 +8858,9 @@
         this.discoveredClueIds.push(cid);
       }
       this.stats.cluesFound = this.discoveredClueIds.length;
+      if (cid === 'clue_ticket_stub' || cid === 'clue_shenyan_ledger') this.ticketFragments++;
+      if (cid === 'clue_relay_polarity' || cid === 'clue_ticket_stub' || cid === 'clue_broadcast_echo') this.hasMaintenanceSlip = true;
+      this.advanceExamRounds({ type: 'clue_found' });
       this.player.sanity = Math.min(this.player.maxSanity, this.player.sanity + 6);
       this.spawnShockRing(it.x, it.z, 2.4, 0x6fd8ea, 0.45);
       playSfxSafe('vortex_buy');
@@ -7078,11 +8871,13 @@
       this.spawnFloatingText(it.x, 2.1, it.z, '发现线索: ' + title, '#6fd8ea');
       this.recordMissionEvent(
         'clue',
-        '破译线索 · ' + title + ' (' + this.discoveredClueIds.length + '/6)',
+        '破译线索 · ' + title + ' (' + this.discoveredClueIds.length + '/8)',
         summary,
         { zoneId: it.zoneId, branchId: cid === 'clue_shenyan_ledger' ? 'shenyan_secret' : null }
       );
       if (cid === 'clue_shenyan_ledger') {
+        this.shenyanExposed = true;
+        this.hasForgedTicket = false;
         this.setBranchState('shenyan_secret', 'triggered', '在废弃应急通道查获沈砚的失窃票夹：其持有伪造车票，意图诱导陌生考生越线抵扣历史罚分！', 100);
         this.recordMissionEvent(
           'branch',
@@ -7098,47 +8893,79 @@
       return true;
     }
 
-    if (it.type === 'console' && !it.done) {
+    if (it.type === 'substation_bolt' || it.type === 'console') {
+      if (this.round4Active || it.done) return false;
+      if (this.substationDoorLocked && (it.type === 'substation_bolt' || it.id === 'int_console_substation')) {
+        return this.interactWithSubstationLock(it);
+      }
+      if (!this.isConsoleUnlocked(it)) {
+        this.reportConsoleInterlock(it);
+        return true;
+      }
       this.activeChannelConsole = it;
-      this.advanceConsole(it, 28, 'player');
+      if (this.salvageParts >= 1 && !this.substationDoorLocked) {
+        this.salvageParts--;
+        this.advanceConsole(it, 35, 'player');
+        this.spawnFloatingText(it.x, 2.4, it.z, '工程破拆件 · +35%', '#f2a944');
+      }
       this.spawnFloatingText(it.x, 2.0, it.z, '正在反转道岔 ' + Math.round(it.progress) + '%', '#f2a944');
       return true;
     }
 
-    if (it.type === 'exit') {
-      if (this.overridePct >= 100) {
-        playSfxSafe('fusion');
-        this.finishExam('perfect_override');
-        return true;
+    if (it.type === 'afc_gate' && !it.done) {
+      if (this.stats.elapsedSec < CONCOURSE_GRACE_SEC) {
+        this.showSpeechBubble('player', '初始封锁中 · 剩余 ' + Math.ceil(CONCOURSE_GRACE_SEC - this.stats.elapsedSec) + ' 秒');
+      } else if (this.hasRedStampPass || this.hasMaintenanceSlip || this.ticketFragments >= 2 || this.hasTechUnlock) {
+        this.afcGateCleared = true;
+        it.done = true;
+      } else {
+        this.showSpeechBubble('player', '需红章、检修凭条、两枚残票或技术解锁。南侧检修通道亦可通行。');
       }
-      if (!this.inspector.alive) {
+      return true;
+    }
+
+    if (it.type === 'stamp_issuer' && !it.done) {
+      if (this.discoveredClueIds.indexOf('clue_ticket_stub') === -1 && this.ticketFragments < 3) {
+        this.showSpeechBubble('player', '需《残缺钢印票根》或 3 枚残票碎片');
+      } else {
+        this.hasRedStampPass = true;
+        this.hasForgedTicket = false;
+        this.shenyanExposed = true;
+        it.done = true;
+        this.spawnFloatingText(it.x, 2.1, it.z, '签发成功：乘务红章通行证', '#ffcf68');
+        var boardingExpired = this.whistle2Departed || this.publishedRounds.indexOf(3) !== -1;
+        this.emitRadio({ type: 'system', text: '【签发完成】获得乘务红章通行证。' + (boardingExpired
+          ? (this.whistle2Departed ? '第二次鸣笛列车已离站。' : '第三轮已发布。') + '第二轮积分与登车期限已过，红章仍可用于通行。'
+          : '第二次鸣笛停靠期间可由车门回归。') });
+        this.advanceExamRounds({ type: 'red_stamp_issued' });
         playSfxSafe('fusion');
-        this.finishExam('kill_inspector');
-        return true;
       }
-      if (this.trainInStation) {
-        if (this.exitWarnTimer > 0) {
-          playSfxSafe('broadcast_static');
-          this.finishExam('forced_board_survive');
-          return true;
-        }
+      return true;
+    }
+
+    if (it.type === 'train_door') {
+      if (this.returnVortexOpen) {
+        this.showSpeechBubble('player', '血色白光已出现在站台北侧应急脱出闸门。');
+      } else if (!this.trainInStation) {
+        this.showSpeechBubble('player', '列车尚未停靠。');
+      } else if (this.roundsCompleted.indexOf(2) !== -1 || (this.round3StayChosen && this.whistleCount !== 3)) {
+        this.showSpeechBubble('player', '合规车门仅在第二次鸣笛时授权回归。当前任务由腕表发布。');
+      } else if (this.exitWarnTimer > 0 && this.warnedTrainDoorId === it.id) {
+        this.addRuleFine(15, '无证强行登车');
+        this.finishExam('forced_board_survive');
+      } else {
         this.exitWarnTimer = 3.5;
-        this.setBranchState('ghost_train', 'warning', '未反转道岔时靠近停靠列车触发「强行登车 (B级)」确认分支，再次按 E 将立即撤离。', 80);
-        this.recordMissionEvent(
-          'branch',
-          '分支抉择 · 强行登车警告',
-          '道岔联锁尚未完成！再次按 E 可冒险强行登车（B级次优结局），或返回完成调度室与变电间反转。',
-          { branchId: 'ghost_train', zoneId: 'platform0' }
-        );
-        this.showSpeechBubble('player', '道岔尚未反转！再按一次 [E] 强行登车撤离！');
-        this.emitRadio({
-          type: 'system',
-          text: '【警告】零号列车正在停靠但道岔未反转！再次按 [E] 可冒险强行登车（次优结局），或继续完成调度室与变电间联锁！'
-        });
-        return true;
+        this.warnedTrainDoorId = it.id;
+        this.setBranchState('ghost_train', 'warning', '重复按[E]确认无证强登，按腕表记录结算C级。', 80);
+        this.showSpeechBubble('player', '凭据未通过。再次按[E]确认无证强登 · C级。');
       }
-      this.spawnFloatingText(it.x, 2.2, it.z, '道岔进度 ' + this.overridePct + '% / 100%', '#e85d4a');
-      this.showSpeechBubble('player', '闸门锁死！还需完成信号调度室与旧变电间的道岔反转。');
+      return true;
+    }
+
+    if (it.type === 'rail_ladder') return this.climbRailLadder(it);
+
+    if (it.type === 'exit') {
+      this.showSpeechBubble('player', '撤离闸门锁定。完成逆轨、镇封或击杀，等待血色白光开启。');
       return true;
     }
 
@@ -7221,6 +9048,7 @@
     cover.destroyed = true;
     cover.done = true;
     cover.progress = 100;
+    this.salvageParts++;
     if (cover.intactGroup) cover.intactGroup.visible = false;
     if (cover.rubbleGroup) cover.rubbleGroup.visible = true;
     this.stats.coversDestroyed = (this.stats.coversDestroyed || 0) + 1;
@@ -7228,6 +9056,7 @@
     this.addCameraShake(0.22, 0.18);
     this.spawnShockRing(cover.x, cover.z, 2.6, 0xffaa3b, 0.45);
     this.spawnFloatingText(cover.x, 1.9, cover.z, '掩体击碎!', '#ffaa3b');
+    this.spawnFloatingText(cover.x, 2.3, cover.z, '+1 工程破拆件', '#ffd482');
 
     // Minor tactical recovery from crate supplies / breather opening
     if (this.player) {
@@ -7247,6 +9076,7 @@
   };
 
   EngineSession.prototype.damageDestructibleCoversInArc = function (ox, oz, dx, dz, maxDist, minDot, dmg) {
+    this.damageSubstationBoltInArc(ox, oz, dx, dz, maxDist, minDot, dmg);
     var covers = this.destructibleCovers;
     if (!covers || !covers.length) return 0;
     var hits = 0;
@@ -7289,6 +9119,7 @@
     }
 
     var fx = trig.triggerEffect || 'acoustic_lure';
+    if ((trig.zoneId === 'concourse' && fx === 'acoustic_lure') || fx === 'arc_surge') this.fakeBroadcastCooldown += 25;
     if (fx === 'acoustic_lure') {
       var lureX = clamp(trig.x + 12, 8, (this.mapApi && this.mapApi.GRID_W ? this.mapApi.GRID_W - 14 : 210));
       var lureZ = clamp(trig.z + 6, 8, (this.mapApi && this.mapApi.GRID_H ? this.mapApi.GRID_H - 12 : 140));
@@ -7301,6 +9132,7 @@
       this.spawnShockRing(trig.x, trig.z, 3.8, 0xffaa3b, 0.55);
       playSfxSafe('alert');
     } else if (fx === 'vent_purge') {
+      this.calmVents.push({ x: trig.x, z: trig.z, radius: 10 });
       this.soundLevel = Math.max(4, this.soundLevel - 24);
       this.threatLevel = Math.max(6, this.threatLevel - 14);
       if (this.player) {
@@ -7312,6 +9144,9 @@
       playSfxSafe('fusion');
     } else if (fx === 'sonar_relay') {
       this.reconRevealTimer = Math.max(this.reconRevealTimer || 0, 8.0);
+      var clue = this.findNearestUndiscoveredClue(trig.x, trig.z, Infinity, true);
+      if (clue) this.revealedClueIds.push(clue.clueId);
+      this.rebuildReconBeacons();
       if (this.player) this.player.sanity = Math.min(this.player.maxSanity, this.player.sanity + 8);
       this.spawnShockRing(trig.x, trig.z, 6.5, 0x5ce8c8, 0.72);
       this.spawnSparkBurst(trig.x, 1.55, trig.z, 0x5ce8c8, 14);
@@ -7353,6 +9188,21 @@
     };
   };
 
+  EngineSession.prototype.findNearestUndiscoveredClue = function (x, z, range, skipRevealed) {
+    var nearest = null;
+    for (var i = 0; i < this.interactables.length; i++) {
+      var it = this.interactables[i];
+      if (it.type !== 'clue' || !it.clueId || it.done || this.discoveredClueIds.indexOf(it.clueId) !== -1 ||
+          (skipRevealed && this.revealedClueIds.indexOf(it.clueId) !== -1)) continue;
+      var distance = dist2D(x, z, it.x, it.z);
+      if (distance <= range) {
+        nearest = it;
+        range = distance;
+      }
+    }
+    return nearest;
+  };
+
   // ---------------------------------------------------------------------------
   // Autonomous Living Squad AI (严辞 / 陆烬 / 许檀 / 沈砚)
   // ---------------------------------------------------------------------------
@@ -7362,9 +9212,17 @@
       var o = orders[i];
       if (!o || !o.npcId) continue;
       var npc = this.squadById[o.npcId];
-      if (!npc || !npc.alive) continue;
+      if (!isPresentNpc(npc)) continue;
 
       var ord = o.order || 'follow';
+      if (ord === 'confirm_latch' || ord === '确认合闸' || ord === '强行拉闸') {
+        this.confirmRemoteConsoleLatch(npc.id);
+        continue;
+      }
+      if (ord === 'expose_shenyan') {
+        this.exposeShenYanToInspector();
+        continue;
+      }
       npc.order = ord;
       npc.orderLabel = o.label || ORDER_LABELS[ord] || ord;
       npc.path = [];
@@ -7499,24 +9357,17 @@
         var safeEvade = pickSafestNonConcourseZone(mapApi, ins.x, ins.z);
         return { x: safeEvade.x, z: safeEvade.z, stopDist: 1.8, evading: true };
       }
-      var dispCon = null;
+      var consoleGoal = null;
       for (var xi = 0; xi < interactables.length; xi++) {
-        if (interactables[xi].type === 'console' && !interactables[xi].done && interactables[xi].zoneId === 'dispatch') {
-          dispCon = interactables[xi];
+        var it = interactables[xi];
+        if (it.type !== 'console' || it.done) continue;
+        if (it.zoneId === 'substation') {
+          consoleGoal = ctx.allowSubstation !== false ? it : null;
           break;
         }
+        if (it.zoneId === 'dispatch' && ctx.allowDispatch !== false) consoleGoal = it;
       }
-      if (!dispCon) {
-        for (var xj = 0; xj < interactables.length; xj++) {
-          if (interactables[xj].type === 'console' && !interactables[xj].done && interactables[xj].zoneId === 'substation') {
-            dispCon = interactables[xj];
-            break;
-          }
-        }
-      }
-      if (dispCon) {
-        return { x: dispCon.x, z: dispCon.z, stopDist: 1.5, workConsole: dispCon };
-      }
+      if (consoleGoal) return { x: consoleGoal.x, z: consoleGoal.z, stopDist: 1.5, workConsole: consoleGoal };
       return { x: wp.x, z: wp.z, stopDist: 2.0, patrolStop: wp };
     }
 
@@ -7524,7 +9375,7 @@
     if (npc.id === 'lujin') {
       if (ins && ins.alive) {
         var xutan = squadById.xutan;
-        var dInsXu = (xutan && xutan.alive) ? dist2D(ins.x, ins.z, xutan.x, xutan.z) : 99;
+        var dInsXu = isPresentNpc(xutan) ? dist2D(ins.x, ins.z, xutan.x, xutan.z) : 99;
         var dInsLu = dist2D(npc.x, npc.z, ins.x, ins.z);
         if (dInsLu < 13.5 || dInsXu < 10.5) {
           return { x: ins.x, z: ins.z, stopDist: 2.1, intercept: true };
@@ -7557,13 +9408,105 @@
     return { x: wp.x, z: wp.z, stopDist: 2.0, patrolStop: wp };
   }
 
+  EngineSession.prototype.getAllyRescueGoal = function (npc) {
+    if (!isFriendlyNpc(npc) || npc.order === 'unlatch_substation') return null;
+    var ins = this.inspector;
+    var ordered = npc.order === 'rescue' || npc.order === 'regroup';
+    var target = null;
+    var closest = 16;
+    for (var i = 0; i < this.squad.length; i++) {
+      var ally = this.squad[i];
+      if (!ally.alive || !ally.downed) continue;
+      var distance = dist2D(npc.x, npc.z, ally.x, ally.z);
+      if (distance > closest) continue;
+      if (!ordered && ins.alive && (dist2D(ins.x, ins.z, ally.x, ally.z) <= 8 ||
+          dist2D(ins.x, ins.z, npc.x, npc.z) <= 8)) continue;
+      target = ally;
+      closest = distance;
+    }
+    return target ? { x: target.x, z: target.z, stopDist: 1.65, rescueAlly: target } : null;
+  };
+
+  EngineSession.prototype.updateAllyRescue = function (npc, ally, simDt) {
+    if (!ally || !ally.downed || dist2D(npc.x, npc.z, ally.x, ally.z) > 2.0 ||
+        !this.mapApi.hasLineOfSight(npc.x, npc.z, ally.x, ally.z)) {
+      npc.rescueTargetId = null;
+      npc.rescueProgress = 0;
+      return false;
+    }
+    if (npc.rescueTargetId !== ally.id) {
+      npc.rescueTargetId = ally.id;
+      npc.rescueProgress = 0;
+    }
+    npc.channelTimer = 0.25;
+    npc.rescueProgress += simDt;
+    if (npc.rescueProgress + 1e-8 >= 1.5) this.reviveAlly(ally, 0.4, false);
+    return true;
+  };
+
+  EngineSession.prototype.updateSquadSignatureSkill = function (npc) {
+    if (!isPresentNpc(npc) || !isFriendlyNpc(npc) || npc.skillCd > 0 || this.round4Active) return;
+    var ins = this.inspector;
+    var range = npc.id === 'lujin' ? 5.5 : 10;
+    var inspectorNear = ins.alive && dist2D(npc.x, npc.z, ins.x, ins.z) <= range &&
+      this.mapApi.hasLineOfSight(npc.x, npc.z, ins.x, ins.z);
+    if (npc.id === 'xutan') {
+      var nearbyClue = this.findNearestUndiscoveredClue(npc.x, npc.z, 12);
+      if (!nearbyClue && !(ins.alive && dist2D(npc.x, npc.z, ins.x, ins.z) <= 12)) return;
+      this.reconRevealTimer += 4.5;
+      this.rebuildReconBeacons();
+      this.spawnShockRing(npc.x, npc.z, 12, 0x58dbed, 0.7);
+    } else {
+      var hollowsNear = this.hollows.filter(function (h) {
+        return h.alive && dist2D(npc.x, npc.z, h.x, h.z) <= range && this.mapApi.hasLineOfSight(npc.x, npc.z, h.x, h.z);
+      }, this);
+      if (!inspectorNear && hollowsNear.length === 0) return;
+      if (npc.id === 'yanci') {
+        for (var i = 0; i < hollowsNear.length; i++) hollowsNear[i].chainTimer = 2.8;
+        if (inspectorNear) {
+          ins.chainTimer = Math.max(ins.chainTimer, 2.8);
+          ins.sealedPct = Math.min(100, ins.sealedPct + 6);
+          if (ins.sealedPct >= 100) this.defeatInspector(true);
+        }
+        this.spawnSigilPulse(npc.x, npc.z, 5.4, 'bagua', 0xffd171, 0.85);
+      } else {
+        npc.shieldHp = Math.max(npc.shieldHp, 30);
+        npc.shieldTimer = 5;
+        this.hitAdditionalEnemiesInRadius(npc.x, npc.z, range, 18, 8, { stun: 0.4 });
+        if (inspectorNear) {
+          var dx = ins.x - npc.x;
+          var dz = ins.z - npc.z;
+          var length = Math.hypot(dx, dz) || 1;
+          this.damageInspector(18, dx / length * 8, dz / length * 8, false, { sourceActor: npc });
+        }
+        this.spawnShockRing(npc.x, npc.z, range, 0xffa44c, 0.65);
+      }
+    }
+    npc.skillCd = SQUAD_SKILL_CD[npc.id];
+    npc.actionTimer = 0.36;
+    this.spawnNpcSignatureVfx(npc.id, npc.x, npc.z, 0);
+  };
+
   EngineSession.prototype.getNpcGoal = function (npc) {
+    var rescueGoal = this.getAllyRescueGoal(npc);
+    if (rescueGoal) return rescueGoal;
+    if (this.substationDoorLocked && isFriendlyNpc(npc) &&
+        (npc.order === 'unlatch_substation' || npc.order === 'goto_substation' ||
+          dist2D(npc.x, npc.z, SUBSTATION_BOLT.x, SUBSTATION_BOLT.z) <= 18)) {
+      return { x: SUBSTATION_BOLT.x, z: SUBSTATION_BOLT.z - 3, stopDist: 1.6 };
+    }
+    if (npc.isExternal && this.substationDoorLocked && (!this.shenyanExposed ||
+        (this.substationIntervention && this.substationIntervention.kind === 'knife'))) {
+      return { x: npc.x, z: npc.z, stopDist: 1.6 };
+    }
     var goal = resolveAutonomousNpcGoal(npc, {
       player: this.player,
       inspector: this.inspector,
       mapApi: this.mapApi,
       interactables: this.interactables,
-      squadById: this.squadById
+      squadById: this.squadById,
+      allowDispatch: this.isConsoleUnlocked(this.interactablesById.int_console_dispatch),
+      allowSubstation: !this.round4Active
     });
     if (npc.id === 'xutan' && goal.evading && npc.shoutCd <= 0) {
       npc.shoutCd = 18;
@@ -7596,6 +9539,14 @@
         npc.vis.group.visible = false;
         continue;
       }
+      if (npc.downed) {
+        this.updateDownedAlly(npc, simDt);
+        continue;
+      }
+      npc.invulnTimer = Math.max(0, npc.invulnTimer - simDt);
+      npc.skillCd = Math.max(0, npc.skillCd - simDt);
+      npc.shieldTimer = Math.max(0, npc.shieldTimer - simDt);
+      if (npc.shieldTimer === 0) npc.shieldHp = 0;
 
       if (npc.attackCd > 0) npc.attackCd = Math.max(0, npc.attackCd - simDt);
       if (npc.shoutCd > 0) npc.shoutCd = Math.max(0, npc.shoutCd - simDt);
@@ -7670,7 +9621,7 @@
 
       // Soft separation so teammates never overlap
       for (var j = 0; j < this.squad.length; j++) {
-        if (i === j || !this.squad[j].alive) continue;
+        if (i === j || !isPresentNpc(this.squad[j])) continue;
         var ox = npc.x - this.squad[j].x;
         var oz = npc.z - this.squad[j].z;
         var od = Math.sqrt(ox * ox + oz * oz);
@@ -7696,17 +9647,25 @@
         }
       }
 
+      if (this.updateAllyRescue(npc, goal.rescueAlly, simDt)) {
+        this.updateActorSprite(npc, simDt, false);
+        npc.vis.group.visible = this.canSeeWorldPoint(npc.x, npc.z);
+        continue;
+      }
+
       // Role special actions + NPC signature visual VFX!
-      if (goal.workConsole && !goal.workConsole.done && dist2D(npc.x, npc.z, goal.workConsole.x, goal.workConsole.z) <= 2.3) {
-        var workRate = npc.id === 'xutan' ? 4.8 : 2.6;
-        this.advanceConsole(goal.workConsole, workRate * simDt, npc.id);
-        npc.channelTimer = 0.24;
+      var workRate = npc.id === 'xutan' ? 3.6 : 2.6;
+      if (goal.workConsole && isFriendlyNpc(npc) && dist2D(npc.x, npc.z, goal.workConsole.x, goal.workConsole.z) <= 2.3 &&
+          this.mapApi.hasLineOfSight(npc.x, npc.z, goal.workConsole.x, goal.workConsole.z) &&
+          this.advanceConsole(goal.workConsole, workRate * simDt, npc.id)) {
         npc.sigVfxCd = (npc.sigVfxCd || 0) - simDt;
         if (npc.id === 'xutan' && npc.sigVfxCd <= 0) {
           npc.sigVfxCd = 1.65;
           this.spawnNpcSignatureVfx('xutan', npc.x, npc.z, Math.atan2(goal.workConsole.z - npc.z, goal.workConsole.x - npc.x));
         }
       }
+
+      this.updateSquadSignatureSkill(npc);
 
       // Yan Ci independently logs anomalies he passes in outer sectors (cold field note, never summoning player!)
       if (npc.id === 'yanci' && npc.shoutCd <= 0) {
@@ -7729,21 +9688,23 @@
         }
       }
 
-      // Lu Jin & Yan Ci fire tactical shots/slashes at Inspector with signature VFX!
-      if (ins.alive && (npc.id === 'lujin' || npc.id === 'yanci' || npc.order === 'engage')) {
-        var dBoss = dist2D(npc.x, npc.z, ins.x, ins.z);
-        if (npc.attackCd <= 0 && dBoss <= 9.5 && this.mapApi.hasLineOfSight(npc.x, npc.z, ins.x, ins.z)) {
+      // Lu Jin & Yan Ci fire tactical shots/slashes at nearby hostiles with signature VFX!
+      if (npc.attackCd <= 0 && (npc.id === 'lujin' || npc.id === 'yanci' || npc.order === 'engage')) {
+        var target = this.findEncounterTarget(npc.x, npc.z, 9.5);
+        if (target) {
+          var dBoss = dist2D(npc.x, npc.z, target.x, target.z);
           npc.actionTimer = 0.28;
           this.triggerActorSquash(npc, 1.14, 0.90);
-          npc.facingLeft = ins.x < npc.x;
-          var bdx = (ins.x - npc.x) / Math.max(0.01, dBoss);
-          var bdz = (ins.z - npc.z) / Math.max(0.01, dBoss);
+          npc.facingLeft = target.x < npc.x;
+          var bdx = (target.x - npc.x) / Math.max(0.01, dBoss);
+          var bdz = (target.z - npc.z) / Math.max(0.01, dBoss);
           var aimAng = Math.atan2(bdz, bdx);
+          this.emitSoundRipple(npc.x, npc.z, 32, 'npc_attack');
 
           if (npc.id === 'lujin' && dBoss <= 2.7) {
             npc.attackCd = 1.15;
             this.spawnSlashArc(npc.x, npc.z, aimAng, 2.7, 0xff9c3b, 0.24, false, { primaryColor: '#ff9c3b', secondaryColor: '#58e6ff', coreColor: '#fff5cc' });
-            this.damageInspector(12, bdx * 2.8, bdz * 2.8, false, { impactColor: 0xff9c3b });
+            this.damageEncounterTarget(target, 12, bdx * 2.8, bdz * 2.8, { impactColor: 0xff9c3b, sourceActor: npc });
             if (npc.shoutCd <= 0) {
               npc.shoutCd = 16;
               this.showSpeechBubble('lujin', '正面交火中——别管我，各自干活！');
@@ -7773,7 +9734,7 @@
       }
 
       // Shen Yan suspicious sabotage noise spike + crimson forged-stopwatch pulse when alone
-      if (npc.id === 'shenyan' && npc.sabotageCd <= 0 && dist2D(npc.x, npc.z, p.x, p.z) > 10.5) {
+      if (npc.id === 'shenyan' && !this.shenyanExposed && !this.shenyanBetrayalTriggered && npc.sabotageCd <= 0 && dist2D(npc.x, npc.z, p.x, p.z) > 10.5) {
         npc.sabotageCd = 24;
         npc.actionTimer = 0.35;
         this.spawnNpcSignatureVfx('shenyan', npc.x, npc.z, 0);
@@ -7803,6 +9764,7 @@
       ? INFINITY.AI.computeWeakpointTrigger(eventType, { threatLevel: this.threatLevel })
       : null;
     var dur = trigger ? trigger.duration : (Number(fallbackDuration) || 3.2);
+    if (ins.weakpointTimer <= 0 || ins.weakpointReason !== eventType) ins.weakpointGaugeAwarded = false;
     var callout = trigger ? trigger.callout : '✦ 核心弱点暴露!';
     ins.weakpointTimer = Math.max(ins.weakpointTimer || 0, dur);
     ins.weakpointMaxTimer = Math.max(ins.weakpointMaxTimer || 0, dur);
@@ -7820,6 +9782,57 @@
     return { reason: ins.weakpointReason, duration: dur, callout: callout };
   };
 
+  EngineSession.prototype.updateInspectorPerception = function (simDt) {
+    var p = this.player;
+    var ins = this.inspector;
+    var mapApi = this.mapApi;
+    // Silent observation builds suspicion before the Inspector commits to pursuit.
+    var protectedConcourse = this.stats.elapsedSec < CONCOURSE_GRACE_SEC && mapApi.getZoneAt(p.x, p.z) === 'concourse';
+    var perception = evaluateInspectorPerception({
+      dist: dist2D(ins.x, ins.z, p.x, p.z),
+      hasLos: !protectedConcourse && mapApi.hasLineOfSight(ins.x, ins.z, p.x, p.z),
+      flashlightOn: this.flashlightOn,
+      moving: Math.abs(p.vx) + Math.abs(p.vz) > 0.05,
+      isSneaking: p.isSneaking,
+      hasSightClue: this.discoveredClueIds.indexOf('clue_inspector_sight') !== -1,
+      hasForgedTicket: this.hasForgedTicket,
+      inYellowLine: p.x >= (mapApi.HAZARD_X || 207),
+      phase: ins.phase, currentRound: this.currentRound, stealthActive: p.stealthTimer > 0
+    });
+    ins.blindspotActive = perception.blindspotActive;
+    ins.effectiveSightRange = perception.effectiveSightRange;
+    ins.suspicion = clamp(ins.suspicion + perception.suspicionRate * simDt, 0, 100);
+
+    var activeDecoy = this.decoys.length > 0 ? this.decoys[0] : null;
+    if (ins.forcedHuntTimer > 0 || (!protectedConcourse && perception.detected && ins.suspicion >= 100)) {
+      if (ins.state !== 'HUNT' || ins.huntTargetId !== 'player') {
+        playSfxSafe('alert');
+        this.spawnFloatingText(ins.x, 2.8, ins.z, '检票员已确认目标', '#ff2c44');
+      }
+      ins.state = 'HUNT';
+      ins.huntTargetId = 'player';
+      ins.huntLoseTimer = 7;
+    } else if (ins.state === 'HUNT' && ins.huntTargetId === 'player' &&
+        (protectedConcourse || (perception.blindspotActive && ins.suspicion < 75))) {
+      ins.state = 'INVESTIGATE';
+      ins.investigateTarget = { x: p.x, z: p.z };
+      ins.investigateTimer = 3;
+    } else if (activeDecoy && dist2D(ins.x, ins.z, activeDecoy.x, activeDecoy.z) < 34) {
+      ins.state = 'INVESTIGATE';
+      ins.investigateTarget = { x: activeDecoy.x, z: activeDecoy.z };
+      ins.investigateTimer = 4.5;
+    } else if (ins.state !== 'HUNT') {
+      var lujin = this.squadById.lujin;
+      if (isPresentNpc(lujin) && dist2D(ins.x, ins.z, lujin.x, lujin.z) < 8.5 &&
+          mapApi.hasLineOfSight(ins.x, ins.z, lujin.x, lujin.z)) {
+        ins.state = 'HUNT';
+        ins.huntTargetId = 'lujin';
+        ins.huntLoseTimer = 4.5;
+      }
+    }
+
+  };
+
   EngineSession.prototype.updateInspector = function (simDt) {
     var ins = this.inspector;
     if (!ins.alive) {
@@ -7830,8 +9843,43 @@
       return;
     }
 
+    if (this.substationIntervention && this.substationIntervention.kind === 'knife') {
+      ins.vis.group.visible = this.canSeeWorldPoint(ins.x, ins.z);
+      this.updateActorSprite(ins, simDt, false);
+      return;
+    }
+
     var p = this.player;
     var mapApi = this.mapApi;
+    ins.forcedHuntTimer = Math.max(0, ins.forcedHuntTimer - simDt);
+    ins.railShockCd = Math.max(0, ins.railShockCd - simDt);
+    ins.yellowBlinkCd = Math.max(0, ins.yellowBlinkCd - simDt);
+    if (ins.inRailTrench) {
+      ins.inRailTrenchTimer = Math.max(0, ins.inRailTrenchTimer - simDt);
+      ins.stunTimer = Math.max(0, ins.stunTimer - simDt);
+      if (ins.inRailTrenchTimer === 0) {
+        this.leaveRailTrench(ins, 205.2, ins.z);
+        ins.repathTimer = 0;
+      }
+      this.updateActorSprite(ins, simDt, false);
+      return;
+    }
+    if (ins.yellowBlinkTimer > 0) {
+      ins.yellowBlinkTimer = Math.max(0, ins.yellowBlinkTimer - simDt);
+      if (ins.yellowBlinkTimer <= 0) {
+        this.spawnAfterimage(ins.x, ins.z, 'inspector', ins.facingLeft, 0xff2238, 0.4, 'dash');
+        this.cancelInspectorWindups();
+        ins.x = 203.5;
+        ins.z = ins.yellowBlinkZ;
+        ins.repathTimer = 0;
+        this.spawnShockRing(ins.x, ins.z, 3.8, 0xff2942, 0.5);
+        this.lockInspectorOnPlayer();
+        ins.vx = ins.vz = 0;
+        ins.vis.group.visible = this.canSeeWorldPoint(ins.x, ins.z);
+        this.updateActorSprite(ins, simDt, false);
+        return;
+      }
+    }
     var cfg = BOSS_DEATH_EXAM_CONFIG;
     var canSeeIns = this.canSeeWorldPoint(ins.x, ins.z);
     ins.vis.group.visible = canSeeIns;
@@ -7847,6 +9895,7 @@
     ins.vz = 0;
     if (ins.slamCd > 0) ins.slamCd = Math.max(0, ins.slamCd - simDt);
     if (ins.chainTimer > 0) ins.chainTimer = Math.max(0, ins.chainTimer - simDt);
+    if (ins.strongChainTimer > 0) ins.strongChainTimer = Math.max(0, ins.strongChainTimer - simDt);
     if (ins.armorBrokenTimer > 0) ins.armorBrokenTimer = Math.max(0, ins.armorBrokenTimer - simDt);
     if (ins.stunImmuneTimer > 0) ins.stunImmuneTimer = Math.max(0, ins.stunImmuneTimer - simDt);
     if (ins.armorMsgCd > 0) ins.armorMsgCd = Math.max(0, ins.armorMsgCd - simDt);
@@ -7862,24 +9911,27 @@
       INFINITY.CombatFeel.updateBossWeakpointVisual(ins.weakpointVis, ins, this.elapsedReal);
     }
 
-    // Phase-2 Mutation evaluation driven by HP threshold & live station threat level
+    // Round 3 releases the Inspector even if combat has yet to cross the mutation threshold.
+    var releasedByRound = this.currentRound >= 3;
+    var phase2 = releasedByRound || ins.phase >= 2;
+    var mutated = phase2 || (ins.hp / Math.max(1, ins.maxHp)) <= cfg.phase2Threshold;
     var mutEval = (INFINITY.AI && typeof INFINITY.AI.evaluateInspectorMutation === 'function')
       ? INFINITY.AI.evaluateInspectorMutation({
         hp: ins.hp,
         maxHp: ins.maxHp,
         threatLevel: this.threatLevel,
         alreadyMutated: ins.mutated,
-        currentPhase: ins.phase
+        currentPhase: phase2 ? 2 : ins.phase
       })
       : {
-        phase: (ins.phase >= 2 || (ins.hp / Math.max(1, ins.maxHp)) <= cfg.phase2Threshold) ? 2 : 1,
-        mutated: (ins.phase >= 2 || (ins.hp / Math.max(1, ins.maxHp)) <= cfg.phase2Threshold),
-        justMutated: ins.phase < 2 && ((ins.hp / Math.max(1, ins.maxHp)) <= cfg.phase2Threshold),
-        mutationTier: ins.phase >= 2 ? 'mutated' : 'dormant',
+        phase: mutated ? 2 : 1,
+        mutated: mutated,
+        justMutated: ins.phase < 2 && mutated,
+        mutationTier: mutated ? 'mutated' : 'dormant',
         threatTier: 'low',
-        speedMult: ins.phase >= 2 ? 1.22 : 1.0,
-        damageMult: ins.phase >= 2 ? 1.18 : 1.0,
-        cooldownMult: ins.phase >= 2 ? 0.82 : 1.0,
+        speedMult: mutated ? 1.22 : 1.0,
+        damageMult: mutated ? 1.18 : 1.0,
+        cooldownMult: mutated ? 0.82 : 1.0,
         blinkCooldownSec: 6.0,
         radioAlert: '【死考警戒 · 二阶段变异】零号检票员撕裂规则外壳，解锁瞬移奇袭与弱点核心机制！'
       };
@@ -7887,9 +9939,12 @@
     ins.mutationTier = mutEval.mutationTier;
     ins.threatTier = mutEval.threatTier;
     var isPhase2 = Boolean(mutEval.mutated || ins.phase >= 2);
-    if (mutEval.justMutated) {
+    if (mutEval.justMutated || (releasedByRound && ins.phase < 2)) {
       ins.phase = 2;
+      ins.name = '零号检票长';
+      if (this.worldTags.inspector) this.worldTags.inspector.nameEl.textContent = ins.name;
       ins.mutated = true;
+      this.advanceExamRounds({ type: 'inspector_phase2' });
       ins.lungeTelegraph = 0;
       ins.lungeWindup = 0;
       ins.lungeActive = 0;
@@ -7928,6 +9983,8 @@
         });
       }
     }
+
+    this.updateInspectorPerception(simDt);
 
     // Boss Phase-2 visual mutation aura (rotating crimson occult floor sigil + slim counter-rotating orbital seal rings)
     if (ins.phase2AuraGroup) {
@@ -8088,7 +10145,7 @@
         // Hit allies in slam radius
         for (var sai = 0; sai < this.squad.length; sai++) {
           var sAlly = this.squad[sai];
-          if (sAlly.alive && dist2D(ins.x, ins.z, sAlly.x, sAlly.z) <= cfg.slamRadius) {
+          if (isPresentNpc(sAlly) && dist2D(ins.x, ins.z, sAlly.x, sAlly.z) <= cfg.slamRadius) {
             this.damageAlly(sAlly, Math.round(34 * mutEval.damageMult));
           }
         }
@@ -8121,7 +10178,7 @@
         ins.cleaveMat.opacity = 0.32 + cProg * 0.52;
       }
       if (ins.teleParryGlint && ins.teleParryGlintMat) {
-        ins.teleParryGlint.visible = true;
+        ins.teleParryGlint.visible = evaluateParryTiming(ins.cleaveTelegraph, cMax) === 'sweet_spot';
         ins.teleParryGlint.position.x = ins.facingLeft ? -0.68 : 0.68;
         ins.teleParryGlint.rotation.z = this.elapsedReal * 9.0;
         ins.teleParryGlint.scale.set(0.85 + cProg * 0.45, 0.85 + cProg * 0.45, 1);
@@ -8144,7 +10201,7 @@
         }
         for (var cai = 0; cai < this.squad.length; cai++) {
           var cAlly = this.squad[cai];
-          if (cAlly.alive && this.isPointInArc(ins.x, ins.z, ins.cleaveDirX, ins.cleaveDirZ, cAlly.x, cAlly.z, 3.9 + cAlly.radius, -0.15)) {
+          if (isPresentNpc(cAlly) && this.isPointInArc(ins.x, ins.z, ins.cleaveDirX, ins.cleaveDirZ, cAlly.x, cAlly.z, 3.9 + cAlly.radius, -0.15)) {
             this.damageAlly(cAlly, Math.round(cDmg * 0.78));
           }
         }
@@ -8218,6 +10275,7 @@
       var nx = ins.x + ins.vx * simDt;
       var nz = ins.z + ins.vz * simDt;
       var step = this.moveEntityWithCollision(ins.x, ins.z, nx, nz, ins.radius);
+      if (this.applyRailEdgeResult(ins, step)) return;
       ins.x = step.x;
       ins.z = step.z;
       this.enforceWardBlockOnInspector();
@@ -8248,7 +10306,7 @@
         } else {
           for (var si = 0; si < this.squad.length; si++) {
             var al = this.squad[si];
-            if (al.alive && dist2D(ins.x, ins.z, al.x, al.z) <= ins.radius + al.radius + 0.55) {
+            if (isPresentNpc(al) && dist2D(ins.x, ins.z, al.x, al.z) <= ins.radius + al.radius + 0.55) {
               ins.lungeHitDone = true;
               this.damageAlly(al, Math.round((isPhase2 ? cfg.lungeAllyDamageP2 : cfg.lungeAllyDamageP1) * mutEval.damageMult));
               break;
@@ -8277,14 +10335,13 @@
       ins.actionTimer = 0.2;
 
       if (ins.teleParryGlint && ins.teleParryGlintMat) {
-        ins.teleParryGlint.visible = true;
+        ins.teleParryGlint.visible = evaluateParryTiming(ins.lungeTelegraph, tMax) === 'sweet_spot';
         ins.teleParryGlint.position.x = ins.facingLeft ? -0.68 : 0.68;
         ins.teleParryGlint.rotation.z = this.elapsedReal * 7.5;
-        var inSweetSpot = progress >= 0.32;
-        var gScale = inSweetSpot ? (0.9 + Math.sin(progress * Math.PI * 3) * 0.45) : (0.45 + progress * 0.5);
+        var gScale = 1.1 + Math.sin(this.elapsedReal * 22) * 0.22;
         ins.teleParryGlint.scale.set(gScale, gScale, 1);
-        ins.teleParryGlintMat.color.setHex(inSweetSpot ? 0xffe484 : 0xff3b4f);
-        ins.teleParryGlintMat.opacity = inSweetSpot ? 0.95 : 0.55;
+        ins.teleParryGlintMat.color.setHex(0xfff1bc);
+        ins.teleParryGlintMat.opacity = 0.95;
       }
 
       if (ins.lungeTelegraph <= 0) {
@@ -8314,37 +10371,6 @@
       return;
     }
 
-    // Vision & target selection (Decoys lure Inspector strongly!)
-    var activeDecoy = this.decoys.length > 0 ? this.decoys[0] : null;
-    if (activeDecoy && dist2D(ins.x, ins.z, activeDecoy.x, activeDecoy.z) < 34) {
-      ins.state = 'INVESTIGATE';
-      ins.investigateTarget = { x: activeDecoy.x, z: activeDecoy.z };
-      ins.investigateTimer = 4.5;
-    } else {
-      // Check line-of-sight to player (Stealth Veil drastically cuts sight range)
-      var sightRange = p.stealthTimer > 0 ? 5.2 : 21.5;
-      var dPlayer = dist2D(ins.x, ins.z, p.x, p.z);
-      var seesPlayer = (dPlayer <= sightRange && mapApi.hasLineOfSight(ins.x, ins.z, p.x, p.z));
-
-      if (seesPlayer) {
-        if (ins.state !== 'HUNT') {
-          playSfxSafe('alert');
-          this.spawnFloatingText(ins.x, 2.8, ins.z, '已锁定无票考生!', '#ff2c44');
-        }
-        ins.state = 'HUNT';
-        ins.huntTargetId = 'player';
-        ins.huntLoseTimer = 7.0;
-      } else {
-        // Also check Lu Jin intercepting close by
-        var lujin = this.squadById['lujin'];
-        if (lujin && lujin.alive && dist2D(ins.x, ins.z, lujin.x, lujin.z) < 8.5 && mapApi.hasLineOfSight(ins.x, ins.z, lujin.x, lujin.z)) {
-          ins.state = 'HUNT';
-          ins.huntTargetId = 'lujin';
-          ins.huntLoseTimer = 4.5;
-        }
-      }
-    }
-
     // Determine movement target based on state (scaled by Phase-2 mutation & threat tier)
     var targetX = ins.x;
     var targetZ = ins.z;
@@ -8353,7 +10379,7 @@
     if (ins.state === 'HUNT') {
       baseSpeed = 7.4 * mutEval.speedMult;
       var tgt = (ins.huntTargetId === 'player') ? p : (this.squadById[ins.huntTargetId] || p);
-      if (tgt.alive === false) tgt = p;
+      if (tgt !== p && !isPresentNpc(tgt)) tgt = p;
       targetX = tgt.x;
       targetZ = tgt.z;
 
@@ -8468,6 +10494,11 @@
     } else {
       // PATROL route
       var pzId = ins.patrolZones[ins.patrolIdx % ins.patrolZones.length];
+      if (pzId === 'concourse' && this.stats.elapsedSec < CONCOURSE_GRACE_SEC) {
+        ins.patrolIdx = (ins.patrolIdx + 1) % ins.patrolZones.length;
+        ins.repathTimer = 0;
+        pzId = ins.patrolZones[ins.patrolIdx];
+      }
       var pz = mapApi.getZoneCenter(pzId);
       targetX = pz.x;
       targetZ = pz.z;
@@ -8477,9 +10508,9 @@
       }
     }
 
-    // Apply slows (Overclock 45% slow, Seal Chain 60% slow)
+    // Seal Chain takes precedence over Yan Ci's signature seal.
     if (p.overclockTimer > 0) baseSpeed *= 0.55;
-    if (ins.chainTimer > 0) baseSpeed *= 0.40;
+    if (ins.chainTimer > 0) baseSpeed *= ins.strongChainTimer > 0 ? 0.40 : 0.65;
 
     // A* Pathfinding
     ins.repathTimer -= simDt;
@@ -8507,6 +10538,7 @@
       var mx = (dx / d) * baseSpeed;
       var mz = (dz / d) * baseSpeed;
       var res = this.moveEntityWithCollision(ins.x, ins.z, ins.x + mx * simDt, ins.z + mz * simDt, ins.radius);
+      if (this.applyRailEdgeResult(ins, res)) return;
       ins.x = res.x;
       ins.z = res.z;
       ins.vx = mx;
@@ -8534,11 +10566,12 @@
   // ---------------------------------------------------------------------------
   EngineSession.prototype.damageInspector = function (amount, kbX, kbZ, isCrit, opts) {
     var ins = this.inspector;
-    if (!ins.alive) return;
+    if (this.ended || this.round4Active || !ins.alive) return;
 
+    var severing = !!(opts && opts.severRuleTether && this.player.limitActiveTimer > 0);
     var wpHit = false;
     var wpEval = null;
-    if ((ins.weakpointTimer || 0) > 0 && INFINITY.AI && typeof INFINITY.AI.evaluateWeakpointExposure === 'function') {
+    if (!(opts && opts.skipWeakpoint) && (ins.weakpointTimer || 0) > 0 && INFINITY.AI && typeof INFINITY.AI.evaluateWeakpointExposure === 'function') {
       var isFlank = (this.player && ((this.player.x < ins.x) !== Boolean(ins.facingLeft)));
       wpEval = INFINITY.AI.evaluateWeakpointExposure({
         weakpointTimer: ins.weakpointTimer,
@@ -8556,9 +10589,15 @@
       armorBrokenTimer: ins.armorBrokenTimer,
       stunTimer: ins.stunTimer,
       overridePct: this.overridePct,
-      ignoreRuleArmor: wpHit || !!(opts && opts.ignoreRuleArmor)
+      truthCount: this.discoveredClueIds.length,
+      paradoxShattered: ins.paradoxShattered,
+      ignoreRuleArmor: severing || wpHit || !!(opts && opts.ignoreRuleArmor)
     });
-    var dmg = wpHit ? wpEval.finalDamage : calc.damage;
+    var dmg = (amount > 0 ? (wpHit ? wpEval.finalDamage : calc.damage) : 0) + (severing ? 28 : 0);
+    if (severing) {
+      ins.sealedPct = Math.min(100, ins.sealedPct + 35);
+      this.spawnFloatingText(ins.x, 3.05, ins.z, '断开规则锁链 · 封印 +35%', '#55f9ff');
+    }
     ins.hp = Math.max(0, ins.hp - dmg);
     ins.hitFlash = 0.16;
     this.triggerActorSquash(ins, 0.84, 1.18);
@@ -8566,10 +10605,14 @@
     playSfxSafe(wpHit ? 'parry_clang' : 'hit_impact');
 
     if (wpHit) {
+      if (opts && (opts.playerImpact || opts.playerAttack) && !ins.weakpointGaugeAwarded && this.currentRound >= 3) {
+        ins.weakpointGaugeAwarded = true;
+        this.addLimitGauge(30);
+      }
       if (wpEval.energyRefund > 0 && this.player) {
         this.player.energy = Math.min(this.player.maxEnergy, this.player.energy + wpEval.energyRefund);
       }
-      if (wpEval.bonusSealPct > 0) {
+      if (wpEval.bonusSealPct > 0 && !severing) {
         ins.sealedPct = Math.min(100, (ins.sealedPct || 0) + wpEval.bonusSealPct);
       }
     }
@@ -8589,7 +10632,8 @@
 
     if (kbX || kbZ) {
       this.applyKnockbackWithWallBounce(ins, kbX, kbZ, 0.28, { announceWallSlam: !!(opts && opts.playerImpact) });
-      this.enforceWardBlockOnInspector();
+      if (!ins.alive) return;
+      if (!ins.inRailTrench) this.enforceWardBlockOnInspector();
     }
 
     if (opts && opts.playerImpact) {
@@ -8621,9 +10665,13 @@
 
     // Taking damage alerts Inspector toward player if not stunned
     if (ins.stunTimer <= 0 && this.player.stealthTimer <= 0) {
-      ins.state = 'HUNT';
-      ins.huntTargetId = 'player';
-      ins.huntLoseTimer = 7.5;
+      if (opts && opts.sourceActor && opts.sourceActor !== this.player) {
+        ins.state = 'HUNT';
+        ins.huntTargetId = opts.sourceActor.id;
+        ins.huntLoseTimer = 5;
+      } else {
+        this.lockInspectorOnPlayer();
+      }
     }
 
     var hpDealtPct = Math.round(((ins.maxHp - ins.hp) / Math.max(1, ins.maxHp)) * 100);
@@ -8651,11 +10699,8 @@
       this.branches.inspector_hunt.outcome = '交战中 · 剩余 HP ' + Math.round(ins.hp) + '/' + Math.round(ins.maxHp) + ' · 封印 ' + Math.round(ins.sealedPct || 0) + '%';
     }
 
-    if (ins.hp <= 0) {
-      this.defeatInspector(false);
-    } else if (ins.sealedPct >= 100) {
-      this.defeatInspector(true);
-    }
+    if (ins.sealedPct >= 100) this.defeatInspector(true);
+    else if (ins.hp <= 0) this.defeatInspector(false);
   };
 
   EngineSession.prototype.defeatInspector = function (sealed) {
@@ -8700,7 +10745,7 @@
     this.recordMissionEvent(
       'branch',
       sealed ? '破局达成 · 规则封印检票员' : '破局达成 · 击杀零号检票员',
-      '规则实体已彻底瓦解，即将进入 A+ 级考场终局结算。',
+      '规则实体已瓦解。腕表将发布回归指令。',
       { branchId: 'inspector_hunt' }
     );
 
@@ -8711,30 +10756,18 @@
         : '【目标击破】零号检票员已彻底瓦解，胸口拟态广播发射源化为黑灰！'
     });
 
-    // Dramatic brief moment before triggering victory ending
-    var self = this;
-    this.vfxList.push({
-      persistent: true, // gameplay timer: victory ending fires on expiry
-      ttl: 1.55,
-      maxTtl: 1.55,
-      update: function (dt) {
-        this.ttl -= dt;
-        if (this.ttl <= 0 && !self.ended) {
-          self.finishExam('kill_inspector');
-        }
-      },
-      dispose: function () {}
-    });
+    this.advanceExamRounds({ type: 'inspector_defeated' });
   };
 
-  EngineSession.prototype.damagePlayer = function (amount, kbX, kbZ) {
+  EngineSession.prototype.damagePlayer = function (amount, kbX, kbZ, opts) {
     var p = this.player;
-    if (p.invulnTimer > 0 || this.ended) return;
+    if (p.invulnTimer > 0 || this.ended || this.round4Active) return;
 
     var dmg = Math.max(1, Math.round(amount));
     if (this.isInsideAnyWard(p.x, p.z)) {
       dmg = Math.round(dmg * 0.55);
     }
+    if (p.guardStanceTimer > 0) dmg = Math.max(1, Math.round(dmg * 0.45));
 
     // Aegis Shield absorption + ripple reflection + shatter burst on break!
     if (p.shieldHp > 0) {
@@ -8756,6 +10789,7 @@
         this.spawnFloatingText(p.x, 2.7, p.z, '护盾碎裂！', '#ff8866');
       }
       playSfxSafe('ward_place');
+      this.hitAdditionalEnemiesInRadius(p.x, p.z, 4.5, 12, 6);
       if (this.inspector.alive && dist2D(p.x, p.z, this.inspector.x, this.inspector.z) < 4.5) {
         var rx = this.inspector.x - p.x;
         var rz = this.inspector.z - p.z;
@@ -8763,13 +10797,16 @@
         this.damageInspector(12, (rx / rl) * 6.0, (rz / rl) * 6.0, false, { impactColor: shCol });
       }
       if (dmg <= 0) {
+        if (opts && opts.sanityLoss) p.sanity = Math.max(0, p.sanity - opts.sanityLoss);
         p.invulnTimer = 0.45;
         return;
       }
     }
 
-    p.hp = Math.max(0, p.hp - dmg);
-    p.sanity = Math.max(0, p.sanity - 5);
+    var deathWard = this.isInsideLimitWard(p.x, p.z);
+    if (!deathWard) this.interruptConsoleChannel();
+    p.hp = Math.max(deathWard ? 1 : 0, p.hp - dmg);
+    p.sanity = Math.max(0, p.sanity - (opts && opts.sanityLoss != null ? opts.sanityLoss : 5));
     p.hitFlash = 0.26;
     p.invulnTimer = 0.65;
     this.triggerActorSquash(p, 0.78, 1.24);
@@ -8778,10 +10815,10 @@
     this.addCameraShake(0.45, 0.28);
     this.hitStopTimer = 0.06;
 
-    if (kbX || kbZ) {
+    if ((kbX || kbZ) && !(deathWard && this.activeChannelConsole)) {
       var kLenP = Math.max(0.01, Math.sqrt((kbX || 0) * (kbX || 0) + (kbZ || 0) * (kbZ || 0)));
       this.addCameraKick(((kbX || 0) / kLenP) * 0.48, ((kbZ || 0) / kLenP) * 0.48);
-      this.applyKnockbackWithWallBounce(p, kbX, kbZ, 0.22, null);
+      this.applyKnockbackWithWallBounce(p, kbX, kbZ, 0.22, { allowPlayerDrop: !opts || !opts.attacker || opts.attacker === this.inspector });
     }
 
     this.spawnFloatingText(p.x, 2.3, p.z, '-' + dmg + ' HP', '#ff3b4f');
@@ -8793,95 +10830,111 @@
   };
 
   EngineSession.prototype.damageAlly = function (ally, amount) {
-    if (!ally || !ally.alive) return;
+    if (!isPresentNpc(ally) || ally.invulnTimer > 0) return;
+    ally.invulnTimer = 0.85;
     var dmg = Math.max(1, Math.round(amount));
     if (this.isInsideAnyWard(ally.x, ally.z)) dmg = Math.round(dmg * 0.55);
-    ally.hp = Math.max(0, ally.hp - dmg);
+    if (ally.shieldHp > 0) {
+      var absorbed = Math.min(ally.shieldHp, dmg);
+      ally.shieldHp -= absorbed;
+      dmg -= absorbed;
+      this.spawnFloatingText(ally.x, 2.3, ally.z, '护盾吸收 ' + absorbed, '#f0c46c');
+      if (dmg === 0) return;
+    }
+    ally.hp = Math.max(this.isInsideLimitWard(ally.x, ally.z) ? 1 : 0, ally.hp - dmg);
     if (typeof ally.sanity === 'number') {
       ally.sanity = Math.max(0, ally.sanity - Math.round(dmg * 0.45));
     }
     ally.hitFlash = 0.24;
     this.spawnFloatingText(ally.x, 2.2, ally.z, '-' + dmg, '#ff7766');
-    if (ally.hp <= 0) {
+    if (ally.hp > 0) return;
+    if (!isFriendlyNpc(ally)) {
       ally.alive = false;
-      this.setBranchState('squad_tactics', 'warning', ally.name + '在考场内重伤失联，小队战力受损。', 100);
-      this.recordMissionEvent(
-        'warning',
-        '队友失联 · ' + ally.name,
-        ally.name + '生命体征归零，已退出本场实时协同。',
-        { branchId: 'squad_tactics' }
-      );
-      this.emitRadio({
-        type: 'system',
-        text: '【队友重伤失联】' + ally.name + '已倒下，失去行动能力！'
-      });
+      ally.vis.group.visible = false;
+      return;
     }
+    ally.downed = true;
+    ally.bleedoutTimer = ALLY_BLEEDOUT_SEC;
+    ally.vx = ally.vz = ally.actionTimer = ally.channelTimer = 0;
+    ally.rescueTargetId = null;
+    ally.rescueProgress = 0;
+    this.setBranchState('squad_tactics', 'warning', ally.name + '濒死，35秒内可救援。', 100);
+    this.emitRadio({ type: 'system', text: '【队友濒死】' + ally.name + '倒下，35秒内可救援。' });
   };
 
   // ---------------------------------------------------------------------------
-  // Ghost Train No.0 Animation (~55s cycle)
+  // Ghost Train No.0 — whistles on the exam clock, independent of travel and dwell.
   // ---------------------------------------------------------------------------
-  EngineSession.prototype.updateGhostTrain = function (simDt) {
-    if (!this.train) return;
+  EngineSession.prototype.updateGhostTrain = function (simDt, examDt) {
     var tr = this.train;
+    var elapsed = this.stats.elapsedSec;
+    var nextWhistle = (this.whistleCount + 1) * TRAIN_CYCLE_SEC;
+    this.trainCountdownSec = this.whistleCount < 3 ? Math.max(0, nextWhistle - elapsed) : 0;
+    if (!tr) return;
     var trainX = (this.mapApi && this.mapApi.TRAIN_X) || TRAIN_X;
     var gridH = (this.mapApi && this.mapApi.GRID_H) || 152;
     var targetDockZ = Math.round(gridH * 0.72);
     var departEndZ = gridH + 66;
 
     if (this.trainPhase === 'waiting') {
-      this.trainCountdownSec -= simDt;
+      if (this.whistleCount >= 3) return;
       if (this.trainCountdownSec <= 5.5 && !this.trainWarned) {
         this.trainWarned = true;
-        playSfxSafe('train_horn');
         this.emitRadio({
           type: 'broadcast',
           speaker: '站台铁轨震动',
-          text: '【铁轨低频轰鸣】零号幽灵列车即将在 5 秒后驶入 0 号站台！请勿滞留铁轨与黄线边缘！'
+          text: '【铁轨低频轰鸣】零号列车将在5秒后鸣笛驶入。离开轨槽和黄线边缘。'
         });
       }
-      if (this.trainCountdownSec <= 0) {
-        this.trainCountdownSec = 0;
+      if (elapsed >= nextWhistle) {
+        this.whistleCount++;
+        this.trainCountdownSec = this.whistleCount < 3 ? nextWhistle + TRAIN_CYCLE_SEC - elapsed : 0;
         this.trainPhase = 'arriving';
         tr.z = -64;
         tr.group.visible = true;
         tr.group.position.set(trainX, RAIL_Y + 0.12, tr.z);
         playSfxSafe('train_horn');
+        this.emitRadio({ type: 'system', text: '【系统腕表】第' + this.whistleCount + '次鸣笛。' });
       }
     } else if (this.trainPhase === 'arriving') {
       var rem = targetDockZ - tr.z;
-      var spd = clamp(rem * 1.45, 4.0, 42);
-      tr.z += spd * simDt;
+      var speed = clamp(rem * 1.45, 4.0, 42);
+      tr.z = Math.min(targetDockZ, tr.z + speed * simDt);
       tr.group.position.z = tr.z;
-      if (dist2D(this.player.x, this.player.z, trainX, gridH * 0.5) < 36) {
-        this.addCameraShake(0.08, 0.1);
-      }
+      if (dist2D(this.player.x, this.player.z, trainX, gridH * 0.5) < 36) this.addCameraShake(0.08, 0.1);
       this.checkTrainCollision();
       if (tr.z >= targetDockZ - 0.15) {
         tr.z = targetDockZ;
+        tr.group.position.z = targetDockZ;
         this.trainPhase = 'docked';
         this.trainInStation = true;
         this.trainTimer = TRAIN_DWELL_SEC;
-        if (this.branches.ghost_train.status === 'locked') {
-          this.setBranchState('ghost_train', 'active', '零号列车已停靠 0 号站台，车门短暂开启（未反转前强登将触发 B 级次优结局）。', 50);
+        this.spawnDockHollows();
+        var message = '车门开放18秒。小心车门负压、黄线与轨槽。';
+        if (this.whistleCount === 2) {
+          message = '车门开放18秒。已完成第二轮的考生可按[E]验票回归，或按[R]确认留场。';
+        } else if (this.whistleCount === 3) {
+          message = '终末车门已开启。负压将把靠近黄线的考生拉入轨槽。';
         }
-        this.recordMissionEvent(
-          'progress',
-          '零号幽灵列车进站停靠',
-          '车门开启停靠 0 号站台；道岔未反转前切勿盲目越线登车。',
-          { branchId: 'ghost_train', zoneId: 'platform0' }
-        );
-        this.emitRadio({
-          type: 'narration',
-          text: '【零号列车停靠】车门无声滑开，车厢内部漆黑一片；车灯正死死照向 0 号站台黄线。'
-        });
+        this.setBranchState('ghost_train', 'active', message, 50);
+        this.recordMissionEvent('progress', '零号幽灵列车进站停靠', message, { branchId: 'ghost_train', zoneId: 'platform0' });
+        this.emitRadio({ type: 'system', text: '【零号列车停靠】' + message });
       }
     } else if (this.trainPhase === 'docked') {
-      this.trainTimer -= simDt;
+      if (this.overridePct < 100) this.applyTrainVacuum(simDt);
+      this.trainTimer = Math.max(0, this.trainTimer - (examDt == null ? simDt : examDt));
       if (this.trainTimer <= 0) {
         this.trainPhase = 'departing';
         this.trainInStation = false;
-        playSfxSafe('train_horn');
+        this.exitWarnTimer = 0;
+        this.player.vacuumEdgeTimer = 0;
+        if (this.whistleCount === 1) {
+          this.whistle1Departed = true;
+          this.advanceExamRounds({ type: 'whistle1_departed' });
+        } else if (this.whistleCount === 2) {
+          this.whistle2Departed = true;
+          this.advanceExamRounds({ type: 'whistle2_departed' });
+        }
       }
     } else if (this.trainPhase === 'departing') {
       tr.z += 38 * simDt;
@@ -8890,25 +10943,113 @@
       if (tr.z >= departEndZ) {
         tr.group.visible = false;
         this.trainPhase = 'waiting';
-        this.trainCountdownSec = TRAIN_CYCLE_SEC;
         this.trainWarned = false;
       }
     }
   };
 
-  EngineSession.prototype.checkTrainCollision = function () {
+  EngineSession.prototype.applyTrainVacuum = function (simDt) {
     var p = this.player;
-    var trainX = (this.mapApi && this.mapApi.TRAIN_X) || TRAIN_X;
-    if (p.x >= trainX - 1.65 && p.x <= trainX + 1.65 && p.z <= this.train.z + 3.4 && p.z >= this.train.z - 62) {
-      this.damagePlayer(40, -10, 0);
-      this.showSpeechBubble('player', '快退回月台！差点被零号列车卷进去！');
+    var lujin = this.squadById.lujin;
+    var force = this.currentRound >= 3 ? 3.8 : 3.4;
+    var playerPull = this.discoveredClueIds.indexOf('clue_yellow_line_clause') !== -1 ? 0.75 : 1;
+    var actors = [p, this.inspector].concat(this.squad, this.hollows);
+    var draggingPlayer = false;
+    for (var i = 0; i < actors.length; i++) {
+      var actor = actors[i];
+      if (!actor || actor.alive === false || actor.downed || actor.inRailTrench ||
+          actor.x < 182 || actor.z < 46 || actor.z > 106 || this.mapApi.getZoneAt(actor.x, actor.z) !== 'platform0') continue;
+      if (hasPlatformVacuumCover(actor.x, actor.z) || this.isInsideAnyWard(actor.x, actor.z) ||
+          this.isInsideLimitWard(actor.x, actor.z) ||
+          (actor === p && p.shieldTimer > 0) ||
+          (isPresentNpc(lujin) && dist2D(lujin.x, lujin.z, actor.x, actor.z) <= 3.5)) continue;
+
+      var pull = actor === p ? force * playerPull : force;
+      var result = this.moveEntityWithCollision(actor.x, actor.z, actor.x + pull * simDt, actor.z, actor.radius);
+      if (actor === p) {
+        draggingPlayer = result.hitRailEdge === true || (p.x >= 207.1 && result.x >= 207.1);
+        if (draggingPlayer) {
+          p.vacuumEdgeTimer += simDt;
+          if (p.vacuumEdgeTimer >= 0.55) {
+            this.dropPlayerIntoTrench(result.z);
+            continue;
+          }
+        }
+      } else if (this.applyRailEdgeResult(actor, result)) continue;
+      actor.x = result.x;
+      actor.z = result.z;
+    }
+    if (!draggingPlayer || p.inRailTrench) p.vacuumEdgeTimer = 0;
+  };
+
+  EngineSession.prototype.checkTrainCollision = function () {
+    if (this.trainPhase !== 'arriving' && this.trainPhase !== 'departing') return;
+    var z = this.train.z;
+    var ins = this.inspector;
+    if (ins.alive && ins.inRailTrenchTimer > 0 && ins.z <= z + 3.4 && ins.z >= z - 62) {
+      ins.inRailTrenchTimer = 0;
+      this.leaveRailTrench(ins, 205.2, ins.z);
+      ins.repathTimer = 0;
+      this.stats.trainCrushedBoss = true;
+      this.spawnFloatingText(ins.x, 2.85, ins.z, '列车碾压 · -180 HP', '#ffcf68', 'crit');
+      this.damageInspector(180, 0, 0, false, { ignoreRuleArmor: true, skipWeakpoint: true, impactColor: 0xffa838 });
+    }
+    var p = this.player;
+    if (p.inRailTrench && p.z <= z + 3.4 && p.z >= z - 62) {
+      this.leaveRailTrench(p, 205.2, p.z);
+      p.dashTimer = 0;
+      this.applyRulePressure(85, 0);
+      this.spawnFloatingText(p.x, 2.25, p.z, '列车撞击 · -85 HP', '#ff6b55');
+      this.addCameraShake(0.6, 0.45);
     }
   };
 
   // ---------------------------------------------------------------------------
   // Fake Broadcasts & Acoustic Ripple System
   // ---------------------------------------------------------------------------
+  EngineSession.prototype.lockInspectorOnPlayer = function () {
+    var ins = this.inspector;
+    if (!ins || !ins.alive) return false;
+    if (ins.state !== 'HUNT' || ins.huntTargetId !== 'player') ins.repathTimer = 0;
+    ins.suspicion = 100;
+    ins.forcedHuntTimer = 4;
+    ins.state = 'HUNT';
+    ins.huntTargetId = 'player';
+    ins.huntLoseTimer = 7;
+    ins.investigateTarget = { x: this.player.x, z: this.player.z };
+    return true;
+  };
+
+  EngineSession.prototype.triggerLieOrNameLock = function () {
+    if (this.ended || this.round4Active ||
+        (this.activeFakeBroadcastTimer <= 0 && (this.lastFakeBroadcastAt === null || this.elapsedReal - this.lastFakeBroadcastAt > 6)) ||
+        !this.lockInspectorOnPlayer()) return false;
+    var p = this.player;
+    this.emitSoundRipple(p.x, p.z, 82, 'false_report');
+    this.emitRadio({ type: 'system', text: '【拟态追猎】高声报出身份或假情报，检票员已锁定声源。' });
+    return true;
+  };
+
+  EngineSession.prototype.alertHollowsFromNoise = function (x, z) {
+    for (var i = 0; i < this.hollows.length; i++) {
+      var h = this.hollows[i];
+      if (dist2D(x, z, h.x, h.z) <= 11) this.frenzyHollow(h);
+    }
+  };
+
+  EngineSession.prototype.hasRepeaterAcousticBoost = function () {
+    var p = this.player;
+    if (this.isInsideAnyWard(p.x, p.z)) return false;
+    return this.hollows.some(function (h) {
+      return h.alive && h.kind === 'repeater' && h.stunTimer <= 0 && dist2D(h.x, h.z, p.x, p.z) <= 8;
+    });
+  };
+
   EngineSession.prototype.triggerFakeBroadcast = function (customText) {
+    this.watchVibrationTimer = 0;
+    if (this.userInteracted && global.navigator && typeof global.navigator.vibrate === 'function') {
+      try { global.navigator.vibrate(0); } catch (_) {}
+    }
     var list = (INFINITY.SCENARIOS && INFINITY.SCENARIOS.station_zero && INFINITY.SCENARIOS.station_zero.fakeBroadcasts) || null;
     var text = customText;
     if (!text) {
@@ -8922,26 +11063,32 @@
     }
 
     this.activeFakeBroadcastTimer = 5.5;
+    this.lastFakeBroadcastAt = this.elapsedReal;
     this.pendingYanciExposeTimer = 2.2;
     this.glitchAmount = Math.max(this.glitchAmount, 0.85);
     playSfxSafe('glitch_burst');
 
-    var sanHit = Math.round(7 * (1 - this.passives.memeResist));
+    var hasEchoClue = this.discoveredClueIds.indexOf('clue_broadcast_echo') !== -1;
+    var verified = hasEchoClue || this.mimicRelayCut;
+    if (this.mimicRelayCut) text = '[残波已验伪] ' + text;
+    else if (hasEchoClue) text = '[已验伪] ' + text;
+    var sanHit = Math.round(7 * (1 - this.passives.memeResist)) * (hasEchoClue ? 0.3 : 1);
     if (sanHit > 0) {
       this.player.sanity = Math.max(0, this.player.sanity - sanHit);
     }
     for (var fbi = 0; fbi < this.squad.length; fbi++) {
       var sqUnit = this.squad[fbi];
-      if (sqUnit.alive && typeof sqUnit.sanity === 'number') {
+      if (isPresentNpc(sqUnit) && typeof sqUnit.sanity === 'number') {
         sqUnit.sanity = Math.max(8, sqUnit.sanity - 9);
       }
     }
 
     this.emitRadio({
       type: 'broadcast',
-      speaker: '【疑似系统播报】',
+      speaker: verified ? '【已验伪广播】' : '【疑似系统播报】',
       text: text,
       fake: true,
+      verifiedFake: verified,
       timeGlitch: true
     });
     if (this.branches.fake_broadcast.status !== 'completed') {
@@ -8964,7 +11111,7 @@
       this.pendingYanciExposeTimer -= simDt;
       if (this.pendingYanciExposeTimer <= 0) {
         var yc = this.squadById['yanci'];
-        if (yc && yc.alive && this.activeFakeBroadcastTimer > 0) {
+        if (isPresentNpc(yc) && this.activeFakeBroadcastTimer > 0) {
           var expose = '腕表秒针未震动，尾音滞后0.3秒——这是检票员的假播报，别上当！';
           this.showSpeechBubble('yanci', expose);
           this.emitRadio({ type: 'dialogue', npcId: 'yanci', speaker: '严辞', text: expose });
@@ -8982,24 +11129,38 @@
     }
 
     if (this.inspector.alive && this.inspector.stunTimer <= 0) {
-      this.fakeBroadcastTimer -= simDt;
-      if (this.fakeBroadcastTimer <= 0) {
-        this.fakeBroadcastTimer = 42;
+      this.fakeBroadcastCooldown -= simDt;
+      if (this.fakeBroadcastCooldown <= 0) {
+        this.fakeBroadcastCooldown = this.mimicRelayCut ? 84 : 42;
         this.triggerFakeBroadcast();
       }
     }
   };
 
+  EngineSession.prototype.getPlayerAcousticMultiplier = function () {
+    var p = this.player;
+    return (p.isSneaking ? 0.25 : 1) * (this.isInsideCalmVent(p.x, p.z) ? 0.65 : 1);
+  };
+
   EngineSession.prototype.emitSoundRipple = function (x, z, strength, sourceTag) {
     var THREE = this.THREE;
+    var playerAction = sourceTag === 'player' || sourceTag === 'attack' || sourceTag === 'skill' ||
+      sourceTag === 'console' || sourceTag === 'console_done' || sourceTag === 'emp' ||
+      sourceTag === 'misfire' || sourceTag === 'mimic_shatter';
     var s = clamp(Number(strength) || 30, 8, 100);
-    if (sourceTag === 'player' || sourceTag === 'attack' || sourceTag === 'skill' || sourceTag === 'console') {
+    if (playerAction) s *= this.getPlayerAcousticMultiplier();
+    if (s >= 25 && (sourceTag === 'attack' || sourceTag === 'skill' || sourceTag === 'npc_attack' ||
+        sourceTag === 'boss' || sourceTag === 'emp' || sourceTag === 'misfire' || sourceTag === 'afc_alarm' ||
+        sourceTag === 'false_report' || sourceTag === 'yellow_line' || sourceTag === 'high_voltage')) {
+      this.alertHollowsFromNoise(x, z);
+    }
+    if (playerAction) {
       this.soundLevel = clamp(Math.max(this.soundLevel, s * 0.9), 0, 100);
     }
 
     var color = 0x6fd8ea;
-    if (sourceTag === 'console' || sourceTag === 'console_done' || sourceTag === 'decoy') color = 0xffa838;
-    else if (sourceTag === 'boss' || sourceTag === 'yellow_line') color = 0xff2c44;
+    if (sourceTag === 'console' || sourceTag === 'console_done' || sourceTag === 'npc_console' || sourceTag === 'decoy') color = 0xffa838;
+    else if (sourceTag === 'boss' || sourceTag === 'yellow_line' || sourceTag === 'high_voltage') color = 0xff2c44;
     else if (sourceTag === 'shenyan') color = 0xc9a66b;
 
     var isSubtleFootstep = (sourceTag === 'player' && s < 35);
@@ -9033,7 +11194,7 @@
     // Alert Inspector if within hearing range
     var ins = this.inspector;
     if (ins && ins.alive && ins.stunTimer <= 0 && sourceTag !== 'boss') {
-      var hearRange = 7.0 + s * 0.24;
+      var hearRange = 7.0 + s * 0.24 + (this.hasRepeaterAcousticBoost() ? 8 : 0);
       var d = dist2D(x, z, ins.x, ins.z);
       if (sourceTag === 'decoy' && d <= 28) {
         ins.state = 'INVESTIGATE';
@@ -9081,12 +11242,33 @@
     setAudioThreatSafe(this.threatLevel);
   };
 
-  EngineSession.prototype.checkWinLoss = function () {
+  EngineSession.prototype.checkWinLoss = function (simDt) {
     if (this.ended) return;
-    if (this.player.hp <= 0) {
+    if (this.round4Active) return;
+    if (this.returnVortexOpen && this.returnVortexTimer <= 0) {
+      this.startRound4AlienPurge();
+      return;
+    }
+    var p = this.player;
+    if (p.hp <= 0) {
       this.finishExam('wipeout');
-    } else if (this.timeRemainingSec <= 0) {
-      this.finishExam(this.overridePct >= 100 ? 'perfect_override' : 'forced_board_survive');
+      return;
+    }
+    if (p.sanity >= 8) p.sanityCollapseTimer = null;
+    if (p.sanity <= 0 && p.sanityCollapseTimer === null) {
+      p.sanityCollapseTimer = 10;
+      this.emitRadio({ type: 'system', text: '【理智崩溃】10秒内将理智恢复至8，否则考核失败。' });
+    }
+    if (p.sanityCollapseTimer !== null) {
+      p.sanityCollapseTimer = Math.max(0, p.sanityCollapseTimer - simDt);
+      if (p.sanityCollapseTimer <= 0) {
+        this.finishExam('wipeout');
+        return;
+      }
+    }
+    if (this.returnVortexOpen) return;
+    if (this.timeRemainingSec <= 0 && this.whistleCount === 3 && this.trainPhase === 'waiting') {
+      this.finishExam('wipeout');
     }
   };
 
@@ -9096,23 +11278,22 @@
     this.emitHudSnapshot();
     if (this.callbacks && typeof this.callbacks.onExamEnd === 'function') {
       try {
-        this.callbacks.onExamEnd(endingType, {
+        var scenario = INFINITY.SCENARIOS && INFINITY.SCENARIOS.station_zero;
+        var ending = scenario && scenario.endings[endingType];
+        var baseScore = ending ? ending.baseScore : 0;
+        this.callbacks.onExamEnd(endingType, Object.assign({}, this.getExamStageStats(), {
           endingType: endingType,
-          overridePct: this.overridePct,
-          cluesFoundCount: this.discoveredClueIds.length,
-          discoveredClueIds: this.discoveredClueIds.slice(),
-          hp: Math.round(this.player.hp),
-          sanity: Math.round(this.player.sanity),
+          grade: ending ? ending.grade : null,
+          baseScore: baseScore,
+          score: baseScore > 0 ? Math.max(0, baseScore + this.roundPoints - this.ruleFines) : 0,
           damageDealt: this.stats.damageDealt,
           damageTaken: this.stats.damageTaken,
           parries: this.stats.parries,
           skillsCast: this.stats.skillsCast,
           fakeBroadcastsCancelled: this.stats.fakeBroadcastsCancelled,
           inspectorDefeated: this.stats.inspectorDefeated,
-          inspectorSealed: this.stats.inspectorSealed,
-          elapsedSec: Math.round(this.stats.elapsedSec),
           survivorIds: this.squad.filter(function (s) { return s.alive; }).map(function (s) { return s.id; })
-        });
+        }));
       } catch (_) {}
     }
   };
@@ -9610,7 +11791,7 @@
       this.flashLight.position.set(p.x, 2.15, p.z);
       this.flashTarget.position.set(p.x + dir.x * 7.2, 0.15, p.z + dir.z * 7.2);
       // Flashlight is the dominant key light under Mignola noir contrast
-      this.flashLight.intensity = p.stealthTimer > 0 ? 1.55 : 4.4;
+      this.flashLight.intensity = this.flashlightOn ? (p.stealthTimer > 0 ? 1.55 : 4.4) : 0;
     }
     if (this.playerGlow) {
       this.playerGlow.position.set(p.x, 1.55, p.z);
@@ -9685,6 +11866,8 @@
           flk *= lerp(0.12, 1.0, recover) * (Math.sin(t * 37.0 + def.seed * 3.0) > -0.25 ? 1.0 : 0.14);
         }
       }
+      if (this.stationBlackoutTimer > 0) flk *= 0.03;
+      else if (this.stationFlickerTimer > 0) flk *= Math.sin(t * 50) > 0.65 ? 0.38 : 0.10;
       levels[li] = flk;
       overrides[li] = overrideHex;
     }
@@ -9823,13 +12006,14 @@
   EngineSession.prototype.getActorById = function (id) {
     if (id === 'player') return this.player;
     if (id === 'inspector') return this.inspector;
+    if (id === 'alien_executioner') return this.alienExecutioner;
     return this.squadById[id] || null;
   };
 
   EngineSession.prototype.showSpeechBubble = function (actorId, text) {
     if (!this.bubblesLayer || !text) return;
     var actor = this.getActorById(actorId);
-    if (!actor) return;
+    if (!actor || (this.squadById[actorId] && !isPresentNpc(actor))) return;
     // True infinite-flow spatial isolation: distant teammates in other sectors speak via radio log, not on-screen bubbles
     if (actorId !== 'player' && this.player) {
       var dBubble = dist2D(actor.x, actor.z, this.player.x, this.player.z);
@@ -9951,7 +12135,9 @@
         tag.el.style.display = 'none';
         continue;
       }
-      var yOff = tid === 'inspector' ? (ACTOR_DIMENSIONS.inspector.height + 0.14) : (ACTOR_DIMENSIONS.squad.height + 0.18);
+      var yOff = tid === 'alien_executioner'
+        ? (ACTOR_DIMENSIONS.inspector.height * 1.32 + 0.18)
+        : (tid === 'inspector' ? (ACTOR_DIMENSIONS.inspector.height + 0.14) : (ACTOR_DIMENSIONS.squad.height + 0.18));
       var scr = this.projectToScreen(actor.x, yOff, actor.z);
       var visibleInFog = this.canSeeWorldPoint(actor.x, actor.z);
       if (!scr || !visibleInFog || scr.x < -60 || scr.x > w + 60 || scr.y < -40 || scr.y > h + 40) {
@@ -9979,7 +12165,7 @@
         continue;
       }
       var bActor = this.getActorById(bid);
-      if (!bActor || bActor.alive === false) {
+      if (!bActor || bActor.alive === false || bActor.downed) {
         b.el.style.display = 'none';
         continue;
       }
@@ -10029,9 +12215,46 @@
       }
     }
 
+    if (this.examStatusEl) {
+      var p = this.player;
+      var status = '';
+      var statusColor = '#f0c46c';
+      if (this.round4Active) {
+        status = '10G 重力 · 暗金碎星斩 ' + Math.ceil(Math.max(0, ALIEN_PURGE_DURATION - this.alienExecutioner.elapsed)) + 's';
+        statusColor = '#ffd25a';
+      } else if (p.inRailTrench) {
+        status = '750V 轨槽 · 寻找应急黄梯';
+        statusColor = '#ffdf65';
+      } else if (this.returnVortexOpen) {
+        status = '血色白光 ' + Math.ceil(this.returnVortexTimer) + 's · ' +
+          (this.overridePct >= 100 ? '撤离闸门或车门' : '撤离闸门') + ' [E] 回归 · [R] 留场迎战必死';
+        statusColor = '#ff8c9e';
+      } else if (p.sanityCollapseTimer !== null) {
+        status = '理智崩溃 ' + Math.ceil(p.sanityCollapseTimer) + 's · 恢复至 8 SAN';
+        statusColor = '#ff8c9e';
+      } else if (p.limitActiveTimer > 0) {
+        status = '宵练不杀镇界 ' + Math.ceil(p.limitActiveTimer) + 's';
+        statusColor = '#55f9ff';
+      } else if (this.watchVibrationTimer > 0) {
+        status = '腕表震动 · 第' + this.currentRound + '轮';
+      } else if (this.canBoardRound2()) {
+        status = '合规车门 ' + Math.ceil(this.trainTimer) + 's · [E] 验票回归 · [R] 留场';
+      } else if (this.currentRound >= 3 && !this.stats.limitBreakUsed) {
+        status = p.limitGauge >= 100 ? '[V] 宵练不杀镇界' : '极限 ' + Math.floor(p.limitGauge) + '%';
+        statusColor = '#55f9ff';
+      } else if (this.currentRound < 3 && this.inspector.alive &&
+          this.canSeeWorldPoint(this.inspector.x, this.inspector.z)) {
+        status = (this.inspector.blindspotActive ? '静默盲区 · ' : '') + '检票怀疑 ' + Math.round(this.inspector.suspicion) + '%';
+        statusColor = this.inspector.blindspotActive ? '#55f9ff' : '#f0c46c';
+      }
+      this.examStatusEl.textContent = status;
+      this.examStatusEl.style.display = status ? 'block' : 'none';
+      this.examStatusEl.style.color = statusColor;
+    }
+
     // Floating [E] Interactable Prompt
     if (this.promptEl) {
-      var ni = this.nearbyInteractable;
+      var ni = this.getNearbyExamInteraction();
       if (!ni) {
         this.promptEl.style.display = 'none';
       } else {
@@ -10041,10 +12264,23 @@
         } else {
           var suffix = '';
           var prefixLabel = ni.label;
-          if (ni.type === 'console') {
-            suffix = ' (' + Math.round(ni.progress) + '%)';
+          if (this.isReturnVortexPoint(ni)) {
+            prefixLabel = '踏入血色白光';
+            suffix = ' (' + Math.ceil(this.returnVortexTimer) + 's)';
+          } else if (ni.type === 'console') {
+            if (!this.isConsoleUnlocked(ni)) {
+              suffix = ni.id === 'int_console_dispatch' ? ' · 先完成 Z-04' : ' · 门闩锁定';
+            } else {
+              suffix = ' (' + Math.round(ni.progress) + '%) · [R] 强行拉闸';
+            }
           } else if (ni.type === 'exit') {
-            suffix = (this.overridePct >= 100 || !this.inspector.alive) ? ' [可撤离]' : ' [道岔' + this.overridePct + '%]';
+            suffix = ' [锁定]';
+          } else if (ni.type === 'train_door') {
+            suffix = this.canBoardRound2() ? ' [合规回归]' : (this.trainInStation ? ' [车门开放]' : ' [未停靠]');
+          } else if (ni.type === 'rail_ladder') {
+            prefixLabel = '攀爬应急黄梯脱出轨槽';
+          } else if (ni.type === 'substation_bolt') {
+            suffix = ' · [R] 肩撞';
           } else if (ni.type === 'destructible_cover') {
             prefixLabel = (ni.actionLabel || '破拆掩体') + ' · ' + ni.label;
             suffix = ' (HP ' + Math.round(ni.hp) + '/' + Math.round(ni.maxHp) + ')';
@@ -10063,6 +12299,92 @@
   // ---------------------------------------------------------------------------
   // HUD Snapshot Builder (Matches CONTRACT_25D.md 100%)
   // ---------------------------------------------------------------------------
+  EngineSession.prototype.getExamStageStats = function () {
+    var p = this.player;
+    var alien = this.alienExecutioner;
+    var shenyan = this.squadById.shenyan;
+    var shenyanStatus = shenyan && shenyan.neutralized ? 'neutralized' :
+      (!isPresentNpc(shenyan) ? 'absent' : (this.shenyanExposed ? 'exposed' :
+        (this.shenyanBetrayalTriggered ? 'betrayed' : (this.shenyanOfferAccepted ? 'ticket_accepted' : 'present'))));
+    return {
+      currentRound: this.currentRound,
+      publishedRounds: this.publishedRounds.slice(),
+      roundsCompleted: this.roundsCompleted.slice(),
+      roundPoints: this.roundPoints,
+      whistleCount: this.whistleCount,
+      whistle1Departed: this.whistle1Departed,
+      whistle2Departed: this.whistle2Departed,
+      elapsedSec: this.stats.elapsedSec || 0,
+      overridePct: Math.round(this.overridePct),
+      cluesFoundCount: this.discoveredClueIds.length,
+      discoveredClueIds: this.discoveredClueIds.slice(),
+      envCluesFoundCount: this.environmentClues.length,
+      hp: Math.round(p.hp),
+      maxHp: Math.round(p.maxHp),
+      energy: Math.round(p.energy),
+      maxEnergy: Math.round(p.maxEnergy),
+      sanity: Math.round(p.sanity),
+      maxSanity: Math.round(p.maxSanity),
+      watchVibrating: this.watchVibrationTimer > 0,
+      watchVibrationTimer: this.watchVibrationTimer,
+      activeFakeBroadcastTimer: this.activeFakeBroadcastTimer,
+      fakeBroadcastAgeSec: this.lastFakeBroadcastAt === null ? null : this.elapsedReal - this.lastFakeBroadcastAt,
+      flashlightOn: this.flashlightOn,
+      stationFlickerTimer: this.stationFlickerTimer,
+      isSneaking: p.isSneaking,
+      parryCd: p.parryCd,
+      guardStanceTimer: p.guardStanceTimer,
+      dodgeCd: p.dodgeCd,
+      focusOverheatTimer: p.focusOverheatTimer,
+      limitGauge: p.limitGauge,
+      limitActiveTimer: p.limitActiveTimer,
+      limitExhausted: p.limitExhausted,
+      weaponDamaged: p.weaponDamaged,
+      limitBreakUsed: this.stats.limitBreakUsed,
+      sweetSpotParries: this.stats.sweetSpotParries,
+      paradoxShattered: this.stats.paradoxShattered,
+      inspectorSealed: this.stats.inspectorSealed,
+      alliesRevived: this.stats.alliesRevived,
+      squadDeaths: this.stats.squadDeaths,
+      downedAlliesCount: this.squad.filter(function (npc) { return npc.alive && npc.downed; }).length,
+      shenyanCountered: this.stats.shenyanCountered,
+      shenyanStatus: shenyanStatus,
+      shenyanExposed: this.shenyanExposed,
+      shenyanOfferAccepted: this.shenyanOfferAccepted,
+      shenyanBetrayalTriggered: this.shenyanBetrayalTriggered,
+      substationDoorLocked: this.substationDoorLocked,
+      substationBoltHp: this.substationBoltHp,
+      salvageParts: this.salvageParts,
+      stationBlackoutTimer: this.stationBlackoutTimer,
+      mimicRelayCut: this.mimicRelayCut,
+      misfires: this.stats.misfires,
+      hasRedStampPass: this.hasRedStampPass,
+      hasForgedTicket: this.hasForgedTicket,
+      hasTechUnlock: this.hasTechUnlock,
+      ticketFragments: this.ticketFragments,
+      hasMaintenanceSlip: this.hasMaintenanceSlip,
+      afcGateCleared: this.afcGateCleared,
+      afcGateForced: this.afcGateForced,
+      ruleFines: this.ruleFines,
+      ruleFineReasons: this.ruleFineReasons.slice(),
+      returnVortexOpen: this.returnVortexOpen,
+      returnVortexTimer: this.returnVortexTimer,
+      round4ForcedStay: this.round4ForcedStay,
+      hollowsCount: this.hollows.length,
+      inRailTrench: !!p.inRailTrench,
+      canTriggerParadox: this.canTriggerParadox(),
+      canRadioParadox: this.canRadioQuestionInspector(),
+      round4Active: this.round4Active,
+      alienExecutioner: alien ? {
+        id: alien.id, name: alien.name, x: alien.x, z: alien.z, immune: alien.immune,
+        remainingSec: Math.max(0, ALIEN_PURGE_DURATION - alien.elapsed)
+      } : null,
+      trainCrushedBoss: this.stats.trainCrushedBoss,
+      witnessedAlienSilhouette: this.stats.witnessedAlienSilhouette,
+      sanityCollapseTimer: p.sanityCollapseTimer
+    };
+  };
+
   EngineSession.prototype.getSnapshot = function () {
     var p = this.player;
     var ins = this.inspector;
@@ -10094,6 +12416,7 @@
           label: it.label,
           progress: Math.round(it.progress || 0),
           done: !!it.done,
+          locked: !it.done && !this.isConsoleUnlocked(it),
           overrideValue: it.overrideValue || 50
         });
       }
@@ -10106,6 +12429,8 @@
         key: sl.key,
         name: isRecall ? sl.name + '(召回)' : sl.name,
         archetype: sl.archetype,
+        discounted: sl.discounted,
+        castCount: sl.castCount,
         color: sl.color,
         cooldownLeft: Number(sl.cooldownLeft.toFixed(1)),
         cooldownMax: sl.cooldownMax,
@@ -10138,7 +12463,12 @@
         maxHp: Math.round(n.maxHp),
         order: n.order,
         orderLabel: n.orderLabel,
-        alive: n.alive
+        alive: n.alive,
+        downed: n.downed,
+        bleedoutTimer: n.bleedoutTimer,
+        isExternal: n.isExternal,
+        faction: n.faction,
+        neutralized: !!n.neutralized
       };
     });
 
@@ -10152,15 +12482,14 @@
       return { x: w.x, z: w.z, r: w.radius };
     });
 
-    var near = this.nearbyInteractable ? {
-      id: this.nearbyInteractable.id,
-      label: this.nearbyInteractable.type === 'destructible_cover'
-        ? ((this.nearbyInteractable.actionLabel || '破拆掩体') + ' · ' + this.nearbyInteractable.label)
-        : (this.nearbyInteractable.type === 'scene_trigger'
-          ? ((this.nearbyInteractable.actionLabel || '启动机关') + ' · ' + this.nearbyInteractable.label)
-          : this.nearbyInteractable.label),
-      type: this.nearbyInteractable.type,
-      progress: Math.round(this.nearbyInteractable.progress)
+    var nearby = this.getNearbyExamInteraction();
+    var near = nearby ? {
+      id: nearby.id,
+      label: nearby.type === 'destructible_cover'
+        ? ((nearby.actionLabel || '破拆掩体') + ' · ' + nearby.label)
+        : (nearby.type === 'scene_trigger' ? ((nearby.actionLabel || '启动机关') + ' · ' + nearby.label) : nearby.label),
+      type: nearby.type,
+      progress: Math.round(nearby.progress)
     } : null;
 
     var dynamicMini = [];
@@ -10209,7 +12538,7 @@
 
     var activeZoneCfg = this.activeZoneConfig || resolveZoneSceneConfig(pZoneId, mapApi);
 
-    return {
+    return Object.assign(this.getExamStageStats(), {
       zoneId: pZoneId,
       zoneName: pZone.name,
       zoneCode: pZone.code,
@@ -10219,16 +12548,11 @@
       zoneSceneAssetKey: activeZoneCfg && activeZoneCfg.assetSet ? activeZoneCfg.assetSet.key : null,
       zoneAudioId: activeZoneCfg && activeZoneCfg.audio ? activeZoneCfg.audio.id : null,
       zoneAudioLabel: activeZoneCfg && activeZoneCfg.audio ? activeZoneCfg.audio.label : null,
-      elapsedSec: Math.floor(this.stats.elapsedSec || 0),
       timeRemainingSec: Math.ceil(this.timeRemainingSec),
       trainCountdownSec: Math.ceil(this.trainCountdownSec),
       trainInStation: this.trainInStation,
-      overridePct: Math.round(this.overridePct),
-      cluesFoundCount: this.discoveredClueIds.length,
       cluesTotal: cluesTotal,
-      discoveredClueIds: this.discoveredClueIds.slice(),
       environmentClues: this.environmentClues ? this.environmentClues.slice() : [],
-      envCluesFoundCount: this.environmentClues ? this.environmentClues.length : 0,
       envCluesTotal: destructiblesTotal + triggersTotal,
       latestEnvironmentClue: this.latestEnvironmentClue || null,
       destructiblesTotal: destructiblesTotal,
@@ -10241,17 +12565,18 @@
       missionLogVersion: this.missionLogVersion,
       missionLog: this.missionLog.slice(),
       branches: this.getBranchesList(),
-      hp: Math.round(p.hp),
-      maxHp: Math.round(p.maxHp),
-      energy: Math.round(p.energy),
-      maxEnergy: Math.round(p.maxEnergy),
-      sanity: Math.round(p.sanity),
-      maxSanity: Math.round(p.maxSanity),
+      legalExtraction: this.getLegalExtractionOption(),
       soundLevel: Math.round(this.soundLevel),
       threatLevel: Math.round(this.threatLevel),
       slowMo: this.slowMo || this.inputPaused,
       inCombat: Boolean(this.combatFocusTimer > 0 || (ins && ins.alive && dBoss < 12.5)),
       inspector: {
+        name: ins.name,
+        suspicion: Math.round(ins.suspicion),
+        blindspotActive: !!ins.blindspotActive,
+        effectiveSightRange: ins.effectiveSightRange,
+        inRailTrench: !!ins.inRailTrench,
+        paradoxShattered: !!ins.paradoxShattered,
         hp: Math.round(ins.hp),
         maxHp: Math.round(ins.maxHp),
         phase: ins.phase || 1,
@@ -10278,6 +12603,7 @@
       slots: slotsSnap,
       resonanceSummary: (this.loadout && this.loadout.resonanceSummary) || null,
       squad: squadSnap,
+      presentNpcs: this.squad.filter(isPresentNpc).map(function (npc) { return npc.id; }),
       minimap: {
         player: { x: p.x, z: p.z },
         inspector: { x: ins.x, z: ins.z, visible: insVisible },
@@ -10285,6 +12611,11 @@
         wards: wardsMini,
         consoles: consolesMini,
         dynamicPoints: dynamicMini,
+        revealedClues: this.revealedClueIds.slice(),
+        calmVents: this.calmVents.map(function (vent) { return { x: vent.x, z: vent.z, r: vent.radius }; }),
+        hollows: this.hollows.filter(function (hollow) {
+          return hollow.alive && this.canSeeWorldPoint(hollow.x, hollow.z);
+        }, this).map(function (hollow) { return { x: hollow.x, z: hollow.z, kind: hollow.kind }; }),
         hasRecon: hasRecon,
         reconActive: reconActive,
         currentZone: pZoneId,
@@ -10299,7 +12630,7 @@
           maxTtl: this.focusWaypoint.maxTtl
         } : null
       }
-    };
+    });
   };
 
   EngineSession.prototype.emitHudSnapshot = function () {
@@ -10315,6 +12646,7 @@
   // ---------------------------------------------------------------------------
   EngineSession.prototype.setSlowMo = function (enabled) {
     var next = !!enabled;
+    if (next && (this.round4Active || this.player.focusOverheatTimer > 0 || this.player.energy < 18)) return;
     if (this.slowMo === next) return;
     this.slowMo = next;
     playSfxSafe(next ? 'crisis_freeze' : 'ui_click');
@@ -10331,6 +12663,8 @@
     if (this.inputPaused) {
       this.keys = Object.create(null);
       this.mouseDownLmb = false;
+      this.shiftPressedAt = null;
+      this.player.isSneaking = false;
       this.cancelAimPreview();
     }
     this.emitHudSnapshot();
@@ -10341,6 +12675,7 @@
   // ---------------------------------------------------------------------------
   EngineSession.prototype.unmount = function () {
     this.mounted = false;
+    if (this.restoreLiveRadio) this.restoreLiveRadio();
 
     if (this.rafId !== null) {
       try { global.cancelAnimationFrame(this.rafId); } catch (_) {}
@@ -10420,6 +12755,12 @@
     this.soundRipples = [];
 
     this.removeBlinkBeacon();
+    this.hollows.forEach(this.disposeEncounterActor, this);
+    this.hollows = [];
+    if (this.alienExecutioner) this.disposeEncounterActor(this.alienExecutioner);
+    this.alienExecutioner = null;
+    this.actorRigAssets = null;
+    while (this.mimicIllusions.length > 0) this.removeMimicIllusion(this.mimicIllusions.length - 1);
     this.clearReconBeacons();
     this.clearFocusWaypoint();
     this.disposePostFx();
@@ -10474,19 +12815,20 @@
   // ---------------------------------------------------------------------------
   INFINITY.World25D = {
     mount: function (containerEl, state, callbacks) {
-      if (activeSession) {
-        activeSession.unmount();
-        activeSession = null;
-      }
-      var session = new EngineSession(containerEl, state, callbacks);
-      activeSession = session;
-      return session.mount();
+      try {
+        INFINITY.World25D.unmount();
+        activeSession = new EngineSession(containerEl, state, callbacks);
+        if (activeSession.mount()) return true;
+      } catch (_) {}
+      activeSession = null;
+      return false;
     },
 
     unmount: function () {
       if (activeSession) {
-        activeSession.unmount();
+        var session = activeSession;
         activeSession = null;
+        session.unmount();
       }
     },
 
@@ -10522,6 +12864,14 @@
       return false;
     },
 
+    getLegalExtractionOption: function () {
+      return activeSession && activeSession.mounted ? activeSession.getLegalExtractionOption() : null;
+    },
+
+    confirmExtraction: function (allowAbandon) {
+      return activeSession && activeSession.mounted ? activeSession.confirmExtraction(allowAbandon) : { ok: false };
+    },
+
     applySquadOrders: function (orders) {
       if (activeSession && activeSession.mounted) {
         activeSession.applySquadOrders(orders);
@@ -10538,6 +12888,23 @@
       if (activeSession && activeSession.mounted) {
         activeSession.triggerFakeBroadcast(text);
       }
+    },
+
+    confirmRemoteConsoleLatch: function (npcId) {
+      return !!activeSession && activeSession.mounted && activeSession.confirmRemoteConsoleLatch(npcId);
+    },
+
+    exposeShenYanToInspector: function () {
+      return !!activeSession && activeSession.mounted && activeSession.exposeShenYanToInspector();
+    },
+
+    triggerInstitutionalParadox: function () {
+      return !!activeSession && activeSession.mounted && activeSession.canRadioQuestionInspector() &&
+        activeSession.triggerInstitutionalParadox();
+    },
+
+    triggerLieOrNameLock: function () {
+      return !!activeSession && activeSession.mounted && activeSession.triggerLieOrNameLock();
     },
 
     getSnapshot: function () {
@@ -10577,6 +12944,11 @@
     NPC_PATROL_ROUTES: NPC_PATROL_ROUTES,
     resolveAutonomousNpcGoal: resolveAutonomousNpcGoal,
     computePlayerOrbiterCount: computePlayerOrbiterCount,
+    getPlayerEquippedItems: getPlayerEquippedItems,
+    evaluateExamRoundProgression: evaluateExamRoundProgression,
+    evaluateParryTiming: evaluateParryTiming,
+    evaluateInspectorPerception: evaluateInspectorPerception,
+    hasPlatformVacuumCover: hasPlatformVacuumCover,
     hasPassiveReconItem: hasPassiveReconItem,
     evaluatePointVisibility: evaluatePointVisibility,
     computeBossDamageTaken: computeBossDamageTaken,

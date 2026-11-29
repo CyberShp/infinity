@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>无限·活体考场终端 // 零号回廊</title>
-  <link rel="stylesheet" href="sim.css?v=16">
+  <link rel="stylesheet" href="sim.css?v=18">
   <!-- Strict load order per world25d/CONTRACT_25D.md (classic defer scripts, zero ES-module CORS issues) -->
   <script defer src="vendor/three.min.js?v=4"></script>
   <script defer src="vendor/GLTFLoader.js?v=7"></script>
@@ -13,23 +13,23 @@
   <script defer src="data/art_tokens.js?v=1"></script>
   <script defer src="data/shop_catalog.js?v=4"></script>
   <script defer src="data/world_cast.js?v=6"></script>
-  <script defer src="data/scenario_station_zero.js?v=4"></script>
-  <script defer src="engine/rule_engine.js?v=4"></script>
-  <script defer src="engine/ai_director.js?v=4"></script>
+  <script defer src="data/scenario_station_zero.js?v=5"></script>
+  <script defer src="engine/rule_engine.js?v=7"></script>
+  <script defer src="engine/ai_director.js?v=6"></script>
   <script defer src="engine/audio_engine.js?v=7"></script>
   <script defer src="data/asset_manifest.js?v=13"></script>
   <script defer src="assets/bundles/heavy_ink_embedded_assets.js?v=8"></script>
   <script defer src="world25d/heavy_ink_3d.js?v=9"></script>
   <script defer src="world25d/pixel_sprites.js?v=14"></script>
-  <script defer src="world25d/station_map.js?v=13"></script>
+  <script defer src="world25d/station_map.js?v=14"></script>
   <script defer src="world25d/skill_archetypes.js?v=8"></script>
-  <script defer src="world25d/scene_architect.js?v=22"></script>
+  <script defer src="world25d/scene_architect.js?v=23"></script>
   <script defer src="world25d/vfx_studio.js?v=8"></script>
   <script defer src="world25d/combat_feel.js?v=2"></script>
-  <script defer src="world25d/engine_25d.js?v=26"></script>
+  <script defer src="world25d/engine_25d.js?v=31"></script>
   <script defer src="ui/tactical_canvas.js?v=4"></script>
   <script defer src="ui/icon_synth.js?v=2"></script>
-  <script defer src="ui/app_ui.js?v=19"></script>
+  <script defer src="ui/app_ui.js?v=24"></script>
 </head>
 <body data-scene="hall">
   <!-- Top Wristwatch Telemetry Bar -->
@@ -161,7 +161,7 @@
               <button id="btn-toggle-hud-recede" class="hud25d-mini-btn" type="button" title="切换纯净战斗视野 / 自动让位 (H)">视野</button>
               <button id="btn-toggle-mission-panel" class="hud25d-mini-btn" type="button" title="展开/收起任务进度与分支日志 (L)">任务</button>
               <button id="btn-show-clues" class="hud25d-mini-btn" type="button" title="查看已破译线索簿">线索</button>
-              <button id="btn-extract-exam" class="hud25d-mini-btn accent" type="button" title="提前撤离并结算">结算</button>
+              <button id="btn-extract-exam" class="hud25d-mini-btn accent" type="button" title="核验回归通道与结算">结算</button>
             </div>
           </div>
 
@@ -173,16 +173,31 @@
           <div class="hud25d-clock-row" id="hud25d-clock-box">
             <div class="hud25d-clock-cell">
               <span class="hud25d-k">考场剩余</span>
-              <strong id="hud25d-clock-val" class="mono accent-gold">90:00</strong>
+              <strong id="hud25d-clock-val" class="mono accent-gold">09:00</strong>
             </div>
             <div class="hud25d-clock-cell">
               <span class="hud25d-k">零号列车</span>
-              <strong id="hud25d-train-val" class="mono accent-crimson">15:00</strong>
+              <strong id="hud25d-train-val" class="mono accent-crimson">03:00</strong>
             </div>
             <div class="hud25d-clock-cell">
               <span class="hud25d-k">声纹 / 威胁</span>
               <strong id="hud25d-threat-val" class="mono accent-cyan">10 / 15</strong>
             </div>
+          </div>
+
+          <section id="hud25d-round-bar" aria-label="腕表考题">
+            <div class="hud25d-watch-line">
+              <strong id="hud25d-round-badge">R1/3 · 抉择《验票入站》</strong>
+              <span id="hud25d-watch-verify">⌚ 表盘震动校验</span>
+            </div>
+            <div id="hud25d-round-desc">验明腕表与票根，穿过闸机并避开首轮巡检。</div>
+          </section>
+          <div id="hud25d-tactical-strip" aria-label="战术状态">
+            <span id="hud25d-flashlight">[F] 手电:开</span>
+            <span id="hud25d-limit" class="mono">[V] 破限剑心: 0%</span>
+            <span id="hud25d-credential">残票 0/3</span>
+            <span id="hud25d-salvage">破拆件 ×0</span>
+            <span id="hud25d-fine" hidden>罚单 -0</span>
           </div>
 
           <div class="hud25d-objectives">
@@ -214,7 +229,7 @@
 
             <div class="hud25d-obj-meta">
               <div class="hud25d-clue-group">
-                <button id="hud25d-clues-pill" class="hud25d-clue-pill" type="button" title="打开线索簿">线索 <strong id="hud25d-clues-val" class="mono accent-gold">0/6</strong></button>
+                <button id="hud25d-clues-pill" class="hud25d-clue-pill" type="button" title="打开线索簿">线索 <strong id="hud25d-clues-val" class="mono accent-gold">0/8</strong></button>
                 <button id="hud25d-env-clues-pill" class="hud25d-env-clue-pill" type="button" title="查看掩体与机关环境线索">环境 <strong id="hud25d-env-clues-val" class="mono accent-cyan">0/22</strong></button>
               </div>
               <span id="hud25d-inspector-status" class="hud25d-inspector-pill">检票员：巡逻中 · --m</span>
@@ -399,10 +414,12 @@
 
           <div class="hud25d-controls-legend">
             <span><kbd>WASD</kbd> 移动</span>
-            <span><kbd>鼠标</kbd> 瞄准</span>
-            <span><kbd>Space</kbd> 子弹时间</span>
+            <span><kbd>RMB/Q</kbd> 振刀</span>
+            <span><kbd>Shift</kbd> 闪避/敛息</span>
+            <span><kbd>F</kbd> 手电</span>
+            <span><kbd>V</kbd> 破限</span>
+            <span><kbd>Space</kbd> 凝神</span>
             <span><kbd>Enter</kbd> 无线电</span>
-            <span><kbd>L</kbd> 任务面板</span>
           </div>
         </div>
       </div>

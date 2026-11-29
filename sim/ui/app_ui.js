@@ -1304,6 +1304,34 @@
       }
     }
 
+    (mm.calmVents || []).forEach(function (vent) {
+      ctx.beginPath();
+      ctx.arc(vent.x * scale, vent.z * scale, vent.r * scale, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(88, 196, 166, 0.17)';
+      ctx.strokeStyle = 'rgba(88, 196, 166, 0.48)';
+      ctx.lineWidth = 1;
+      ctx.fill();
+      ctx.stroke();
+    });
+    var revealedClues = mm.revealedClues || [];
+    if (mapMod && revealedClues.length) {
+      mapMod.getInteractables().forEach(function (item) {
+        if (item.type !== 'clue' || revealedClues.indexOf(item.clueId) === -1) return;
+        ctx.save();
+        ctx.translate(item.x * scale, item.z * scale);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#f3d18a';
+        ctx.strokeStyle = '#362813';
+        ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+        ctx.strokeRect(-2.6, -2.6, 5.2, 5.2);
+        ctx.restore();
+      });
+    }
+    (mm.hollows || []).forEach(function (hollow) {
+      ctx.fillStyle = hollow.kind === 'repeater' ? '#b490dc' : '#83adb4';
+      ctx.fillRect(hollow.x * scale - 1.5, hollow.z * scale - 1.5, 3, 3);
+    });
+
     // 3. Exit Gate beacon on Platform 0 when ready
     if (mm.exitReady && INFINITY.StationMap && typeof INFINITY.StationMap.getInteractables === 'function') {
       var ints = INFINITY.StationMap.getInteractables() || [];
@@ -1526,22 +1554,79 @@
     var listEl = $('hud25d-squad-list');
     if (!listEl || !snapshot || !Array.isArray(snapshot.squad)) return;
 
-    listEl.innerHTML = snapshot.squad.map(function (m) {
+    var outsider = snapshot.squad.find(function (m) { return m.id === 'shenyan'; });
+    listEl.innerHTML = snapshot.squad.filter(function (m) {
+      return !m.isExternal && ['yanci', 'lujin', 'xutan'].indexOf(m.id) !== -1;
+    }).map(function (m) {
       var hpPct = clamp(((Number(m.hp) || 0) / Math.max(1, Number(m.maxHp) || 100)) * 100, 0, 100);
-      var alive = m.alive !== false && hpPct > 0;
+      var status = m.downed ? '濒死 ' + Math.ceil(m.bleedoutTimer || 0) + 's [按E施救]' :
+        (m.alive ? (m.orderLabel || '待命') : '失联');
       return (
-        '<button class="hud25d-sq-row' + (alive ? '' : ' downed') + '" type="button" data-radio-target="' + esc(m.name) + '" title="点击呼叫 ' + esc(m.name) + '">' +
+        '<button class="hud25d-sq-row' + (m.downed ? ' downed' : '') + '" type="button"' +
+          (m.alive && !m.downed ? ' data-radio-target="' + esc(m.name) + '" title="点击呼叫 ' + esc(m.name) + '"' : ' disabled') + '>' +
           '<div class="hud25d-sq-top">' +
             '<span class="hud25d-sq-name"><span class="cast-dot" style="background:' + esc(m.accentColor || '#6fd8ea') + ';"></span>' + esc(m.name) + '</span>' +
             '<span class="hud25d-sq-zone">' + esc(m.zoneName || '回廊') + '</span>' +
           '</div>' +
           '<div class="hud25d-sq-bottom">' +
             '<div class="hud25d-sq-hp-track"><div class="hud25d-sq-hp-fill' + (hpPct < 35 ? ' low' : '') + '" style="width:' + hpPct.toFixed(0) + '%"></div></div>' +
-            '<span class="hud25d-sq-order">' + esc(alive ? (m.orderLabel || '待命') : '失联') + '</span>' +
+            '<span class="hud25d-sq-order">' + esc(status) + '</span>' +
           '</div>' +
         '</button>'
       );
     }).join('');
+    if (outsider) {
+      var shenyanStatus = {
+        present: '存疑老生',
+        ticket_accepted: '持假票诱捕',
+        betrayed: '变电间反锁!',
+        neutralized: '已被检票员处决',
+        exposed: '伪票身份已揭穿',
+        absent: '失联'
+      };
+      var statusId = snapshot.shenyanStatus || 'present';
+      listEl.innerHTML += '<div class="hud25d-outsider">' +
+        '<div class="hud25d-outsider-label">并场独行者（非小队成员）</div>' +
+        '<div class="hud25d-outsider-row"><strong>' + esc(outsider.name) + '</strong>' +
+        '<span class="hud25d-outsider-status' + (statusId === 'present' || statusId === 'absent' ? '' : ' danger') + '">' +
+        esc(shenyanStatus[statusId] || shenyanStatus.present) + '</span></div></div>';
+    }
+  }
+
+  function renderWristWatch25D(snapshot) {
+    var roundBar = $('hud25d-round-bar');
+    if (!roundBar) return;
+    var round = snapshot.currentRound || 1;
+    var badges = ['R1/3 · 抉择《验票入站》', 'R2/3 · 补全《环线凭据》', 'R3/3 · 洞悉《逆轨镇封》', '⚠️ R4 · 异族死考《母轨清场》'];
+    var objectives = ['验明腕表与票根，穿过闸机并避开首轮巡检。', '切断拟态回路或签发红章，第二声鸣笛可登车。', '合闸改写轨控，或击溃零号检票长。', '10G 重压已降临，碎星巡游者即将清场。'];
+    if (snapshot.returnVortexOpen) {
+      round = 4;
+      objectives[3] = '血色白光 ' + (Number(snapshot.returnVortexTimer) || 0).toFixed(1) + 's 内按 [E] 撤离，按 [R] 留场必死！';
+    }
+    roundBar.classList.toggle('danger', !!(snapshot.returnVortexOpen || snapshot.round4Active));
+    $('hud25d-round-badge').textContent = badges[round - 1];
+    $('hud25d-round-desc').textContent = objectives[round - 1];
+    var watch = $('hud25d-watch-verify');
+    var fake = snapshot.activeFakeBroadcastTimer > 0;
+    watch.textContent = fake ? '⚠️ 表盘未震·假播报' : '⌚ 表盘震动校验';
+    watch.classList.toggle('fake', fake);
+    watch.classList.toggle('verified', !fake && !!snapshot.watchVibrating);
+
+    $('hud25d-flashlight').textContent = snapshot.flashlightOn === false ? '[F] 暗影敛息' : '[F] 手电:开';
+    var limit = $('hud25d-limit');
+    var gauge = clamp(Number(snapshot.limitGauge) || 0, 0, 100);
+    var ready = round >= 3 && gauge >= 100 && !snapshot.limitExhausted && !(snapshot.limitActiveTimer > 0) && !snapshot.round4Active;
+    limit.textContent = snapshot.limitActiveTimer > 0 ? '宵练镇界 ' + snapshot.limitActiveTimer.toFixed(1) + 's' :
+      (snapshot.limitExhausted ? '剑骨透支' : (ready ? '[V] 宵练破限就绪!' : '[V] 破限剑心: ' + Math.floor(gauge) + '%'));
+    limit.classList.toggle('ready', ready || snapshot.limitActiveTimer > 0);
+    limit.style.setProperty('--limit-fill', gauge + '%');
+    var credential = $('hud25d-credential');
+    credential.textContent = snapshot.hasRedStampPass ? '红章通行证' : (snapshot.hasForgedTicket ? '刮改假票!' : '残票 ' + (snapshot.ticketFragments || 0) + '/3');
+    credential.classList.toggle('fake', !!snapshot.hasForgedTicket && !snapshot.hasRedStampPass);
+    $('hud25d-salvage').textContent = '破拆件 ×' + (snapshot.salvageParts || 0);
+    var fine = $('hud25d-fine');
+    fine.hidden = !(snapshot.ruleFines > 0);
+    fine.textContent = '罚单 -' + (snapshot.ruleFines || 0);
   }
 
   var SPEAKER_CHANNELS = {
@@ -1906,8 +1991,9 @@
     if ($('hud25d-obj-inspector')) $('hud25d-obj-inspector').classList.toggle('done', inspDone);
 
     if ($('hud25d-clues-val')) {
-      $('hud25d-clues-val').textContent = (snapshot.cluesFoundCount || 0) + '/' + (snapshot.cluesTotal || 6);
+      $('hud25d-clues-val').textContent = (snapshot.cluesFoundCount || 0) + '/' + (snapshot.cluesTotal || 8);
     }
+    renderWristWatch25D(snapshot);
     if ($('hud25d-env-clues-val')) {
       $('hud25d-env-clues-val').textContent = (snapshot.envCluesFoundCount || 0) + '/' + (snapshot.envCluesTotal || 22);
     }
@@ -2234,7 +2320,7 @@
     var inspBreakPct = inspDone ? 100 : Math.max(inspDmgPct, sealedPct);
 
     var cluesFound = Math.max(0, Number(snapshot.cluesFoundCount || 0));
-    var cluesTotal = Math.max(1, Number(snapshot.cluesTotal || 6));
+    var cluesTotal = Math.max(1, Number(snapshot.cluesTotal || 8));
     var cluesPct = clamp(Math.round((cluesFound / cluesTotal) * 100), 0, 100);
     var discoveredClueIds = Array.isArray(snapshot.discoveredClueIds) ? snapshot.discoveredClueIds : [];
 
@@ -3528,7 +3614,8 @@
       return { type: r.type, npcId: r.npcId || null, text: r.text };
     });
 
-    var aiCall = (INFINITY.AI && typeof INFINITY.AI.handleLiveRadio === 'function')
+    var tactics = INFINITY.AI && INFINITY.AI.applyStationZeroRadioTactics(clean, snap, getPlayer(st), INFINITY.World25D);
+    var aiCall = tactics || ((INFINITY.AI && typeof INFINITY.AI.handleLiveRadio === 'function')
       ? INFINITY.AI.handleLiveRadio({
           text: clean,
           snapshot: snap,
@@ -3540,7 +3627,7 @@
           replyNpcId: 'yanci',
           dialogues: [{ npcId: 'yanci', line: '“短波在线，收到。”', trustDelta: 1, cautionDelta: 0, bondDelta: 0 }],
           squadOrders: []
-        });
+        }));
 
     Promise.resolve(aiCall).then(function (res) {
       uiState.radioBusy = false;
@@ -3610,61 +3697,9 @@
 
   function handleExam25DEnd(endingType, stats) {
     if (uiState.examEnded) return;
-    uiState.examEnded = true;
-    unmountWorld25DIfNeeded();
-
-    var st = getStateSafe();
-    var snap = uiState.lastSnapshot || {};
-    var endStats = stats || {};
-
-    // Sync 2.5D discoveries & vitals back into deterministic Rule Engine state before settlement
-    if (st && st.player) {
-      if (endStats.hp != null || snap.hp != null) {
-        st.player.hp = clamp(Math.round(Number(endStats.hp != null ? endStats.hp : snap.hp)), 0, st.player.maxHp || 100);
-      }
-      if (endStats.energy != null || snap.energy != null) {
-        st.player.energy = clamp(Math.round(Number(endStats.energy != null ? endStats.energy : snap.energy)), 0, st.player.maxEnergy || 100);
-      }
-      if (endStats.sanity != null || snap.sanity != null) {
-        st.player.sanity = clamp(Math.round(Number(endStats.sanity != null ? endStats.sanity : snap.sanity)), 0, st.player.maxSanity || 100);
-      }
-    }
-    if (st && st.exam) {
-      var foundIds = Array.isArray(endStats.discoveredClueIds)
-        ? endStats.discoveredClueIds
-        : (Array.isArray(snap.discoveredClueIds) ? snap.discoveredClueIds : []);
-      if (foundIds.length) {
-        st.exam.cluesFound = foundIds.slice();
-      }
-    }
-
-    var mappedEnding = 'manual';
-    var customMeta = {
-      perfect_override: {
-        mapped: 'true_break',
-        title: '轨控改写 · 真破局撤离',
-        summary: '你与原创小队联动信号调度室与旧变电间完成了100%轨控改写，在零号列车第三次鸣笛前切出幽灵环线，全员从0号站台成功脱出！'
-      },
-      kill_inspector: {
-        mapped: 'true_break',
-        title: '斩断规则 · 肃清零号检票员',
-        summary: '你们正面击溃或彻底封印了无面规则体【零号检票员】，强行撕开了零号回廊的封闭闭环，以压倒性战绩结束本场死考！'
-      },
-      forced_board_survive: {
-        mapped: 'tactical_extract',
-        title: '强行登车 · 险象撤离',
-        summary: '未能在轨控改写完成前脱身，你在高压追猎下强行卡着门缝登车撤离，带回了部分站台情报并保住了性命。'
-      },
-      wipeout: {
-        mapped: 'fallen',
-        title: '体征归零 · 空间紧急拉回',
-        summary: '你在零号回廊的高烈度规则猎杀中力竭倒下，腕表触发紧急拉回程序并扣除了高额空间修复费。'
-      }
-    }[endingType] || null;
-
-    if (customMeta) {
-      mappedEnding = customMeta.mapped;
-    }
+    var world = INFINITY.World25D;
+    var live = world && typeof world.getSnapshot === 'function' ? world.getSnapshot() : null;
+    var snap = Object.assign({}, uiState.lastSnapshot, live, stats);
 
     // Capture full mission progress curve, milestones & branches for post-exam debrief replay
     var reviewHistory = Array.isArray(uiState.missionProgressHistory)
@@ -3679,10 +3714,10 @@
       : [];
     var finalElapsed = Math.max(
       0,
-      Math.round(Number(endStats.elapsedSec != null ? endStats.elapsedSec : (snap.elapsedSec || (reviewHistory.length ? reviewHistory[reviewHistory.length - 1].t : 0))))
+      Math.round(Number(snap.elapsedSec == null && reviewHistory.length ? reviewHistory[reviewHistory.length - 1].t : snap.elapsedSec || 0))
     );
     var finalPctVal = reviewHistory.length ? reviewHistory[reviewHistory.length - 1].pct : 0;
-    if (endingType === 'perfect_override' || endingType === 'kill_inspector') {
+    if (endingType === 'perfect_override' || endingType === 'sealed_inspector' || endingType === 'kill_inspector') {
       finalPctVal = Math.max(finalPctVal, 100);
     }
     if (!reviewHistory.length) {
@@ -3730,33 +3765,29 @@
       branches: reviewBranches,
       avgRatePerMin: finalElapsed > 0 ? Number(((finalPctVal / finalElapsed) * 60).toFixed(1)) : 0
     };
+    uiState.examEnded = true;
     uiState.lastExamReview = reviewSnapshot;
-
-    if (INFINITY.Engine && typeof INFINITY.Engine.extractFromScenario === 'function') {
-      INFINITY.Engine.extractFromScenario(mappedEnding);
-      var postState = getStateSafe();
-      if (postState && postState.lastSettlement) {
-        postState.lastSettlement.review = reviewSnapshot;
-        if (customMeta) {
-          postState.lastSettlement.endingType = endingType;
-          postState.lastSettlement.endingTitle = customMeta.title;
-          postState.lastSettlement.endingLabel = customMeta.title;
-          postState.lastSettlement.summary = customMeta.summary;
-          postState.lastSettlement.overridePct = Math.round(Number(endStats.overridePct != null ? endStats.overridePct : (snap.overridePct || 0)));
-        }
-        if (typeof INFINITY.Engine.save === 'function') {
-          INFINITY.Engine.save();
-        }
-      }
-    }
-
-    playSfx(endingType === 'wipeout' ? 'alert' : 'vortex_buy');
+    unmountWorld25DIfNeeded();
+    var result = INFINITY.Engine.settle25DExam(endingType, Object.assign(snap, { review: reviewSnapshot }));
+    if (result.ok) playSfx(result.settlement.defeat ? 'alert' : 'vortex_buy');
     renderAll(getStateSafe());
+  }
+
+  function abortFailedExamMount() {
+    uiState.world25dMounted = false;
+    var reason = '2.5D 考场启动失败，请检查浏览器的 WebGL 与硬件加速设置。';
+    var result = INFINITY.Engine.abortUnmountedExam(reason);
+    showToast(reason, 'error');
+    if (result.ok) renderAll(getStateSafe());
   }
 
   function mountExam25DScene(state) {
     var viewport = $('exam-25d-viewport');
-    if (!viewport) return;
+    var world = INFINITY.World25D;
+    if (!viewport || !world || typeof world.mount !== 'function') {
+      abortFailedExamMount();
+      return;
+    }
 
     unmountWorld25DIfNeeded();
     uiState.examEnded = false;
@@ -3800,24 +3831,19 @@
     setActiveRadioSpeaker('yanci', { glitch: false, signalText: 'CH-01 · 加密待命' });
     setRadioFocused(false);
 
-    if (INFINITY.World25D && typeof INFINITY.World25D.mount === 'function') {
-      uiState.world25dMounted = true;
-      INFINITY.World25D.mount(viewport, state, {
-        onHudTick: handleWorld25DHudTick,
-        onRadioEvent: handleWorld25DRadioEvent,
-        onExamEnd: handleExam25DEnd
-      });
-      if (typeof INFINITY.World25D.setPostFxEnabled === 'function') {
-        INFINITY.World25D.setPostFxEnabled(uiState.postFxEnabled);
-      }
-      syncFxToggleUi();
-      var initialSnap = typeof INFINITY.World25D.getSnapshot === 'function' ? INFINITY.World25D.getSnapshot() : null;
-      if (initialSnap) {
-        handleWorld25DHudTick(initialSnap);
-      }
-    } else {
-      pushRadioEntry({ type: 'system', text: '2.5D 实景引擎模块尚未就绪，请刷新重试。' });
+    uiState.world25dMounted = world.mount(viewport, state, {
+      onHudTick: handleWorld25DHudTick,
+      onRadioEvent: handleWorld25DRadioEvent,
+      onExamEnd: handleExam25DEnd
+    }) === true;
+    if (!uiState.world25dMounted) {
+      abortFailedExamMount();
+      return;
     }
+    if (typeof world.setPostFxEnabled === 'function') world.setPostFxEnabled(uiState.postFxEnabled);
+    syncFxToggleUi();
+    var initialSnap = typeof world.getSnapshot === 'function' ? world.getSnapshot() : null;
+    if (initialSnap) handleWorld25DHudTick(initialSnap);
   }
 
   function renderExamConsole(state) {
@@ -4097,6 +4123,37 @@
       .on('pointerleave', hideTt);
   }
 
+  function formatPointDelta(points) {
+    var n = Number(points) || 0;
+    return (n > 0 ? '+' : '') + n + ' pts';
+  }
+
+  function renderExamLedger(settlement) {
+    if (settlement.netDelta == null) return '';
+    var s = settlement;
+    var rows = [
+      ['四轮考题基础池', s.roundPool],
+      ['终局评级赏金', s.endingBonus],
+      ['主线与环境物证', s.clueBonus + s.envClueBonus],
+      ['越阶破限与战斗加成', s.breakthroughBonus],
+      ['死考强制生存费', -s.baseSurvivalFee],
+      ['规则违例罚单', -s.ruleFines],
+      ['队友阵亡追责', -s.casualtyPenalty],
+      ['漩涡白光躯体/法剑修复费', -s.injuryRepairFee]
+    ];
+    var pawn = (s.pawnedItems || []).map(function (item) {
+      return '<li>' + esc(item.name || item.id) + ' <span class="mono">' + formatPointDelta(item.pawnValue) + '</span></li>';
+    }).join('');
+    return '<section class="settlement-ledger"><h2>《死考空间 · 铁血收支清算单》</h2>' +
+      '<dl>' + rows.map(function (row) {
+        return '<div><dt>' + row[0] + '</dt><dd class="mono ' + (row[1] < 0 ? 'debit' : 'credit') + '">' +
+          formatPointDelta(row[1]) + '</dd></div>';
+      }).join('') + '</dl>' +
+      (pawn ? '<div class="settlement-pawn"><strong>触发穿仓保护 · 八折强制典当抵债</strong><ul>' + pawn + '</ul></div>' : '') +
+      '<div class="settlement-ledger-total"><strong>净变动 <span class="mono ' + (s.netDelta < 0 ? 'debit' : 'credit') + '">' +
+      formatPointDelta(s.netDelta) + '</span></strong><span>当前剩余积分: <b class="mono">' + esc(s.pointsAfter) + ' pts</b></span></div></section>';
+  }
+
   function renderSettlement(state) {
     var container = $('settlement-container');
     if (!container) return;
@@ -4109,6 +4166,7 @@
     var summary = s.summary || s.epilogue || '你们在零号列车第三次鸣笛前改写了死局，活着回到了深红漩涡大厅。';
     var cluesTotal = s.cluesFoundCount != null ? s.cluesFoundCount : (s.cluesFound != null ? s.cluesFound : 0);
     var review = s.review || uiState.lastExamReview || null;
+    var erased = s.erased === true || getPlayer(state).erased === true;
 
     var reviewHtml = '';
     if (review && Array.isArray(review.history) && review.history.length) {
@@ -4174,18 +4232,21 @@
           '<div>' +
             '<p class="eyebrow crimson">考场终局结算</p>' +
             '<h1 class="scene-title">' + esc(endingTitle) + '</h1>' +
-            '<p class="item-desc" style="margin-top:8px;">' + esc(summary) + '</p>' +
+            (erased && s.endingType === 'fourth_round_annihilation' ? '' : '<p class="item-desc" style="margin-top:8px;">' + esc(summary) + '</p>') +
           '</div>' +
           '<div class="grade-stamp">' + esc(grade) + '</div>' +
         '</div>' +
+        (erased ? '<div class="settlement-erased" role="alert"><strong>【ERASED // 积分穿仓 · 死考空间抹杀归档】</strong>' +
+          (s.endingType === 'fourth_round_annihilation' ? '<p>' + esc(summary) + '</p>' : '') + '</div>' : '') +
         '<div class="settlement-grid">' +
-          '<div class="settlement-stat"><span class="tele-k">本次结算积分</span><div class="mono accent-gold" style="font-size:22px;font-weight:700;">+' + earned + ' pts</div></div>' +
+          (s.netDelta == null ? '<div class="settlement-stat"><span class="tele-k">本次结算积分</span><div class="mono accent-gold" style="font-size:22px;font-weight:700;">' + formatPointDelta(earned) + '</div></div>' : '') +
           '<div class="settlement-stat"><span class="tele-k">破译线索数</span><div class="mono accent-cyan" style="font-size:22px;font-weight:700;">' + cluesTotal + '</div></div>' +
           '<div class="settlement-stat"><span class="tele-k">当前权限等级</span><div class="mono accent-emerald" style="font-size:22px;font-weight:700;">' + esc((getPlayer(state).permission || 'C') + ' 级') + '</div></div>' +
         '</div>' +
-        reviewHtml +
+        renderExamLedger(s) + reviewHtml +
         '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">' +
-          '<button id="btn-return-hall" class="cta-crimson compact" type="button">返回深红漩涡大厅 →</button>' +
+          (erased ? '<button id="btn-reset-erased" class="cta-crimson compact" type="button">重塑新受试者 · 重新进入轮回</button>' :
+            '<button id="btn-return-hall" class="cta-crimson compact" type="button">返回深红漩涡大厅 →</button>') +
         '</div>' +
       '</div>';
 
@@ -4195,6 +4256,13 @@
       });
     }
 
+    if ($('btn-reset-erased')) {
+      $('btn-reset-erased').addEventListener('click', function () {
+        uiState.lastExamReview = null;
+        INFINITY.Engine.reset();
+        renderAll(getStateSafe());
+      });
+    }
     if ($('btn-return-hall')) {
       $('btn-return-hall').addEventListener('click', function () {
         playSfx('vortex_buy');
@@ -4855,29 +4923,30 @@
     }
     if ($('btn-extract-exam')) {
       $('btn-extract-exam').addEventListener('click', function () {
-        if (INFINITY.World25D && typeof INFINITY.World25D.setInputPaused === 'function') {
-          INFINITY.World25D.setInputPaused(true);
+        var world = INFINITY.World25D;
+        if (uiState.examEnded || getSceneName(getStateSafe()) !== 'exam') return;
+        var snap = world && typeof world.getSnapshot === 'function' ? world.getSnapshot() : null;
+        if (!snap) {
+          abortFailedExamMount();
+          return;
         }
-        var confirmed = window.confirm('确认现在触发撤离并进行本场考场结算？');
-        if (!confirmed) {
+        if (snap.round4Active) return;
+        var liveConfirm = typeof world.confirmExtraction === 'function';
+        var opt = liveConfirm && typeof world.getLegalExtractionOption === 'function' ?
+          world.getLegalExtractionOption() : snap.legalExtraction;
+        if (typeof world.setInputPaused === 'function') world.setInputPaused(true);
+        var prompt = opt ? opt.prompt : '【死考空间警告】你尚未抵达合法回归通道！现在强行脱离将按【中途溃逃 (D级折戟)】清算，照扣 -60 基础生存费与强拉修复费，积分不足将被抹杀！确认强退？';
+        if (!window.confirm(prompt)) {
           syncModalPause25D();
           return;
         }
-        var snap = uiState.lastSnapshot || {};
-        var insp = snap.inspector || {};
-        var ending = 'forced_board_survive';
-        if (Number(snap.overridePct || 0) >= 100) {
-          ending = 'perfect_override';
-        } else if (Number(insp.hp) <= 0 || Number(insp.sealedPct) >= 100) {
-          ending = 'kill_inspector';
+        if (liveConfirm) {
+          if (!world.confirmExtraction(!opt).ok) syncModalPause25D();
+        } else {
+          handleExam25DEnd(opt ? opt.ending : 'abandoned_wipeout', Object.assign({}, snap, {
+            witnessedAlienSilhouette: !!(opt && opt.mode === 'return_vortex')
+          }));
         }
-        handleExam25DEnd(ending, {
-          hp: snap.hp,
-          energy: snap.energy,
-          sanity: snap.sanity,
-          overridePct: snap.overridePct,
-          discoveredClueIds: snap.discoveredClueIds
-        });
       });
     }
 

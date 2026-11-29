@@ -2400,6 +2400,33 @@
   /* --------------------------------------------------------------------------
    * Attach Public API to window.INFINITY.AI
    * -------------------------------------------------------------------------- */
+  function applyStationZeroRadioTactics(text, snapshot, player, world) {
+    if (!world || snapshot.round4Active) return null;
+    var messages = [];
+    var squadOrders = [];
+    if ((snapshot.activeFakeBroadcastTimer > 0 || (snapshot.fakeBroadcastAgeSec != null && snapshot.fakeBroadcastAgeSec <= 6)) &&
+        ((player.name && text.indexOf(player.name) !== -1) || /报出真名|我的积分|领票/.test(text))) {
+      if (world.triggerLieOrNameLock()) messages.push('【无线电警告】身份或领票口令已被拟态广播捕获。');
+    }
+    var canRadioParadox = snapshot.canRadioParadox != null ? snapshot.canRadioParadox : snapshot.canTriggerParadox;
+    if (/悖论|无终点|时刻表.*死票|死票.*时刻表|质询检票/.test(text) && canRadioParadox) {
+      messages.push(world.triggerInstitutionalParadox() ? '已发出制度悖论质询。' : '检票长当前无法接受质询。');
+    }
+    if (/举报沈砚|失窃票夹|伪造车票|反杀沈砚|抓沈砚/.test(text)) {
+      messages.push(world.exposeShenYanToInspector() ? '已向检票长广播伪票签名。' : '当前无法指认沈砚，请核对账本与门闩状态。');
+    }
+    if (/确认合闸|强行拉闸|确认反转|拉下闸刀/.test(text)) {
+      messages.push(world.confirmRemoteConsoleLatch() ? '已下达确认合闸指令。' : '需等回路预热至 80%，并有队友在控制台旁。');
+    }
+    if (/救人|救援|扶起|拉起/.test(text) && snapshot.downedAlliesCount > 0) {
+      squadOrders = (snapshot.squad || []).filter(function (npc) {
+        return npc.alive && !npc.downed && !npc.isExternal && ['yanci', 'lujin', 'xutan'].indexOf(npc.id) !== -1;
+      }).map(function (npc) { return { npcId: npc.id, order: 'regroup', label: '集结施救' }; });
+      messages.push(squadOrders.length ? '已呼叫可行动队友集结救援。' : '无线电内没有可行动的队友。');
+    }
+    return messages.length ? { narration: messages.join(' '), dialogues: [], squadOrders: squadOrders } : null;
+  }
+
   INFINITY.AI = {
     STORAGE_KEY: STORAGE_KEY,
     PRESETS: PRESETS,
@@ -2411,6 +2438,7 @@
     generateHallInteraction: generateHallInteraction,
     adjudicateCrisis: adjudicateCrisis,
     handleLiveRadio: handleLiveRadio,
+    applyStationZeroRadioTactics: applyStationZeroRadioTactics,
     getThreatTier: getThreatTier,
     evaluateInspectorMutation: evaluateInspectorMutation,
     selectInspectorSkillCycle: selectInspectorSkillCycle,

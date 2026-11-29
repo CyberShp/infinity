@@ -508,7 +508,17 @@
    * Interactables: 6 Clues + 2 Track Override Consoles + 1 Extraction Gate
    * -------------------------------------------------------------------------- */
   var INTERACTABLES = [
-    // 6 Clues (one per zone, aligned with scenario_station_zero.js)
+    // Main clues and exam rule checkpoints
+    { id: 'int_clue_echo', type: 'clue', x: 26.5, z: 18.5, zoneId: 'concourse', label: '0.3秒副载波延迟', clueId: 'clue_broadcast_echo', overrideValue: 0 },
+    { id: 'int_clue_switch', type: 'clue', x: 123.5, z: 20.5, zoneId: 'dispatch', label: '道岔反转操作单', clueId: 'clue_switch_protocol', overrideValue: 0 },
+    { id: 'int_stamp_issuer', type: 'stamp_issuer', x: 154.5, z: 19.5, zoneId: 'dispatch', label: '乘务红章签发器', clueId: null, overrideValue: 0 },
+    { id: 'int_afc_gate_main', type: 'afc_gate', x: 79.5, z: 60.5, zoneId: 'concourse', label: '东侧主检票闸口', clueId: null, overrideValue: 0 },
+    { id: 'int_train_door_1', type: 'train_door', x: 205.5, z: 58.5, zoneId: 'platform0', label: '零号列车 1号车门', clueId: null, overrideValue: 0 },
+    { id: 'int_train_door_2', type: 'train_door', x: 205.5, z: 74.5, zoneId: 'platform0', label: '零号列车 2号车门', clueId: null, overrideValue: 0 },
+    { id: 'int_train_door_3', type: 'train_door', x: 205.5, z: 90.5, zoneId: 'platform0', label: '零号列车 3号车门', clueId: null, overrideValue: 0 },
+    { id: 'int_rail_ladder_1', type: 'rail_ladder', x: 206.2, z: 38.5, zoneId: 'platform0', label: '轨槽应急爬梯 (北)', clueId: null, overrideValue: 0 },
+    { id: 'int_rail_ladder_2', type: 'rail_ladder', x: 206.2, z: 82.5, zoneId: 'platform0', label: '轨槽应急爬梯 (中)', clueId: null, overrideValue: 0 },
+    { id: 'int_rail_ladder_3', type: 'rail_ladder', x: 206.2, z: 118.5, zoneId: 'platform0', label: '轨槽应急爬梯 (南)', clueId: null, overrideValue: 0 },
     {
       id: 'int_clue_concourse',
       type: 'clue',

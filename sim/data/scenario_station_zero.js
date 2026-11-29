@@ -13,8 +13,8 @@
     title: '零号回廊 · 停摆站台',
     subtitle: '第二场原创考核 · 规则迷宫与假播报猎场',
     difficulty: 'C-',
-    timeLimitMin: 90,
-    trainCycleMin: 15,
+    timeLimitMin: 9,
+    trainCycleMin: 3,
     startNode: 'concourse',
     squadIds: ['yanci', 'lujin', 'xutan'],
     externalAllyId: 'shenyan',
@@ -22,9 +22,29 @@
     briefing:
       '【第二场考核 · 零号回廊】\n' +
       '在零号列车第三次鸣笛前，确认合法车票并离开零号站台；未持有效凭证者禁止越过黄线。\n' +
-      '—— 腕表物理倒计时：90:00 ｜ 列车进站周期：15 分钟',
+      '—— 腕表物理倒计时：09:00 ｜ 鸣笛间隔：3 分钟',
     briefingTrap:
-      '考题仅要求“确认合法车票并离开零号站台”，从未强制“乘坐零号列车”。未反转道岔前，零号列车只会在封闭幽灵环线内循环吞噬乘客；合法离开的真正方式是联动【信号调度室】与【旧变电间】反转主轨极性，将第三次进站列车改道出环，或借道岔解锁应急闸门脱出。',
+      '第二次鸣笛时，持乘务红章或完成B相逆极的考生可从车门合规回归。留场者须反转主轨，或解除检票员的规则束缚，才会打开血色白光。',
+
+    publishedRounds: [1],
+    rounds: [
+      {
+        id: 1, key: 'round1_ticket_gate', title: '第一轮 · 抉择《验票入站》', basePoints: 25, whistleDeadline: 1,
+        briefing: '【CN-00001】初始封锁45秒。核验腕表物理震动，识别滞后0.3秒的43.2Hz假播报。拒绝缺角伪票，通过东侧AFC闸口或南侧检修通道。遭遇首轮检票时，按住[Shift]静止屏息，进入静默盲区。'
+      },
+      {
+        id: 2, key: 'round2_loop_credential', title: '第二轮 · 补全《环线凭据》', basePoints: 40, whistleDeadline: 2,
+        briefing: '【CN-00002】查明1999年幽灵环线及沈砚伪票案。签发乘务红章通行证，或合上旧变电间B相逆极闸刀。第二次鸣笛停靠时，在车门按[E]合规回归，或按[R]确认留场。'
+      },
+      {
+        id: 3, key: 'round3_override_limit', title: '第三轮 · 洞悉《逆轨镇封》', basePoints: 55, whistleDeadline: 3,
+        briefing: '【CN-00003】首席检票员解放。留意终末列车负压。金白闪光持续0.25秒，按[Q]或右键弹反。弱点暴露时凭环线证据按[E]击碎制度悖论，按[V]施展宵练不杀镇界。完成主轨反转，或封印、击杀检票员。'
+      },
+      {
+        id: 4, key: 'round4_alien_purge', title: '第四轮 · 越界《母轨清场》', basePoints: 0, optional: true, difficulty: 'A+~S', season1Lethal: true,
+        briefing: '【CN-00004】星耀族／碎星巡游者先遣官（三阶异族考生）已接管外星母轨。血色白光开放15秒，按[E]回归结算全额奖励。按[R]强行留场，本赛季死亡率100%。'
+      }
+    ],
 
     nodeOrder: ['concourse', 'corridor', 'dispatch', 'substation', 'tunnel', 'platform0'],
 
@@ -36,7 +56,7 @@
         x: 0.18,
         y: 0.45,
         neighbors: ['corridor', 'substation'],
-        desc: '潮湿泛绿的旧式地下检票厅。六台锈蚀闸机停在“00:00”，荧光灯每隔七分钟骤暗一秒；立柱阴影后站着一名自称老生的独行者沈砚。',
+        desc: '潮湿泛绿的旧式地下检票厅。六台锈蚀闸机停在“00:00”，荧光灯每隔42秒骤暗一秒；立柱阴影后站着一名自称老生的独行者沈砚。',
         ambientTag: 'fluorescents_hum',
         initialClueIds: ['clue_ticket_stub', 'clue_broadcast_echo'],
         canOverrideTrack: false,
@@ -101,7 +121,7 @@
         x: 0.82,
         y: 0.45,
         neighbors: ['corridor', 'tunnel'],
-        desc: '漆黑无尽的地下站台，鲜黄色警戒线像刀锋一样切开月台与深渊。每逢十五分钟整点，无灯的零号列车便会带着刺骨铁锈风擦轨停靠。',
+        desc: '漆黑无尽的地下站台，鲜黄色警戒线像刀锋一样切开月台与深渊。每隔三分钟，无灯的零号列车便会鸣笛驶入，短暂停靠十八秒。',
         ambientTag: 'rail_wind',
         initialClueIds: ['clue_yellow_line_clause'],
         canOverrideTrack: false,
@@ -292,42 +312,66 @@
       perfect_override: {
         id: 'perfect_override',
         title: 'S 级破局 · 逆轨出环',
-        baseScore: 145,
+        baseScore: 180,
         grade: 'S',
         epilogue:
-          '旧变电间的逆极闸刀与信号调度室的手动联锁在第三次鸣笛前十秒精准咬合。刺耳的铁轨摩擦声撕裂了停摆二十余年的幽灵环线，零号列车被迫切入地面出站轨。车门开启时，腕表首次发出清脆真实的系统结算提示——你们带着全员完整的编制与一手规则样本，踏出了零号回廊。',
+          '旧变电间的逆极闸刀与调度室联锁咬合。铁轨摩擦声撕开停摆二十余年的幽灵环线，零号列车改入出站轨。腕表开始十五秒回归倒计时，小队穿过血色白光，将道岔反转记录与规则样本带出零号回廊。',
         worldImpact:
           '东亚战区匿名榜首次记录到“无名控防队”以零减员硬拆拟态系统播报考场；严辞正式获得 B- 级权限试算资格，公共长廊对“假播报反制方案”的求购价瞬间翻倍。'
       },
+      sealed_inspector: {
+        id: 'sealed_inspector',
+        title: 'S- 级破局 · 宵练镇界',
+        baseScore: 160,
+        grade: 'S-',
+        epilogue: '规则锁链逐道落下，零号检票员连同胸前的拟态广播器被彻底镇封。小队赶在血色白光闭合前完成回归。',
+        worldImpact: '外星母轨入口暂被封存，东亚战区收到完整的镇封记录。'
+      },
       kill_inspector: {
         id: 'kill_inspector',
-        title: 'A+ 级破局 · 斩断检票钳',
-        baseScore: 120,
-        grade: 'A+',
+        title: 'A 级破局 · 斩断检票钳',
+        baseScore: 140,
+        grade: 'A',
         epilogue:
           '在多重体系的精密围猎下，零号检票员胸口的43.2Hz拟态播报器被彻底击碎，失去了规则庇护的检票钳断成两截。随着猎杀者崩解成漫天褪色票屑，0号站台的黄线法则随之失效，应急出站闸门缓缓升起。虽然小队付出了一定的消耗，但你们证明了规则体并非不可击杀。',
         worldImpact:
           '高阶规则体击杀记录在血色漩涡短暂公示，引起灵安小队与多名资深老生的暗中关注；你的战斗风格被空间标记为“高破局威胁”。'
       },
+      round2_rule_clear: {
+        id: 'round2_rule_clear',
+        title: 'B 级合规 · 环线验讫',
+        baseScore: 100,
+        grade: 'B',
+        epilogue: '第二次鸣笛后，腕表核验凭据，零号车门短暂切入回归通道。小队完成前两轮并离开站台。',
+        worldImpact: '系统登记了合法凭据与幸存记录，幽灵环线仍在运转。'
+      },
       forced_board_survive: {
         id: 'forced_board_survive',
-        title: 'B 级生还 · 擦线登车',
+        title: 'C 级生还 · 无证强登',
         baseScore: 75,
-        grade: 'B',
+        grade: 'C',
         epilogue:
-          '未能彻底反转主轨，但在第三次鸣笛响彻站台前的最后一秒，你们凭借抢到的有效通行凭证硬扛过车门负压，在幽灵环线重启的夹缝中被系统判定满足最低“离开站台”条件强行抽离。回到血色漩涡时，每个人耳边仍回荡着挥之不去的铁轨冷风。',
+          '你们在凭据校验未通过时硬扛车门负压，借幽灵环线重启的夹缝被紧急抽离。腕表登记为无证强登。',
         worldImpact:
           '小队惊险保住全员性命但错失隐藏高额加分；沈砚在混乱中下落不明，公共频道开始流传关于零号站台仍未彻底收容的警告。'
       },
       wipeout: {
         id: 'wipeout',
         title: 'D 级折戟 · 停摆车厢',
-        baseScore: 20,
+        baseScore: 0,
         grade: 'D',
         epilogue:
           '第三次鸣笛落下，黄线内侧的检票钳合拢在最后一丝呼吸之前。你的意识在剧烈的耳鸣与失重中被空间紧急回溯至血色漩涡边缘，腕表冰冷地扣除惨重生存分——下一次再踏进规则考场前，你必须重新审视每一句看似善意的系统播报。',
         worldImpact:
           '小队元气大伤，原有信任与战术默契跌入低谷；空间大厅的残酷淘汰率再次提醒你，任何一次轻信都将用命买单。'
+      },
+      fourth_round_annihilation: {
+        id: 'fourth_round_annihilation',
+        title: 'D- 级歼灭 · 母轨清场',
+        baseScore: 0,
+        grade: 'D-',
+        epilogue: '血色白光闭合。碎星巡游者先遣官沿母轨接管整座站台。腕表上的考生编号依次熄灭。',
+        worldImpact: '本批留场考生失去全部回归资格。'
       }
     }
   };

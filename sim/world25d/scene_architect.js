@@ -2169,7 +2169,7 @@
         if (session.fogGrid) session.fogGrid = session.mapApi.getGrid();
 
         var relocateActorToClearance = function (actor, defaultRadius) {
-          if (!actor || typeof actor.x !== 'number' || typeof actor.z !== 'number') return;
+          if (!actor || actor.inRailTrench || typeof actor.x !== 'number' || typeof actor.z !== 'number') return;
           var rad = (typeof actor.radius === 'number' && actor.radius > 0) ? actor.radius : defaultRadius;
           var m = session.mapApi;
           if (!m || typeof m.isWalkable !== 'function' || typeof m.resolveCircleWallCollision !== 'function') return;
@@ -2204,6 +2204,9 @@
           }
         }
         relocateActorToClearance(session.inspector, 0.48);
+        if (session.hollows) {
+          session.hollows.forEach(function (hollow) { relocateActorToClearance(hollow, 0.43); });
+        }
       }
       session._z01bFallbackHidden = true;
       if (hasReplacements) session._stationZeroFallbackHidden = true;
@@ -3704,6 +3707,53 @@
         spriteMesh.position.set(0, 1.26, 0);
 
         group.add(colL, colR, header, signFace, spriteMesh);
+      } else if (type === 'stamp_issuer' || type === 'afc_gate' || type === 'train_door' || type === 'rail_ladder') {
+        var beaconColor = {
+          stamp_issuer: 0xc2364b, afc_gate: warningHex, train_door: 0x5ce8c8, rail_ladder: 0xeec434
+        }[type];
+        auxBeaconMat = session.trackMat(new THREE.MeshBasicMaterial({ color: beaconColor }));
+        var parts = [];
+        if (type === 'stamp_issuer') {
+          parts.push(
+            [0.86, 0.92, 0.63, 0, 0.46, 0, darkCaseMat],
+            [0.97, 0.09, 0.72, 0, 0.96, 0, brassMat],
+            [0.18, 0.36, 0.18, 0, 1.16, -0.20, brassMat],
+            [0.42, 0.16, 0.44, 0, 1.36, -0.05, auxBeaconMat],
+            [0.28, 0.12, 0.27, 0, 1.10, 0.12, brassMat]
+          );
+        } else if (type === 'afc_gate') {
+          parts.push(
+            [0.55, 0.86, 1.05, 0, 0.43, 0, steelMat],
+            [0.61, 0.12, 1.11, 0, 0.92, 0, darkCaseMat],
+            [0.28, 0.045, 0.23, 0, 1.00, -0.30, auxBeaconMat],
+            [0.075, 0.075, 0.60, 0.29, 0.72, 0.36, brassMat]
+          );
+        } else if (type === 'train_door') {
+          parts.push(
+            [0.43, 0.06, 1.94, 0.24, 0.075, 0, steelMat],
+            [0.07, 0.025, 1.55, 0.10, 0.118, 0, auxBeaconMat],
+            [0.25, 0.10, 0.16, 0.29, 0.10, -0.85, brassMat],
+            [0.25, 0.10, 0.16, 0.29, 0.10, 0.85, brassMat]
+          );
+        } else {
+          // The mechanism is anchored at the trench wall, east of the walkable interaction marker.
+          var railFloorY = -0.58;
+          var ladderX = 208.04 - d.x;
+          for (var rail = -1; rail <= 1; rail += 2) {
+            parts.push([0.09, 0.94, 0.09, ladderX, railFloorY + 0.47, rail * 0.39, auxBeaconMat]);
+            parts.push([0.62, 0.09, 0.09, ladderX - 0.27, 0.31, rail * 0.39, auxBeaconMat]);
+          }
+          for (var rung = 0; rung < 3; rung++) {
+            parts.push([0.10, 0.065, 0.78, ladderX, railFloorY + 0.16 + rung * 0.22, 0, auxBeaconMat]);
+          }
+        }
+        for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+          var part = parts[partIndex];
+          var component = new THREE.Mesh(session.trackGeo(new THREE.BoxGeometry(part[0], part[1], part[2])), part[6]);
+          component.position.set(part[3], part[4], part[5]);
+          addInkOutline(THREE, session, component, 24);
+          group.add(component);
+        }
       } else if (d.id === 'int_clue_concourse') {
         // Z-01 Hero Environmental Storytelling Micro-Vignette:
         // Violently sheared subway turnstile + crimson drag-mark + spilled leather briefcase + scattered punched ticket stubs
@@ -3825,7 +3875,7 @@
         zoneId: d.zoneId || session.mapApi.getZoneAt(d.x, d.z),
         label: d.label || (type === 'console' ? '道岔控制台' : (type === 'exit' ? '0号站台撤离闸门' : '异常线索')),
         clueId: d.clueId || null,
-        overrideValue: Number(d.overrideValue) || 50,
+        overrideValue: Number(d.overrideValue) || (type === 'console' ? 50 : 0),
         done: false,
         progress: 0,
         group: group,
