@@ -127,6 +127,28 @@
     }
   };
 
+  // Style-1 Heavy-Ink Cut-In Banner Illustrations & Optional Dynamic WebM Overlays
+  var CUTINS = {
+    player: 'assets/portraits/cutin_player.webp',
+    boss: 'assets/portraits/cutin_boss.webp',
+    inspector: 'assets/portraits/cutin_boss.webp'
+  };
+
+  // True 3D Heavy-Ink Rigged SkinnedMesh GLBs, Swappable Weapon Pack & Modular Scene Kits
+  var MODELS_3D = {
+    player: 'assets/models/player_male_48h.glb',
+    squad_male: 'assets/models/player_male_48h.glb',
+    inspector: 'assets/models/boss_inspector.glb',
+    weapons_pack: 'assets/models/weapons_pack.glb'
+  };
+
+  var SCENE_KITS_3D = {
+    z01b_metro_kit: {
+      glb: 'assets/kits/z01b_metro_kit.glb',
+      layout: 'assets/kits/z01b_layout.json'
+    }
+  };
+
   function resolvePath(relPath) {
     if (!relPath || typeof relPath !== 'string') return null;
     var trimmed = relPath.trim();
@@ -209,6 +231,31 @@
     };
   }
 
+  function getCutInUrl(id) {
+    if (!id) return null;
+    var key = String(id).trim().toLowerCase();
+    var rel = CUTINS[key];
+    return rel ? resolvePath(rel) : null;
+  }
+
+  function getModel3DUrl(id) {
+    if (!id) return null;
+    var key = String(id).trim().toLowerCase();
+    var rel = MODELS_3D[key];
+    return rel ? resolvePath(rel) : null;
+  }
+
+  function getSceneKitUrls(kitId) {
+    if (!kitId) return null;
+    var key = String(kitId).trim().toLowerCase();
+    var entry = SCENE_KITS_3D[key];
+    if (!entry) return null;
+    return {
+      glb: entry.glb ? resolvePath(entry.glb) : null,
+      layout: entry.layout ? resolvePath(entry.layout) : null
+    };
+  }
+
   INFINITY.ASSETS = {
     basePrefix: BASE_PREFIX,
     portraits: PORTRAITS,
@@ -218,6 +265,9 @@
     vfxFlipbooks: VFX_FLIPBOOKS,
     sceneAssets: SCENE_ASSETS,
     combatPoseSheets: COMBAT_POSE_SHEETS,
+    cutIns: CUTINS,
+    models3d: MODELS_3D,
+    sceneKits3d: SCENE_KITS_3D,
     resolvePath: resolvePath,
     getPortraitUrl: getPortraitUrl,
     getTileUrl: getTileUrl,
@@ -226,6 +276,9 @@
     getSpriteSheetUrls: getSpriteSheetUrls,
     getVfxFlipbookUrl: getVfxFlipbookUrl,
     getSceneAssetUrl: getSceneAssetUrl,
-    getCombatPoseSheetUrls: getCombatPoseSheetUrls
+    getCombatPoseSheetUrls: getCombatPoseSheetUrls,
+    getCutInUrl: getCutInUrl,
+    getModel3DUrl: getModel3DUrl,
+    getSceneKitUrls: getSceneKitUrls
   };
 })(typeof window !== 'undefined' ? window : globalThis);

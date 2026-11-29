@@ -1,0 +1,929 @@
+{
+  "schema_version": 1,
+  "source_manifest": [
+    {
+      "file": "UAL1_Standard.glb",
+      "pack": "Quaternius Universal Animation Library [Standard]",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_source_url": "https://quaternius.com/packs/universalanimationlibrary.html",
+      "source_url": "https://raw.githubusercontent.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/5821923af517ac5fdc82505faa92a0d575fc1b1a/Universal%20Animation%20Library%5BStandard%5D/Universal%20Animation%20Library%5BStandard%5D/Unreal-Godot/UAL1_Standard.glb",
+      "mirror_commit": "5821923af517ac5fdc82505faa92a0d575fc1b1a",
+      "mirror_license_url": "https://raw.githubusercontent.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/5821923af517ac5fdc82505faa92a0d575fc1b1a/Universal%20Animation%20Library%5BStandard%5D/Universal%20Animation%20Library%5BStandard%5D/License.txt",
+      "byte_size": 7618436,
+      "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997",
+      "publisher_archive": {
+        "release_page_url": "https://quaternius.itch.io/universal-animation-library",
+        "download_request": {
+          "method": "POST",
+          "url": "https://quaternius.itch.io/universal-animation-library/file/17958403?source=game_download&as_props=1"
+        },
+        "archive_byte_size": 15904933,
+        "archive_sha256": "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724",
+        "asset_member": "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+        "license_member": "Universal Animation Library[Standard]/License.txt",
+        "license_member_sha256": "6d01f55c6e4c49a2c9963e147e561945ae2c83958c8ca667d90a6bffdbfac061",
+        "asset_bytes_match": true,
+        "mirror_license_matches_after_line_ending_normalization": true
+      }
+    },
+    {
+      "file": "UAL2_Standard.glb",
+      "pack": "Quaternius Universal Animation Library 2 [Standard]",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_source_url": "https://quaternius.com/packs/universalanimationlibrary2.html",
+      "source_url": "https://raw.githubusercontent.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/5821923af517ac5fdc82505faa92a0d575fc1b1a/Universal%20Animation%20Library%202%5BStandard%5D/Universal%20Animation%20Library%202%5BStandard%5D/Unreal-Godot/UAL2_Standard.glb",
+      "mirror_commit": "5821923af517ac5fdc82505faa92a0d575fc1b1a",
+      "mirror_license_url": "https://raw.githubusercontent.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/5821923af517ac5fdc82505faa92a0d575fc1b1a/Universal%20Animation%20Library%202%5BStandard%5D/Universal%20Animation%20Library%202%5BStandard%5D/License.txt",
+      "byte_size": 8091444,
+      "sha256": "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8",
+      "publisher_archive": {
+        "release_page_url": "https://quaternius.itch.io/universal-animation-library-2",
+        "download_request": {
+          "method": "POST",
+          "url": "https://quaternius.itch.io/universal-animation-library-2/file/17958478?source=game_download&as_props=1"
+        },
+        "archive_byte_size": 18735003,
+        "archive_sha256": "4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68",
+        "asset_member": "Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb",
+        "license_member": "Universal Animation Library 2[Standard]/License.txt",
+        "license_member_sha256": "6d01f55c6e4c49a2c9963e147e561945ae2c83958c8ca667d90a6bffdbfac061",
+        "asset_bytes_match": true,
+        "mirror_license_matches_after_line_ending_normalization": true
+      }
+    }
+  ],
+  "canonical_actions": [
+    "idle",
+    "sneak_torch",
+    "run",
+    "dash",
+    "interact_crouch",
+    "slash_combo",
+    "ranged_fire",
+    "occult_cast",
+    "parry",
+    "hurt_down"
+  ],
+  "action_mappings": {
+    "Player": {
+      "idle": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Sword_Idle",
+        "animation_index": 40,
+        "fit": "direct",
+        "note": "Looping weapon-ready stance."
+      },
+      "sneak_torch": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Crouch_Fwd_Loop",
+        "animation_index": 1,
+        "fit": "approximate",
+        "note": "Crouched forward gait. The downloaded packs have no single torch-carrying crouch-walk clip. Idle_Torch_Loop is a separate stationary clip."
+      },
+      "run": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Jog_Fwd_Loop",
+        "animation_index": 13,
+        "fit": "direct",
+        "note": "Forward running gait at a jog pace."
+      },
+      "dash": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Dash",
+        "animation_index": 29,
+        "fit": "direct",
+        "note": "In-place sword dash. World travel is supplied by the game."
+      },
+      "interact_crouch": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Fixing_Kneeling",
+        "animation_index": 6,
+        "fit": "approximate",
+        "note": "Low interaction performed while kneeling, with a stand-to-kneel-to-stand sequence."
+      },
+      "slash_combo": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Regular_Combo",
+        "animation_index": 36,
+        "fit": "direct",
+        "note": "Full regular sword combo."
+      },
+      "ranged_fire": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Pistol_Shoot",
+        "animation_index": 23,
+        "fit": "direct",
+        "note": "Pistol firing motion."
+      },
+      "occult_cast": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Spell_Simple_Shoot",
+        "animation_index": 35,
+        "fit": "direct",
+        "note": "One-handed spell release."
+      },
+      "parry": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Block",
+        "animation_index": 28,
+        "fit": "approximate",
+        "note": "Sword block and recovery. The downloaded packs have no dedicated parry clip."
+      },
+      "hurt_down": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Hit_Knockback",
+        "animation_index": 7,
+        "fit": "direct",
+        "note": "Hit reaction that ends on the ground."
+      }
+    },
+    "Boss Inspector": {
+      "idle": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Idle_Loop",
+        "animation_index": 9,
+        "fit": "direct",
+        "note": "Neutral looping idle."
+      },
+      "sneak_torch": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Crouch_Fwd_Loop",
+        "animation_index": 1,
+        "fit": "approximate",
+        "note": "Crouched forward gait. The downloaded packs have no single torch-carrying crouch-walk clip. Idle_Torch_Loop is a separate stationary clip."
+      },
+      "run": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Jog_Fwd_Loop",
+        "animation_index": 13,
+        "fit": "direct",
+        "note": "Forward running gait at a jog pace."
+      },
+      "dash": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Dash",
+        "animation_index": 29,
+        "fit": "direct",
+        "note": "In-place sword dash. World travel is supplied by the game."
+      },
+      "interact_crouch": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Fixing_Kneeling",
+        "animation_index": 6,
+        "fit": "approximate",
+        "note": "Low interaction performed while kneeling, with a stand-to-kneel-to-stand sequence."
+      },
+      "slash_combo": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Regular_Combo",
+        "animation_index": 36,
+        "fit": "direct",
+        "note": "Full regular sword combo."
+      },
+      "ranged_fire": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Pistol_Shoot",
+        "animation_index": 23,
+        "fit": "direct",
+        "note": "Pistol firing motion."
+      },
+      "occult_cast": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Spell_Simple_Shoot",
+        "animation_index": 35,
+        "fit": "direct",
+        "note": "One-handed spell release."
+      },
+      "parry": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Block",
+        "animation_index": 28,
+        "fit": "approximate",
+        "note": "Sword block and recovery. The downloaded packs have no dedicated parry clip."
+      },
+      "hurt_down": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Hit_Knockback",
+        "animation_index": 7,
+        "fit": "direct",
+        "note": "Hit reaction that ends on the ground."
+      }
+    }
+  },
+  "shared_rig": {
+    "nodes": [
+      {
+        "name": "Head",
+        "joint_index": 6
+      },
+      {
+        "name": "neck_01",
+        "joint_index": 5
+      },
+      {
+        "name": "index_04_leaf_l",
+        "joint_index": 14
+      },
+      {
+        "name": "index_03_l",
+        "joint_index": 13
+      },
+      {
+        "name": "index_02_l",
+        "joint_index": 12
+      },
+      {
+        "name": "index_01_l",
+        "joint_index": 11
+      },
+      {
+        "name": "middle_04_leaf_l",
+        "joint_index": 18
+      },
+      {
+        "name": "middle_03_l",
+        "joint_index": 17
+      },
+      {
+        "name": "middle_02_l",
+        "joint_index": 16
+      },
+      {
+        "name": "middle_01_l",
+        "joint_index": 15
+      },
+      {
+        "name": "pinky_04_leaf_l",
+        "joint_index": 22
+      },
+      {
+        "name": "pinky_03_l",
+        "joint_index": 21
+      },
+      {
+        "name": "pinky_02_l",
+        "joint_index": 20
+      },
+      {
+        "name": "pinky_01_l",
+        "joint_index": 19
+      },
+      {
+        "name": "ring_04_leaf_l",
+        "joint_index": 26
+      },
+      {
+        "name": "ring_03_l",
+        "joint_index": 25
+      },
+      {
+        "name": "ring_02_l",
+        "joint_index": 24
+      },
+      {
+        "name": "ring_01_l",
+        "joint_index": 23
+      },
+      {
+        "name": "thumb_04_leaf_l",
+        "joint_index": 30
+      },
+      {
+        "name": "thumb_03_l",
+        "joint_index": 29
+      },
+      {
+        "name": "thumb_02_l",
+        "joint_index": 28
+      },
+      {
+        "name": "thumb_01_l",
+        "joint_index": 27
+      },
+      {
+        "name": "hand_l",
+        "joint_index": 10
+      },
+      {
+        "name": "lowerarm_l",
+        "joint_index": 9
+      },
+      {
+        "name": "upperarm_l",
+        "joint_index": 8
+      },
+      {
+        "name": "clavicle_l",
+        "joint_index": 7
+      },
+      {
+        "name": "index_04_leaf_r",
+        "joint_index": 38
+      },
+      {
+        "name": "index_03_r",
+        "joint_index": 37
+      },
+      {
+        "name": "index_02_r",
+        "joint_index": 36
+      },
+      {
+        "name": "index_01_r",
+        "joint_index": 35
+      },
+      {
+        "name": "middle_04_leaf_r",
+        "joint_index": 42
+      },
+      {
+        "name": "middle_03_r",
+        "joint_index": 41
+      },
+      {
+        "name": "middle_02_r",
+        "joint_index": 40
+      },
+      {
+        "name": "middle_01_r",
+        "joint_index": 39
+      },
+      {
+        "name": "pinky_04_leaf_r",
+        "joint_index": 46
+      },
+      {
+        "name": "pinky_03_r",
+        "joint_index": 45
+      },
+      {
+        "name": "pinky_02_r",
+        "joint_index": 44
+      },
+      {
+        "name": "pinky_01_r",
+        "joint_index": 43
+      },
+      {
+        "name": "ring_04_leaf_r",
+        "joint_index": 50
+      },
+      {
+        "name": "ring_03_r",
+        "joint_index": 49
+      },
+      {
+        "name": "ring_02_r",
+        "joint_index": 48
+      },
+      {
+        "name": "ring_01_r",
+        "joint_index": 47
+      },
+      {
+        "name": "thumb_04_leaf_r",
+        "joint_index": 54
+      },
+      {
+        "name": "thumb_03_r",
+        "joint_index": 53
+      },
+      {
+        "name": "thumb_02_r",
+        "joint_index": 52
+      },
+      {
+        "name": "thumb_01_r",
+        "joint_index": 51
+      },
+      {
+        "name": "hand_r",
+        "joint_index": 34
+      },
+      {
+        "name": "lowerarm_r",
+        "joint_index": 33
+      },
+      {
+        "name": "upperarm_r",
+        "joint_index": 32
+      },
+      {
+        "name": "clavicle_r",
+        "joint_index": 31
+      },
+      {
+        "name": "spine_03",
+        "joint_index": 4
+      },
+      {
+        "name": "spine_02",
+        "joint_index": 3
+      },
+      {
+        "name": "spine_01",
+        "joint_index": 2
+      },
+      {
+        "name": "ball_leaf_l",
+        "joint_index": 59
+      },
+      {
+        "name": "ball_l",
+        "joint_index": 58
+      },
+      {
+        "name": "foot_l",
+        "joint_index": 57
+      },
+      {
+        "name": "calf_l",
+        "joint_index": 56
+      },
+      {
+        "name": "thigh_l",
+        "joint_index": 55
+      },
+      {
+        "name": "ball_leaf_r",
+        "joint_index": 64
+      },
+      {
+        "name": "ball_r",
+        "joint_index": 63
+      },
+      {
+        "name": "foot_r",
+        "joint_index": 62
+      },
+      {
+        "name": "calf_r",
+        "joint_index": 61
+      },
+      {
+        "name": "thigh_r",
+        "joint_index": 60
+      },
+      {
+        "name": "pelvis",
+        "joint_index": 1
+      },
+      {
+        "name": "root",
+        "joint_index": 0
+      },
+      {
+        "name": "Mannequin",
+        "joint_index": null
+      },
+      {
+        "name": "Armature",
+        "joint_index": null
+      }
+    ]
+  },
+  "libraries": {
+    "UAL1_Standard.glb": {
+      "clips": [
+        {
+          "animation_index": 0,
+          "name": "A_TPose",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 1,
+          "name": "Crouch_Fwd_Loop",
+          "duration_seconds": 2.0
+        },
+        {
+          "animation_index": 2,
+          "name": "Crouch_Idle_Loop",
+          "duration_seconds": 2.933333396911621
+        },
+        {
+          "animation_index": 3,
+          "name": "Dance_Loop",
+          "duration_seconds": 1.0
+        },
+        {
+          "animation_index": 4,
+          "name": "Death01",
+          "duration_seconds": 2.4000000953674316
+        },
+        {
+          "animation_index": 5,
+          "name": "Driving_Loop",
+          "duration_seconds": 1.6666666269302368
+        },
+        {
+          "animation_index": 6,
+          "name": "Fixing_Kneeling",
+          "duration_seconds": 5.199999809265137
+        },
+        {
+          "animation_index": 7,
+          "name": "Hit_Chest",
+          "duration_seconds": 0.3333333432674408
+        },
+        {
+          "animation_index": 8,
+          "name": "Hit_Head",
+          "duration_seconds": 0.4333333373069763
+        },
+        {
+          "animation_index": 9,
+          "name": "Idle_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 10,
+          "name": "Idle_Talking_Loop",
+          "duration_seconds": 2.933333396911621
+        },
+        {
+          "animation_index": 11,
+          "name": "Idle_Torch_Loop",
+          "duration_seconds": 1.2666666507720947
+        },
+        {
+          "animation_index": 12,
+          "name": "Interact",
+          "duration_seconds": 2.0
+        },
+        {
+          "animation_index": 13,
+          "name": "Jog_Fwd_Loop",
+          "duration_seconds": 0.9333333373069763
+        },
+        {
+          "animation_index": 14,
+          "name": "Jump_Land",
+          "duration_seconds": 1.2666666507720947
+        },
+        {
+          "animation_index": 15,
+          "name": "Jump_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 16,
+          "name": "Jump_Start",
+          "duration_seconds": 1.3333333730697632
+        },
+        {
+          "animation_index": 17,
+          "name": "PickUp_Table",
+          "duration_seconds": 0.8333333134651184
+        },
+        {
+          "animation_index": 18,
+          "name": "Pistol_Aim_Down",
+          "duration_seconds": 0.1666666716337204
+        },
+        {
+          "animation_index": 19,
+          "name": "Pistol_Aim_Neutral",
+          "duration_seconds": 0.1666666716337204
+        },
+        {
+          "animation_index": 20,
+          "name": "Pistol_Aim_Up",
+          "duration_seconds": 0.1666666716337204
+        },
+        {
+          "animation_index": 21,
+          "name": "Pistol_Idle_Loop",
+          "duration_seconds": 1.6666666269302368
+        },
+        {
+          "animation_index": 22,
+          "name": "Pistol_Reload",
+          "duration_seconds": 1.6666666269302368
+        },
+        {
+          "animation_index": 23,
+          "name": "Pistol_Shoot",
+          "duration_seconds": 0.6333333253860474
+        },
+        {
+          "animation_index": 24,
+          "name": "Punch_Cross",
+          "duration_seconds": 1.0
+        },
+        {
+          "animation_index": 25,
+          "name": "Punch_Jab",
+          "duration_seconds": 0.8666666746139526
+        },
+        {
+          "animation_index": 26,
+          "name": "Push_Loop",
+          "duration_seconds": 2.6666667461395264
+        },
+        {
+          "animation_index": 27,
+          "name": "Roll",
+          "duration_seconds": 1.4666666984558105
+        },
+        {
+          "animation_index": 28,
+          "name": "Sitting_Enter",
+          "duration_seconds": 1.2999999523162842
+        },
+        {
+          "animation_index": 29,
+          "name": "Sitting_Exit",
+          "duration_seconds": 1.0333333015441895
+        },
+        {
+          "animation_index": 30,
+          "name": "Sitting_Idle_Loop",
+          "duration_seconds": 1.6666666269302368
+        },
+        {
+          "animation_index": 31,
+          "name": "Sitting_Talking_Loop",
+          "duration_seconds": 2.933333396911621
+        },
+        {
+          "animation_index": 32,
+          "name": "Spell_Simple_Enter",
+          "duration_seconds": 0.5333333611488342
+        },
+        {
+          "animation_index": 33,
+          "name": "Spell_Simple_Exit",
+          "duration_seconds": 0.4333333373069763
+        },
+        {
+          "animation_index": 34,
+          "name": "Spell_Simple_Idle_Loop",
+          "duration_seconds": 2.0999999046325684
+        },
+        {
+          "animation_index": 35,
+          "name": "Spell_Simple_Shoot",
+          "duration_seconds": 0.5
+        },
+        {
+          "animation_index": 36,
+          "name": "Sprint_Loop",
+          "duration_seconds": 0.6666666865348816
+        },
+        {
+          "animation_index": 37,
+          "name": "Swim_Fwd_Loop",
+          "duration_seconds": 1.3333333730697632
+        },
+        {
+          "animation_index": 38,
+          "name": "Swim_Idle_Loop",
+          "duration_seconds": 3.3333332538604736
+        },
+        {
+          "animation_index": 39,
+          "name": "Sword_Attack",
+          "duration_seconds": 1.5333333015441895
+        },
+        {
+          "animation_index": 40,
+          "name": "Sword_Idle",
+          "duration_seconds": 1.6666666269302368
+        },
+        {
+          "animation_index": 41,
+          "name": "Walk_Formal_Loop",
+          "duration_seconds": 1.3333333730697632
+        },
+        {
+          "animation_index": 42,
+          "name": "Walk_Loop",
+          "duration_seconds": 1.3333333730697632
+        }
+      ]
+    },
+    "UAL2_Standard.glb": {
+      "clips": [
+        {
+          "animation_index": 0,
+          "name": "A_TPose",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 1,
+          "name": "Chest_Open",
+          "duration_seconds": 1.3666666746139526
+        },
+        {
+          "animation_index": 2,
+          "name": "ClimbUp_1m",
+          "duration_seconds": 0.6666666865348816
+        },
+        {
+          "animation_index": 3,
+          "name": "Consume",
+          "duration_seconds": 1.3333333730697632
+        },
+        {
+          "animation_index": 4,
+          "name": "Farm_Harvest",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 5,
+          "name": "Farm_PlantSeed",
+          "duration_seconds": 2.7666666507720947
+        },
+        {
+          "animation_index": 6,
+          "name": "Farm_Watering",
+          "duration_seconds": 3.799999952316284
+        },
+        {
+          "animation_index": 7,
+          "name": "Hit_Knockback",
+          "duration_seconds": 0.8333333134651184
+        },
+        {
+          "animation_index": 8,
+          "name": "Idle_FoldArms_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 9,
+          "name": "Idle_Lantern_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 10,
+          "name": "Idle_No_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 11,
+          "name": "Idle_Rail_Call",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 12,
+          "name": "Idle_Rail_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 13,
+          "name": "Idle_Shield_Break",
+          "duration_seconds": 1.0666667222976685
+        },
+        {
+          "animation_index": 14,
+          "name": "Idle_Shield_Loop",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 15,
+          "name": "Idle_TalkingPhone_Loop",
+          "duration_seconds": 2.933333396911621
+        },
+        {
+          "animation_index": 16,
+          "name": "LayToIdle",
+          "duration_seconds": 1.5333333015441895
+        },
+        {
+          "animation_index": 17,
+          "name": "Melee_Hook",
+          "duration_seconds": 0.46666666865348816
+        },
+        {
+          "animation_index": 18,
+          "name": "Melee_Hook_Rec",
+          "duration_seconds": 0.6000000238418579
+        },
+        {
+          "animation_index": 19,
+          "name": "NinjaJump_Idle_Loop",
+          "duration_seconds": 2.0
+        },
+        {
+          "animation_index": 20,
+          "name": "NinjaJump_Land",
+          "duration_seconds": 1.2666666507720947
+        },
+        {
+          "animation_index": 21,
+          "name": "NinjaJump_Start",
+          "duration_seconds": 0.9666666388511658
+        },
+        {
+          "animation_index": 22,
+          "name": "OverhandThrow",
+          "duration_seconds": 1.3333333730697632
+        },
+        {
+          "animation_index": 23,
+          "name": "Shield_Dash",
+          "duration_seconds": 1.100000023841858
+        },
+        {
+          "animation_index": 24,
+          "name": "Shield_OneShot",
+          "duration_seconds": 0.8333333134651184
+        },
+        {
+          "animation_index": 25,
+          "name": "Slide_Exit",
+          "duration_seconds": 0.5
+        },
+        {
+          "animation_index": 26,
+          "name": "Slide_Loop",
+          "duration_seconds": 2.0
+        },
+        {
+          "animation_index": 27,
+          "name": "Slide_Start",
+          "duration_seconds": 0.8333333134651184
+        },
+        {
+          "animation_index": 28,
+          "name": "Sword_Block",
+          "duration_seconds": 1.2333333492279053
+        },
+        {
+          "animation_index": 29,
+          "name": "Sword_Dash",
+          "duration_seconds": 1.5666667222976685
+        },
+        {
+          "animation_index": 30,
+          "name": "Sword_Heavy_Combo",
+          "duration_seconds": 4.333333492279053
+        },
+        {
+          "animation_index": 31,
+          "name": "Sword_Regular_A",
+          "duration_seconds": 0.4333333373069763
+        },
+        {
+          "animation_index": 32,
+          "name": "Sword_Regular_A_Rec",
+          "duration_seconds": 0.9666666388511658
+        },
+        {
+          "animation_index": 33,
+          "name": "Sword_Regular_B",
+          "duration_seconds": 0.5333333611488342
+        },
+        {
+          "animation_index": 34,
+          "name": "Sword_Regular_B_Rec",
+          "duration_seconds": 1.0333333015441895
+        },
+        {
+          "animation_index": 35,
+          "name": "Sword_Regular_C",
+          "duration_seconds": 2.0
+        },
+        {
+          "animation_index": 36,
+          "name": "Sword_Regular_Combo",
+          "duration_seconds": 3.0
+        },
+        {
+          "animation_index": 37,
+          "name": "TreeChopping_Loop",
+          "duration_seconds": 0.9666666388511658
+        },
+        {
+          "animation_index": 38,
+          "name": "Walk_Carry_Loop",
+          "duration_seconds": 2.0
+        },
+        {
+          "animation_index": 39,
+          "name": "Yes",
+          "duration_seconds": 2.5
+        },
+        {
+          "animation_index": 40,
+          "name": "Zombie_Idle_Loop",
+          "duration_seconds": 1.3333333730697632
+        },
+        {
+          "animation_index": 41,
+          "name": "Zombie_Scratch",
+          "duration_seconds": 1.7999999523162842
+        },
+        {
+          "animation_index": 42,
+          "name": "Zombie_Walk_Fwd_Loop",
+          "duration_seconds": 1.3333333730697632
+        }
+      ]
+    }
+  }
+}

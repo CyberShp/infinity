@@ -1848,15 +1848,27 @@
     var pillars = [];
     var partitions = [];
     var lowCovers = [];
+    var z01bPillarIndices = [];
+    var z01bCoverIndices = [];
     var wallKeys = Object.keys(wallTileMap);
     for (var wk = 0; wk < wallKeys.length; wk++) {
       var wt = wallTileMap[wallKeys[wk]];
-      if (wt.isCover) lowCovers.push(wt);
-      else if (wt.isPartition) partitions.push(wt);
-      else if (wt.isPillar) pillars.push(wt);
-      else if (wt.neon) neonWalls.push(wt);
-      else concreteWalls.push(wt);
+      if (wt.isCover) {
+        if (isZ01BModularKitFootprint(wt.gx, wt.gz, wt)) z01bCoverIndices.push(lowCovers.length);
+        lowCovers.push(wt);
+      } else if (wt.isPartition) {
+        partitions.push(wt);
+      } else if (wt.isPillar) {
+        if (isZ01BModularKitFootprint(wt.gx, wt.gz, wt)) z01bPillarIndices.push(pillars.length);
+        pillars.push(wt);
+      } else if (wt.neon) {
+        neonWalls.push(wt);
+      } else {
+        concreteWalls.push(wt);
+      }
     }
+    var z01bPillarMeshes = null;
+    var z01bCoverMeshes = null;
 
     var ZONE_ACCENT_HEX = {
       concourse:  0x68c8de,
@@ -2076,6 +2088,7 @@
       pAo.instanceMatrix.needsUpdate = true;
       if (pRing.instanceColor) pRing.instanceColor.needsUpdate = true;
       session.scene.add(pMesh, pPlinth, pInkCollar, pBand, pRing, pCap, pAo);
+      z01bPillarMeshes = [pMesh, pPlinth, pInkCollar, pBand, pRing, pCap, pAo];
     }
 
     // Glazed Steel-and-Glass Architectural Interior Partition Walls (pillarMask === 3, h=2.35m, 5 InstancedMesh draw calls!)
@@ -2215,13 +2228,45 @@
       covRailInst.instanceMatrix.needsUpdate = true;
       covAoInst.instanceMatrix.needsUpdate = true;
       session.scene.add(covBodyInst, covStripeInst, covRailInst, covAoInst);
+      z01bCoverMeshes = [covBodyInst, covStripeInst, covRailInst, covAoInst];
     }
 
-    // --- 1D. PAINTED SCENE-A B1 CONCOURSE OVERLAY (Adapts seamlessly to 224x152 mega-station bounds) ---
+    session._hideZ01BFallbackObstacles = function (collisionBounds) {
+      if (typeof mapApi.withModularObstacles === 'function') {
+        var replacedTiles = z01bCoverIndices.map(function (index) { return lowCovers[index]; })
+          .concat(z01bPillarIndices.map(function (index) { return pillars[index]; }));
+        session.mapApi = mapApi.withModularObstacles(replacedTiles, collisionBounds);
+        if (session.fogGrid) session.fogGrid = session.mapApi.getGrid();
+      }
+      var zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+      var i, mIdx, instMesh;
+      if (z01bPillarMeshes && z01bPillarIndices.length > 0) {
+        for (mIdx = 0; mIdx < z01bPillarMeshes.length; mIdx++) {
+          instMesh = z01bPillarMeshes[mIdx];
+          for (i = 0; i < z01bPillarIndices.length; i++) {
+            instMesh.setMatrixAt(z01bPillarIndices[i], zeroMat);
+          }
+          instMesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+      if (z01bCoverMeshes && z01bCoverIndices.length > 0) {
+        for (mIdx = 0; mIdx < z01bCoverMeshes.length; mIdx++) {
+          instMesh = z01bCoverMeshes[mIdx];
+          for (i = 0; i < z01bCoverIndices.length; i++) {
+            instMesh.setMatrixAt(z01bCoverIndices[i], zeroMat);
+          }
+          instMesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+      session._z01bFallbackHidden = true;
+    };
+
+    // --- 1D. PAINTED SCENE-A B1 CONCOURSE OVERLAY & Z-01B 3D HEAVY-INK MODULAR KIT ---
     buildConcoursePaintedStage(session, {
       WALL_HEIGHT: WALL_HEIGHT,
       FLOOR_Y: FLOOR_Y
     });
+    mountZ01BHeavyInkKit(session);
 
     // --- 1E. ZONE-SPECIFIC 3D / PAINTED 2.5D ARCHITECTURAL STORYTELLING PROPS (INSTANCED FOR 224x152) ---
     buildZoneProps(session, propSpecs);
@@ -4709,7 +4754,119 @@
     }
   }
 
+  var Z01B_MODULAR_LAYOUT = {
+    sliceId: 'z01b_concourse_atrium',
+    kitAsset: 'z01b_metro_kit',
+    version: 1,
+    bounds: { x0: 23, z0: 21, x1: 59, z1: 70 },
+    moduleNames: [
+      'mod_pier_ceramic_2x2',
+      'mod_afc_turnstile',
+      'mod_afc_turnstile_breached',
+      'mod_service_booth',
+      'mod_security_xray',
+      'mod_clock_totem',
+      'mod_bench_iron',
+      'mod_vending_kiosk',
+      'mod_overhead_sign',
+      'mod_tactile_strip_4m',
+      'mod_drain_grate_2m',
+      'mod_clue_briefcase'
+    ],
+    placements: [
+      { module: 'mod_pier_ceramic_2x2', x: 27.0, y: 0.0, z: 25.5, rotY: 0.0, collision: 'pillar' },
+      { module: 'mod_pier_ceramic_2x2', x: 56.0, y: 0.0, z: 25.5, rotY: 0.0, collision: 'pillar' },
+      { module: 'mod_pier_ceramic_2x2', x: 27.0, y: 0.0, z: 51.5, rotY: 0.0, collision: 'pillar' },
+      { module: 'mod_pier_ceramic_2x2', x: 56.0, y: 0.0, z: 51.5, rotY: 0.0, collision: 'pillar' },
+      { module: 'mod_service_booth',    x: 31.5, y: 0.0, z: 31.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_security_xray',    x: 31.5, y: 0.0, z: 45.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_vending_kiosk',    x: 51.5, y: 0.0, z: 45.5, rotY: 3.1416, collision: 'cover' },
+      { module: 'mod_afc_turnstile',          x: 50.2, y: 0.0, z: 31.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_afc_turnstile',          x: 51.4, y: 0.0, z: 31.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_afc_turnstile',          x: 52.6, y: 0.0, z: 31.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_afc_turnstile_breached', x: 49.0, y: 0.0, z: 31.5, rotY: 0.0, collision: 'walkable_edge' },
+      { module: 'mod_afc_turnstile', x: 33.8, y: 0.0, z: 21.5, rotY: 0.0, collision: 'partition' },
+      { module: 'mod_afc_turnstile', x: 35.0, y: 0.0, z: 21.5, rotY: 0.0, collision: 'partition' },
+      { module: 'mod_afc_turnstile', x: 47.6, y: 0.0, z: 21.5, rotY: 0.0, collision: 'partition' },
+      { module: 'mod_afc_turnstile', x: 48.8, y: 0.0, z: 21.5, rotY: 0.0, collision: 'partition' },
+      { module: 'mod_clock_totem',   x: 41.5, y: 0.0, z: 28.5, rotY: 0.0, collision: 'landmark' },
+      { module: 'mod_bench_iron',    x: 28.5, y: 0.0, z: 62.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_bench_iron',    x: 54.5, y: 0.0, z: 62.5, rotY: 0.0, collision: 'cover' },
+      { module: 'mod_overhead_sign', x: 41.5, y: 0.0, z: 24.2, rotY: 0.0, castShadow: false },
+      { module: 'mod_overhead_sign', x: 41.5, y: 0.0, z: 52.0, rotY: 0.0, castShadow: false },
+      { module: 'mod_tactile_strip_4m', x: 36.0, y: 0.0, z: 37.5, rotY: 0.0, castShadow: false, outlineThickness: 0.0 },
+      { module: 'mod_tactile_strip_4m', x: 47.0, y: 0.0, z: 37.5, rotY: 0.0, castShadow: false, outlineThickness: 0.0 },
+      { module: 'mod_tactile_strip_4m', x: 41.5, y: 0.0, z: 43.5, rotY: 1.5708, castShadow: false, outlineThickness: 0.0 },
+      { module: 'mod_tactile_strip_4m', x: 41.5, y: 0.0, z: 48.0, rotY: 1.5708, castShadow: false, outlineThickness: 0.0 },
+      { module: 'mod_drain_grate_2m',   x: 37.2, y: 0.0, z: 33.8, rotY: 0.0, castShadow: false, outlineThickness: 0.0 },
+      { module: 'mod_drain_grate_2m',   x: 46.2, y: 0.0, z: 42.2, rotY: 1.5708, castShadow: false, outlineThickness: 0.0 },
+      { module: 'mod_clue_briefcase',   x: 47.2, y: 0.0, z: 33.6, rotY: 0.35, collision: 'walkable_prop' },
+      { module: 'mod_clue_briefcase',   x: 18.5, y: 0.0, z: 40.5, rotY: -0.45, collision: 'clue_anchor' }
+    ]
+  };
+
+  function canMountZ01BHeavyInkKit(session) {
+    var THREE = session && session.THREE;
+    return Boolean(
+      THREE &&
+      typeof THREE.GLTFLoader === 'function' &&
+      INFINITY.HeavyInk3D &&
+      typeof INFINITY.HeavyInk3D.loadGlb === 'function' &&
+      INFINITY.ASSETS &&
+      typeof INFINITY.ASSETS.getSceneKitUrls === 'function' &&
+      INFINITY.ASSETS.getSceneKitUrls('z01b_metro_kit')
+    );
+  }
+
+  function isZ01BModularKitFootprint(gx, gz, wt) {
+    if (!wt) return false;
+    if (wt.isPillar) {
+      if ((gx === 26 || gx === 27 || gx === 55 || gx === 56) && (gz === 25 || gz === 51)) return true;
+      if (gx === 41 && gz === 28) return true;
+    }
+    if (wt.isCover) {
+      if ((gx >= 30 && gx <= 32) && (gz === 31 || gz === 45)) return true;
+      if ((gx >= 50 && gx <= 52) && (gz === 31 || gz === 45)) return true;
+      if ((gx >= 27 && gx <= 29) && gz === 62) return true;
+      if ((gx >= 53 && gx <= 55) && gz === 62) return true;
+    }
+    return false;
+  }
+
+  function mountZ01BHeavyInkKit(session) {
+    if (!canMountZ01BHeavyInkKit(session) || !session.scene) return;
+    var THREE = session.THREE;
+    var H3D = INFINITY.HeavyInk3D;
+    var urls = INFINITY.ASSETS.getSceneKitUrls('z01b_metro_kit');
+    if (!urls || !urls.glb) return;
+
+    var layoutPromise = (typeof H3D.loadSceneLayout === 'function')
+      ? H3D.loadSceneLayout('z01b_metro_kit', urls.layout, Z01B_MODULAR_LAYOUT)
+      : Promise.resolve(Z01B_MODULAR_LAYOUT);
+
+    Promise.all([
+      H3D.loadGlb(THREE, urls.glb),
+      layoutPromise
+    ]).then(function (res) {
+      if (session.mounted === false) return;
+      var layout = res[1] || Z01B_MODULAR_LAYOUT;
+      var mounted = H3D.mountModularSceneKit(THREE, session.scene, res[0], layout);
+      if (mounted && mounted.spawnedCount > 0) {
+        if (!mounted.collisionReady) {
+          session.scene.remove(mounted.group);
+          return;
+        }
+        session._z01bKitMounted = mounted;
+        if (typeof session._hideZ01BFallbackObstacles === 'function') {
+          session._hideZ01BFallbackObstacles(mounted.collisionBounds);
+        }
+      }
+    }).catch(function () {});
+  }
+
   INFINITY.SceneArchitect = {
+    Z01B_MODULAR_LAYOUT: Z01B_MODULAR_LAYOUT,
+    mountZ01BHeavyInkKit: mountZ01BHeavyInkKit,
     buildStation: buildStation,
     buildLightFixtures: buildLightFixtures,
     buildGhostTrain: buildGhostTrain,

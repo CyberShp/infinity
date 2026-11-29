@@ -1,0 +1,257 @@
+{
+  "sliceId": "z01b_concourse_atrium",
+  "kitAsset": "z01b_metro_kit",
+  "version": 1,
+  "bounds": {
+    "x0": 23,
+    "z0": 21,
+    "x1": 59,
+    "z1": 70
+  },
+  "moduleNames": [
+    "mod_pier_ceramic_2x2",
+    "mod_afc_turnstile",
+    "mod_afc_turnstile_breached",
+    "mod_service_booth",
+    "mod_security_xray",
+    "mod_clock_totem",
+    "mod_bench_iron",
+    "mod_vending_kiosk",
+    "mod_overhead_sign",
+    "mod_tactile_strip_4m",
+    "mod_drain_grate_2m",
+    "mod_clue_briefcase"
+  ],
+  "placements": [
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 27.0,
+      "y": 0.0,
+      "z": 25.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 56.0,
+      "y": 0.0,
+      "z": 25.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 27.0,
+      "y": 0.0,
+      "z": 51.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_pier_ceramic_2x2",
+      "x": 56.0,
+      "y": 0.0,
+      "z": 51.5,
+      "rotY": 0.0,
+      "collision": "pillar"
+    },
+    {
+      "module": "mod_service_booth",
+      "x": 31.5,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_security_xray",
+      "x": 31.5,
+      "y": 0.0,
+      "z": 45.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_vending_kiosk",
+      "x": 51.5,
+      "y": 0.0,
+      "z": 45.5,
+      "rotY": 3.1416,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 50.2,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 51.4,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 52.6,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_afc_turnstile_breached",
+      "x": 49.0,
+      "y": 0.0,
+      "z": 31.5,
+      "rotY": 0.0,
+      "collision": "walkable_edge"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 33.8,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 35.0,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 47.6,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_afc_turnstile",
+      "x": 48.8,
+      "y": 0.0,
+      "z": 21.5,
+      "rotY": 0.0,
+      "collision": "partition"
+    },
+    {
+      "module": "mod_clock_totem",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 28.5,
+      "rotY": 0.0,
+      "collision": "landmark"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 28.5,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_bench_iron",
+      "x": 54.5,
+      "y": 0.0,
+      "z": 62.5,
+      "rotY": 0.0,
+      "collision": "cover"
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 24.2,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_overhead_sign",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 52.0,
+      "rotY": 0.0,
+      "castShadow": false
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 36.0,
+      "y": 0.0,
+      "z": 37.5,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 47.0,
+      "y": 0.0,
+      "z": 37.5,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 43.5,
+      "rotY": 1.5708,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_tactile_strip_4m",
+      "x": 41.5,
+      "y": 0.0,
+      "z": 48.0,
+      "rotY": 1.5708,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_drain_grate_2m",
+      "x": 37.2,
+      "y": 0.0,
+      "z": 33.8,
+      "rotY": 0.0,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_drain_grate_2m",
+      "x": 46.2,
+      "y": 0.0,
+      "z": 42.2,
+      "rotY": 1.5708,
+      "castShadow": false,
+      "outlineThickness": 0.0
+    },
+    {
+      "module": "mod_clue_briefcase",
+      "x": 47.2,
+      "y": 0.0,
+      "z": 33.6,
+      "rotY": 0.35,
+      "collision": "walkable_prop"
+    },
+    {
+      "module": "mod_clue_briefcase",
+      "x": 18.5,
+      "y": 0.0,
+      "z": 40.5,
+      "rotY": -0.45,
+      "collision": "clue_anchor"
+    }
+  ]
+}

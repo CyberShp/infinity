@@ -42,7 +42,16 @@
     offsetY: 13.4,
     offsetZ: 13.8,
     lookAtY: 0.6,
-    spriteTiltRad: 0.34
+    spriteTiltRad: 0.34,
+    orthographic: true,
+    isoOffsetX: -16.0,
+    isoOffsetY: 12.1,
+    isoOffsetZ: 13.3,
+    isoYaw: Math.atan2(-16.0, 13.3),
+    orthoFrustumHalfH: 6.25,
+    exploreZoom: 1.48,
+    combatZoom: 1.06,
+    inspectZoom: 1.58
   };
 
   // Pooled station point lights: seconds to fade a slot out/in when it is reassigned.
@@ -1147,13 +1156,25 @@
     // Build HTML overlay (speech bubbles, damage numbers, world HP tags, vignette, interact prompt)
     this.buildHtmlOverlay();
 
-    // Scene & Atmospheric Depth Fog (calibrated for grand 4x mega-station sightlines with noir depth)
+    // Scene & Atmospheric Depth Fog (calibrated for isometric orthographic 2.5D viewing distance)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x04060b);
-    this.scene.fog = new THREE.FogExp2(0x04060b, 0.023);
+    this.scene.fog = new THREE.FogExp2(0x04060b, 0.011);
 
-    // Elevated angled 2.5D camera (deep far plane for 224x152 mega-station scrolling)
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 190);
+    // True 2.5D Isometric Orthographic Camera (18% explore <-> 13% tactical combat two-gear framing)
+    var orthoAspect = width / Math.max(1, height);
+    var orthoHalfH = CAMERA_25D_SPEC.orthoFrustumHalfH || 6.25;
+    this.camera = new THREE.OrthographicCamera(
+      -orthoHalfH * orthoAspect,
+      orthoHalfH * orthoAspect,
+      orthoHalfH,
+      -orthoHalfH,
+      -60,
+      190
+    );
+    this.camera.zoom = CAMERA_25D_SPEC.exploreZoom || 1.48;
+    this.camera.updateProjectionMatrix();
+    this.cameraGear = 'explore';
 
     // Build combat loadout & entities
     this._tmpColor = new THREE.Color();
@@ -1164,6 +1185,7 @@
     this.buildGhostTrain();
     this.buildInteractables();
     this.buildActors();
+    this.upgradeActorsToHeavyInk3D();
     this.buildReticle();
     this.buildAtmosphericDust();
     this.buildZoneSceneAssetRigs();
@@ -1268,7 +1290,9 @@
 
     var cutIn = document.createElement('div');
     cutIn.className = 'w25d-cutin-banner';
-    cutIn.innerHTML = '<div class="w25d-cutin-sub"></div><div class="w25d-cutin-title"></div>';
+    cutIn.innerHTML =
+      '<div class="w25d-cutin-art-wrap"><img class="w25d-cutin-art" alt="" /><div class="w25d-cutin-speedlines"></div></div>' +
+      '<div class="w25d-cutin-copy"><div class="w25d-cutin-sub"></div><div class="w25d-cutin-title"></div></div>';
     root.appendChild(cutIn);
 
     // Non-blocking top-center Zone Transition Banner (zero backdrop-filter over WebGL!)
@@ -1276,11 +1300,11 @@
     zoneBanner.className = 'w25d-zone-banner';
     zoneBanner.setAttribute('aria-live', 'polite');
     zoneBanner.style.cssText =
-      'position:absolute;top:18px;left:50%;transform:translate(-50%,-10px);opacity:0;' +
-      'display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 20px 8px;' +
-      'background:rgba(8,12,19,0.88);border:1px solid rgba(104,200,222,0.42);' +
-      'border-top:2px solid #68c8de;border-radius:4px;pointer-events:none;white-space:nowrap;' +
-      'box-shadow:0 8px 24px rgba(0,0,0,0.55);transition:opacity 0.35s ease,transform 0.35s ease;';
+      'position:absolute;top:16px;left:50%;transform:translate(-50%,-10px);opacity:0;' +
+      'display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 22px 8px;' +
+      'background:rgba(7,10,16,0.92);border:1px solid rgba(104,200,222,0.45);' +
+      'border-top:2px solid #68c8de;border-radius:1px;pointer-events:none;white-space:nowrap;' +
+      'box-shadow:0 6px 0 #04060a,0 10px 24px rgba(0,0,0,0.65);transition:opacity 0.3s ease,transform 0.3s ease;';
     root.appendChild(zoneBanner);
 
     this.containerEl.appendChild(root);
@@ -1294,22 +1318,43 @@
     this.zoneBannerEl = zoneBanner;
   };
 
-  EngineSession.prototype.triggerSkillCutIn = function (title, subtitle, accentCss) {
+  EngineSession.prototype.triggerSkillCutIn = function (title, subtitle, accentCss, speakerId) {
     if (!this.cutInBannerEl || !title) return;
     var el = this.cutInBannerEl;
     var accent = accentCss || '#5ce8ff';
     var subEl = el.querySelector('.w25d-cutin-sub');
     var titleEl = el.querySelector('.w25d-cutin-title');
+    var artEl = el.querySelector('.w25d-cutin-art');
+    var isBossCut = speakerId === 'boss' || speakerId === 'inspector' ||
+      (typeof accent === 'string' && /^#ff[0-3]/i.test(accent.trim()));
+    if (artEl && INFINITY.ASSETS && typeof INFINITY.ASSETS.getCutInUrl === 'function') {
+      var artUrl = INFINITY.ASSETS.getCutInUrl(speakerId || (isBossCut ? 'boss' : 'player'));
+      if (artUrl) {
+        artEl.src = artUrl;
+        el.classList.add('has-art');
+      }
+    }
+    el.classList.toggle('boss-cutin', isBossCut);
     if (subEl) subEl.textContent = subtitle || 'SKILL EXECUTION';
     if (titleEl) {
       titleEl.textContent = title;
-      titleEl.style.textShadow = '-2px -2px 0 #04060b, 2px 2px 0 #04060b, 0 0 18px ' + accent;
+      titleEl.style.textShadow = '-2px -2px 0 #04060b, 2px 2px 0 #04060b, 0 0 16px ' + accent;
     }
+    el.style.setProperty('--cutin-accent', accent);
     el.style.borderLeftColor = accent;
     el.style.borderBottomColor = accent;
     el.classList.remove('out');
     el.classList.add('active');
-    this.cutInTimer = 0.72;
+    this.cutInTimer = 1.45;
+    if (this.directorTimeline && typeof this.directorTimeline.triggerBeat === 'function') {
+      this.directorTimeline.triggerBeat({
+        zoom: isBossCut ? 0.74 : 0.72,
+        holdSec: 0.36,
+        letterbox: 0.055,
+        chromatic: isBossCut ? 0.55 : 0.25,
+        inkEdge: 0.68
+      });
+    }
   };
 
   EngineSession.prototype.triggerOnomatopoeia = function (x, y, z, glyph, colorCss) {
@@ -3585,15 +3630,21 @@
       var caps = this.renderer.capabilities || {};
       var exts = this.renderer.extensions;
       var canHalfFloat = Boolean(caps.isWebGL2 && exts && typeof exts.has === 'function' &&
-        (exts.has('EXT_color_buffer_float') || exts.has('EXT_color_buffer_half_float')));
-      var rt = new THREE.WebGLRenderTarget(rtW, rtH, {
+        exts.has('EXT_color_buffer_float'));
+      var rtOpts = {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,
         type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
         depthBuffer: true,
         stencilBuffer: false
-      });
+      };
+      // RGBA16F multisampling is optional across WebGL2 GPUs; keep samples=0 on
+      // half-float targets (where FXAA handles edge smoothing) and use 4x MSAA on RGBA8.
+      if (caps.isWebGL2 && !this.isSoftwareGl && !canHalfFloat) {
+        rtOpts.samples = 4;
+      }
+      var rt = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
       if (rt.texture) {
         rt.texture.generateMipmaps = false;
       }
@@ -3607,7 +3658,7 @@
       ].join('\n');
 
       var fragShader = [
-        'precision mediump float;',
+        'precision highp float;',
         'uniform sampler2D tDiffuse;',
         'uniform vec2 uResolution;',
         'uniform float uTime;',
@@ -3635,6 +3686,40 @@
         '  return c * smoothstep(0.76, 0.98, luma);',
         '}',
         '',
+        '// Fast Approximate Anti-Aliasing (FXAA) for crisp diagonal ink silhouettes',
+        'float fxaaLuma(vec3 c) {',
+        '  return dot(sqrt(max(c, vec3(0.0))), vec3(0.299, 0.587, 0.114));',
+        '}',
+        'vec3 sampleFXAA(sampler2D tex, vec2 uv, vec2 texel) {',
+        '  vec3 rgbM  = texture2D(tex, uv).rgb;',
+        '  vec3 rgbNW = texture2D(tex, clamp(uv + vec2(-texel.x, -texel.y), 0.0, 1.0)).rgb;',
+        '  vec3 rgbNE = texture2D(tex, clamp(uv + vec2( texel.x, -texel.y), 0.0, 1.0)).rgb;',
+        '  vec3 rgbSW = texture2D(tex, clamp(uv + vec2(-texel.x,  texel.y), 0.0, 1.0)).rgb;',
+        '  vec3 rgbSE = texture2D(tex, clamp(uv + vec2( texel.x,  texel.y), 0.0, 1.0)).rgb;',
+        '  float lumaM  = fxaaLuma(rgbM);',
+        '  float lumaNW = fxaaLuma(rgbNW);',
+        '  float lumaNE = fxaaLuma(rgbNE);',
+        '  float lumaSW = fxaaLuma(rgbSW);',
+        '  float lumaSE = fxaaLuma(rgbSE);',
+        '  float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));',
+        '  float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));',
+        '  if (lumaMax - lumaMin < max(0.0312, lumaMax * 0.0833)) return rgbM;',
+        '  vec2 dir;',
+        '  dir.x = -((lumaNW + lumaNE) - (lumaSW + lumaSE));',
+        '  dir.y =  ((lumaNW + lumaSW) - (lumaNE + lumaSE));',
+        '  float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 0.0078125);',
+        '  float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);',
+        '  dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * texel;',
+        '  vec3 rgbA = 0.5 * (',
+        '    texture2D(tex, clamp(uv + dir * (1.0 / 3.0 - 0.5), 0.0, 1.0)).rgb +',
+        '    texture2D(tex, clamp(uv + dir * (2.0 / 3.0 - 0.5), 0.0, 1.0)).rgb);',
+        '  vec3 rgbB = rgbA * 0.5 + 0.25 * (',
+        '    texture2D(tex, clamp(uv + dir * -0.5, 0.0, 1.0)).rgb +',
+        '    texture2D(tex, clamp(uv + dir *  0.5, 0.0, 1.0)).rgb);',
+        '  float lumaB = fxaaLuma(rgbB);',
+        '  return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;',
+        '}',
+        '',
         'void main() {',
         '  vec2 uv = vUv;',
         '  vec2 texel = 1.0 / max(uResolution, vec2(1.0));',
@@ -3649,9 +3734,8 @@
         '    uv.x = clamp(uv.x + tear, 0.001, 0.999);',
         '  }',
         '',
-        '  // Base sample + RGB chromatic aberration split during glitch or heavy hit pulse',
-        '  vec4 baseSample = texture2D(tDiffuse, uv);',
-        '  vec3 col = baseSample.rgb;',
+        '  // FXAA anti-aliased base sample + RGB chromatic aberration split during glitch or heavy hit pulse',
+        '  vec3 col = sampleFXAA(tDiffuse, uv, texel);',
         '  float caStrength = max(glitch > 0.005 ? (0.003 + 0.016 * glitch) * (0.65 + 0.35 * sin(uTime * 46.0)) : 0.0, uChromatic * 0.009);',
         '  if (caStrength > 0.0005) {',
         '    float rCh = texture2D(tDiffuse, clamp(uv + vec2(caStrength, 0.0), 0.001, 0.999)).r;',
@@ -3713,14 +3797,14 @@
         '    col += vec3(1.0, 0.88, 0.52) * uFlash * 0.24;',
         '  }',
         '',
-        '  // Hades / Style-1 high-contrast B&W comic Impact Frame (60-90ms on parry / heavy hit)',
+        '  // Hades / Style-1 hard-binary B&W graphic woodcut Impact Frame (zero 50% grey fog wash)',
         '  if (uImpactInvert > 0.01) {',
         '    float impLuma = dot(col, vec3(0.299, 0.587, 0.114));',
-        '    float inkCut = smoothstep(0.24, 0.50, impLuma);',
-        '    vec3 comicBw = mix(vec3(0.96, 0.97, 0.99), vec3(0.03, 0.04, 0.06), inkCut);',
-        '    float edgeFocus = smoothstep(0.28, 1.45, distSq);',
-        '    comicBw = mix(comicBw, vec3(0.02, 0.025, 0.04), edgeFocus * 0.28);',
-        '    col = mix(col, comicBw, clamp(uImpactInvert, 0.0, 1.0));',
+        '    float inkCut = step(0.27, impLuma);',
+        '    vec3 comicBw = mix(vec3(0.95, 0.97, 1.0), vec3(0.025, 0.032, 0.052), inkCut);',
+        '    float edgeFocus = smoothstep(0.32, 1.38, distSq);',
+        '    comicBw = mix(comicBw, vec3(0.02, 0.025, 0.04), edgeFocus * 0.42);',
+        '    col = mix(col, comicBw, step(0.5, uImpactInvert));',
         '  }',
         '',
         '  // Cinematic skill cut-in letterbox bars (Limbus Company style beat framing)',
@@ -4003,7 +4087,16 @@
       if (!self.mounted || !self.renderer || !self.camera || !self.containerEl) return;
       var w = Math.max(self.containerEl.clientWidth || 960, 320);
       var h = Math.max(self.containerEl.clientHeight || 560, 240);
-      self.camera.aspect = w / h;
+      if (self.camera.isOrthographicCamera) {
+        var asp = w / h;
+        var halfH = CAMERA_25D_SPEC.orthoFrustumHalfH || 6.25;
+        self.camera.left = -halfH * asp;
+        self.camera.right = halfH * asp;
+        self.camera.top = halfH;
+        self.camera.bottom = -halfH;
+      } else {
+        self.camera.aspect = w / h;
+      }
       self.camera.updateProjectionMatrix();
       self.renderer.setSize(w, h, false);
       self.resizePostFx(w, h);
@@ -4277,10 +4370,24 @@
       this.camLook.z = lerp(this.camLook.z, tz, 0.35);
     }
     if (this.camera) {
-      this.camera.position.set(this.camPos.x, CAMERA_25D_SPEC.offsetY, this.camPos.z + CAMERA_25D_SPEC.offsetZ);
-      this.camera.lookAt(this.camLook.x, CAMERA_25D_SPEC.lookAtY, this.camLook.z);
+      if (this.camera.isOrthographicCamera) {
+        var isoScale = 1.25;
+        this.camera.position.set(
+          this.camPos.x + CAMERA_25D_SPEC.isoOffsetX * isoScale,
+          CAMERA_25D_SPEC.lookAtY + CAMERA_25D_SPEC.isoOffsetY * isoScale,
+          this.camPos.z + CAMERA_25D_SPEC.isoOffsetZ * isoScale
+        );
+        this.camera.lookAt(this.camLook.x, CAMERA_25D_SPEC.lookAtY, this.camLook.z);
+      } else {
+        this.camera.position.set(this.camPos.x, CAMERA_25D_SPEC.offsetY, this.camPos.z + CAMERA_25D_SPEC.offsetZ);
+        this.camera.lookAt(this.camLook.x, CAMERA_25D_SPEC.lookAtY, this.camLook.z);
+      }
     }
     return { x: this.camPos.x, z: this.camPos.z, bounds: b };
+  };
+
+  EngineSession.prototype.isPlayerInteracting = function () {
+    return Boolean(this.activeInteractId || (this.activeChannelConsole && !this.activeChannelConsole.done));
   };
 
   EngineSession.prototype.updateCamera = function (realDt) {
@@ -4321,35 +4428,66 @@
       this.shakeIntensity *= Math.exp(-6.0 * realDt);
     }
 
-    // Dynamic 3-tier camera staging (Explore 1.0 -> Combat 0.80 -> Skill Cut-In 0.58)
-    // Static CAMERA_25D_SPEC remains untouched per Art Bible Iron Rule 1.
-    var bossNear = Boolean(this.inspector && this.inspector.alive && dist2D(p.x, p.z, this.inspector.x, this.inspector.z) < 12.5);
+    var bossDist = (this.inspector && this.inspector.alive)
+      ? dist2D(p.x, p.z, this.inspector.x, this.inspector.z)
+      : 999;
+    var bossNear = bossDist < 16.5;
     var inCombat = (this.combatFocusTimer > 0) || bossNear;
     if (this.directorTimeline && typeof this.directorTimeline.step === 'function') {
       this.directorState = this.directorTimeline.step(realDt, inCombat);
     }
     var zoom = clamp((this.directorState && this.directorState.zoom) || 1.0, 0.54, 1.0);
-    // Slightly flatten pitch during close-up cut-ins so heavy-ink character silhouettes dominate
-    var pitchDrop = (1.0 - zoom) * 2.1;
-
-    this.camera.position.set(
-      this.camPos.x + sx + this.camKickX,
-      Math.max(4.8, CAMERA_25D_SPEC.offsetY * zoom - pitchDrop) + sy,
-      this.camPos.z + CAMERA_25D_SPEC.offsetZ * zoom + this.camKickZ
-    );
-    this.camera.lookAt(
-      this.camLook.x + this.camKickX * 0.35,
-      CAMERA_25D_SPEC.lookAtY + (1.0 - zoom) * 0.45,
-      this.camLook.z + this.camKickZ * 0.35
-    );
-
-    // Subtle dynamic FOV modulation for Bullet-Time / Overclock + impact zoom punch
     this.camFovPunch *= Math.exp(-11.5 * realDt);
     if (Math.abs(this.camFovPunch) < 0.02) this.camFovPunch = 0;
-    var targetFov = ((this.slowMo || this.inputPaused) ? 35.8 : (p.overclockTimer > 0 ? 40.5 : CAMERA_25D_SPEC.fov)) + this.camFovPunch;
-    if (Math.abs(this.camera.fov - targetFov) > 0.04) {
-      this.camera.fov = lerp(this.camera.fov, targetFov, 1 - Math.exp(-9.5 * realDt));
-      this.camera.updateProjectionMatrix();
+
+    if (this.camera.isOrthographicCamera) {
+      var isoScale = 1.25;
+      var lookX = this.camLook.x + this.camKickX * 0.45 + sx;
+      var lookZ = this.camLook.z + this.camKickZ * 0.45 + sy;
+      this.camera.position.set(
+        lookX + CAMERA_25D_SPEC.isoOffsetX * isoScale,
+        CAMERA_25D_SPEC.lookAtY + CAMERA_25D_SPEC.isoOffsetY * isoScale,
+        lookZ + CAMERA_25D_SPEC.isoOffsetZ * isoScale
+      );
+      this.camera.lookAt(lookX, CAMERA_25D_SPEC.lookAtY, lookZ);
+
+      var isInspectingNow = this.isPlayerInteracting();
+      var gearState = (INFINITY.HeavyInk3D && typeof INFINITY.HeavyInk3D.computeCameraGearState === 'function')
+        ? INFINITY.HeavyInk3D.computeCameraGearState({
+            isInspecting: isInspectingNow,
+            bossDist: bossDist,
+            bossAlert: Boolean(this.inspector && this.inspector.alive && String(this.inspector.state || '').toUpperCase() === 'HUNT' && bossDist < 24),
+            recentCombatSec: this.combatFocusTimer > 0 ? 0.0 : 99.0,
+            isAttacking: p.actionTimer > 0,
+            isDashing: p.dashTimer > 0
+          })
+        : { gear: inCombat ? 'combat' : 'explore', targetZoom: inCombat ? 1.06 : 1.48 };
+      this.cameraGear = gearState.gear;
+
+      var cutInBoost = zoom < 0.85 ? (0.85 / zoom) : 1.0;
+      var fovRatio = CAMERA_25D_SPEC.fov / (((this.slowMo || this.inputPaused) ? 35.8 : (p.overclockTimer > 0 ? 40.5 : CAMERA_25D_SPEC.fov)) + this.camFovPunch);
+      var targetOrthoZoom = clamp(gearState.targetZoom * cutInBoost * fovRatio, 0.92, 2.25);
+      if (Math.abs(this.camera.zoom - targetOrthoZoom) > 0.002) {
+        this.camera.zoom = lerp(this.camera.zoom, targetOrthoZoom, 1 - Math.exp(-5.8 * realDt));
+        this.camera.updateProjectionMatrix();
+      }
+    } else {
+      var pitchDrop = (1.0 - zoom) * 2.1;
+      this.camera.position.set(
+        this.camPos.x + sx + this.camKickX,
+        Math.max(4.8, CAMERA_25D_SPEC.offsetY * zoom - pitchDrop) + sy,
+        this.camPos.z + CAMERA_25D_SPEC.offsetZ * zoom + this.camKickZ
+      );
+      this.camera.lookAt(
+        this.camLook.x + this.camKickX * 0.35,
+        CAMERA_25D_SPEC.lookAtY + (1.0 - zoom) * 0.45,
+        this.camLook.z + this.camKickZ * 0.35
+      );
+      var targetFov = ((this.slowMo || this.inputPaused) ? 35.8 : (p.overclockTimer > 0 ? 40.5 : CAMERA_25D_SPEC.fov)) + this.camFovPunch;
+      if (Math.abs(this.camera.fov - targetFov) > 0.04) {
+        this.camera.fov = lerp(this.camera.fov, targetFov, 1 - Math.exp(-9.5 * realDt));
+        this.camera.updateProjectionMatrix();
+      }
     }
   };
 
@@ -4383,7 +4521,7 @@
           var nz = dist > 1e-4 ? (dz / dist) : 0;
           var pushX = c.x + nx * minDist;
           var pushZ = c.z + nz * minDist;
-          if (!this.mapApi || typeof this.mapApi.isWalkable !== 'function' || this.mapApi.isWalkable(Math.floor(pushX), Math.floor(pushZ))) {
+          if (!this.mapApi || typeof this.mapApi.isWalkable !== 'function' || this.mapApi.isWalkable(pushX, pushZ)) {
             res.x = pushX;
             res.z = pushZ;
           } else {
@@ -4825,8 +4963,18 @@
       this.spawnAfterimage(p.x, p.z, 'player', p.facingLeft, p.dashColor || semanticInt('dashTrailInt', 0x52e5ff), 0.28, 'dash');
     } else if (mx !== 0 || mz !== 0) {
       var len = Math.sqrt(mx * mx + mz * mz);
-      p.vx = (mx / len) * speed;
-      p.vz = (mz / len) * speed;
+      var nxIn = mx / len;
+      var nzIn = mz / len;
+      if (this.camera && this.camera.isOrthographicCamera) {
+        // Screen-aligned isometric WASD: right = (+0.639, +0.769), screen-up (-mz) = (+0.769, -0.639)
+        var crX = 0.63932, crZ = 0.76894;
+        var cfX = 0.76894, cfZ = -0.63932;
+        p.vx = (nxIn * crX - nzIn * cfX) * speed;
+        p.vz = (nxIn * crZ - nzIn * cfZ) * speed;
+      } else {
+        p.vx = nxIn * speed;
+        p.vz = nzIn * speed;
+      }
     } else {
       p.vx = 0;
       p.vz = 0;
@@ -4950,6 +5098,75 @@
     }
   };
 
+  var SQUAD_SIGNATURE_WEAPON_STYLE = {
+    yanci: 'occult',
+    lujin: 'cyber',
+    xutan: 'tactical',
+    shenyan: 'occult'
+  };
+
+  EngineSession.prototype.upgradeActorsToHeavyInk3D = function () {
+    var self = this;
+    var THREE = this.THREE;
+    var H3D = INFINITY.HeavyInk3D;
+    var ASSETS = INFINITY.ASSETS;
+    if (!THREE || !H3D || typeof THREE.GLTFLoader !== 'function' || !ASSETS || typeof ASSETS.getModel3DUrl !== 'function') {
+      return;
+    }
+
+    var playerUrl = ASSETS.getModel3DUrl('player');
+    var bossUrl = ASSETS.getModel3DUrl('inspector');
+    var weaponsUrl = ASSETS.getModel3DUrl('weapons_pack');
+    if (!playerUrl || !bossUrl || !weaponsUrl) return;
+
+    Promise.all([
+      H3D.loadGlb(THREE, playerUrl),
+      H3D.loadGlb(THREE, bossUrl),
+      H3D.loadGlb(THREE, weaponsUrl)
+    ]).then(function (loaded) {
+      if (!self.mounted) return;
+      var playerGltf = loaded[0];
+      var bossGltf = loaded[1];
+      var weaponsGltf = loaded[2];
+
+      function attachRig(actor, gltf, wGltf, isBoss, wStyle, vitalHex) {
+        if (!actor || !actor.vis || !actor.vis.group) return;
+        var ctrl = H3D.createRiggedActorController(THREE, gltf, wGltf, {
+          id: actor.id,
+          isBoss: isBoss,
+          weaponStyle: wStyle || 'sword',
+          vitalHex: vitalHex,
+          stepped12Fps: true
+        });
+        actor.vis.rig3d = ctrl;
+        actor.vis.group.add(ctrl.container);
+        if (actor.vis.sprite) {
+          actor.vis.sprite.visible = false;
+        }
+      }
+
+      if (self.player) {
+        attachRig(self.player, playerGltf, weaponsGltf, false, self.playerWeaponStyle || 'sword', 0x68c8de);
+      }
+      if (Array.isArray(self.squad)) {
+        for (var i = 0; i < self.squad.length; i++) {
+          var npc = self.squad[i];
+          var npcWeapon = SQUAD_SIGNATURE_WEAPON_STYLE[npc.id] || 'sword';
+          attachRig(npc, playerGltf, weaponsGltf, false, npcWeapon, hexToInt(npc.accentColor, 0x68c8de));
+        }
+      }
+      if (self.inspector) {
+        attachRig(self.inspector, bossGltf, null, true, null, 0xff2840);
+        if (self.inspector.orb) {
+          self.inspector.orb.visible = false;
+        }
+      }
+      self.heavyInk3DReady = true;
+    }).catch(function () {
+      // Graceful fallback: 2D billboard sprites remain visible if GLB fetch fails
+    });
+  };
+
   EngineSession.prototype.updateActorSprite = function (actor, dt, moving) {
     var safeDt = Math.max(0.001, dt || 0.016);
     actor.idlePhase = (actor.idlePhase || 0) + safeDt;
@@ -5063,6 +5280,54 @@
         targetSanRatio = clamp(bossStab, 0.06, 1.0);
       } else if (typeof actor.sanity === 'number') {
         targetSanRatio = clamp(actor.sanity / Math.max(1, Number(actor.maxSanity) || 100), 0, 1);
+      }
+
+      // Sync True 3D Heavy-Ink SkinnedMesh Rig & RightHandSocket Weapon when active
+      if (actor.vis.rig3d) {
+        if (actor.vis.sprite) actor.vis.sprite.visible = false;
+        var wStyle = actor.id === 'player'
+          ? (this.playerWeaponStyle || 'sword')
+          : (SQUAD_SIGNATURE_WEAPON_STYLE[actor.id] || 'sword');
+        var isInspectingClue = actor.id === 'player' && this.isPlayerInteracting();
+        var isSneakMode = Boolean(this.slowMo || (actor.stealthTimer && actor.stealthTimer > 0));
+
+        var rigAction = 'idle';
+        if (isHurt) {
+          rigAction = 'hurt_down';
+        } else if (isInspectingClue) {
+          rigAction = 'interact_crouch';
+        } else if ((actor.combatPoseTimer > 0 && actor.combatPose === 'parry') || (actor.id === 'player' && this.parryFlashTimer > 0.04)) {
+          rigAction = 'parry';
+        } else if (isDash) {
+          rigAction = 'dash';
+        } else if (actor.actionTimer > 0) {
+          rigAction = wStyle === 'cyber' ? 'ranged_fire' : (wStyle === 'occult' ? 'occult_cast' : 'slash_combo');
+        } else if (actor.channelTimer > 0) {
+          rigAction = 'occult_cast';
+        } else if (moving) {
+          rigAction = isSneakMode ? 'sneak_torch' : 'run';
+        }
+
+        var aimYaw;
+        if (actor.id === 'player' && (actor.actionTimer > 0 || !moving) && this.aimWorld) {
+          aimYaw = Math.atan2(this.aimWorld.x - actor.x, this.aimWorld.z - actor.z);
+        } else if (actor.id === 'inspector' && this.player && !moving) {
+          aimYaw = Math.atan2(this.player.x - actor.x, this.player.z - actor.z);
+        }
+
+        actor.vis.rig3d.update(safeDt, {
+          vx: actor.vx || 0,
+          vz: actor.vz || 0,
+          aimYaw: aimYaw,
+          weaponStyle: wStyle,
+          action: rigAction,
+          isSlowSneak: isSneakMode,
+          hitFlash: clamp(actor.hitFlash || 0, 0, 1),
+          whiteFlash: clamp(actor.whiteFlash || 0, 0, 1),
+          hpRatio: targetHpRatio,
+          sanRatio: targetSanRatio,
+          elapsed: this.elapsedReal || 0
+        });
       }
 
       if (typeof actor.shaderHpRatio !== 'number') actor.shaderHpRatio = targetHpRatio;
@@ -6362,7 +6627,7 @@
         pr.mesh.position.set(pr.x, 1.05, pr.z);
 
         // Wall hit check
-        if (!this.mapApi.isWalkable(Math.floor(pr.x), Math.floor(pr.z))) {
+        if (!this.mapApi.isWalkable(pr.x, pr.z)) {
           this.spawnSparkBurst(pr.x, 1.0, pr.z, pr.color, 7);
           remove = true;
         } else {
@@ -9105,7 +9370,7 @@
     while (d < maxDist) {
       var cx = x0 + dx * d;
       var cz = z0 + dz * d;
-      if (!this.mapApi.isWalkable(Math.floor(cx), Math.floor(cz))) {
+      if (!this.mapApi.isWalkable(cx, cz)) {
         return { x: cx, z: cz };
       }
       d += step;

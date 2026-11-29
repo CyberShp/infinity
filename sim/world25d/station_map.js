@@ -215,6 +215,7 @@
     addPillar(55, 25, 56, 25);
     addPillar(26, 51, 27, 51);
     addPillar(55, 51, 56, 51);
+    addPillar(41, 28, 41, 28); // Central B1 Dead-Time 00:00 Clock Totem plinth (41.5, 28.5)
     addPillar(18, 13, 19, 13);
     addPillar(63, 13, 64, 13);
     // Waist-high tactical concourse cover & info counters framing spawn plaza & side lanes
@@ -605,67 +606,80 @@
   /* --------------------------------------------------------------------------
    * Spatial Queries & Smooth Circle-vs-Wall Collision Sliding
    * -------------------------------------------------------------------------- */
-  function isWalkable(gx, gz) {
+  function isWalkable(gx, gz, modular) {
     var ix = Math.floor(gx);
     var iz = Math.floor(gz);
     if (ix < 0 || ix >= GRID_W || iz < 0 || iz >= GRID_H) return false;
-    var t = grid[iz][ix];
+    var t = (modular ? modular.grid : grid)[iz][ix];
+    if (modular && modular.obstaclesAt(ix, iz).some(function (box) {
+      return gx >= box.minX && gx <= box.maxX && gz >= box.minZ && gz <= box.maxZ;
+    })) return false;
     return t === T_FLOOR || t === T_PLATFORM || t === T_HAZARD;
   }
 
-  function isOpaqueWall(gx, gz) {
+  function isOpaqueWall(gx, gz, modular) {
     var ix = Math.floor(gx);
     var iz = Math.floor(gz);
     if (ix < 0 || ix >= GRID_W || iz < 0 || iz >= GRID_H) return true;
     // Waist-high tactical cover (pillarMask === 2) and glazed interior partitions (pillarMask === 3)
     // block movement while preserving elevated/glazed sightlines.
-    return grid[iz][ix] === T_WALL && pillarMask[iz][ix] !== 2 && pillarMask[iz][ix] !== 3;
+    var activeGrid = modular ? modular.grid : grid;
+    var activeMask = modular ? modular.pillarMask : pillarMask;
+    return activeGrid[iz][ix] === T_WALL && activeMask[iz][ix] !== 2 && activeMask[iz][ix] !== 3;
   }
 
-  function resolveCircleWallCollision(x, z, radius) {
+  function resolveCircleWallCollision(x, z, radius, modular) {
     var r = (typeof radius === 'number' && radius > 0) ? radius : 0.35;
     var cx = Math.max(r, Math.min(GRID_W - r, x));
     var cz = Math.max(r, Math.min(GRID_H - r, z));
     var hit = (cx !== x || cz !== z);
     var r2 = r * r;
+    var activeGrid = modular ? modular.grid : grid;
+    var moved;
+
+    function pushFromBounds(minX, minZ, maxX, maxZ) {
+      var dx = cx - Math.max(minX, Math.min(maxX, cx));
+      var dz = cz - Math.max(minZ, Math.min(maxZ, cz));
+      var distSq = dx * dx + dz * dz;
+      if (distSq >= r2) return;
+      hit = true;
+      moved = true;
+      if (distSq > 1e-8) {
+        var dist = Math.sqrt(distSq);
+        var push = r - dist;
+        cx += (dx / dist) * push;
+        cz += (dz / dist) * push;
+      } else {
+        var dLeft = cx - minX;
+        var dRight = maxX - cx;
+        var dTop = cz - minZ;
+        var dBottom = maxZ - cz;
+        var minD = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minD === dLeft) cx = minX - r;
+        else if (minD === dRight) cx = maxX + r;
+        else if (minD === dTop) cz = minZ - r;
+        else cz = maxZ + r;
+      }
+    }
 
     for (var pass = 0; pass < 3; pass++) {
       var minGx = Math.max(0, Math.floor(cx - r) - 1);
       var maxGx = Math.min(GRID_W - 1, Math.floor(cx + r) + 1);
       var minGz = Math.max(0, Math.floor(cz - r) - 1);
       var maxGz = Math.min(GRID_H - 1, Math.floor(cz + r) + 1);
-      var moved = false;
+      moved = false;
 
       for (var gz = minGz; gz <= maxGz; gz++) {
         for (var gx = minGx; gx <= maxGx; gx++) {
-          if (isWalkable(gx, gz)) continue;
-
-          var closestX = cx < gx ? gx : (cx > gx + 1 ? gx + 1 : cx);
-          var closestZ = cz < gz ? gz : (cz > gz + 1 ? gz + 1 : cz);
-          var dx = cx - closestX;
-          var dz = cz - closestZ;
-          var distSq = dx * dx + dz * dz;
-
-          if (distSq < r2) {
-            hit = true;
-            moved = true;
-            if (distSq > 1e-8) {
-              var dist = Math.sqrt(distSq);
-              var push = r - dist;
-              cx += (dx / dist) * push;
-              cz += (dz / dist) * push;
-            } else {
-              var dLeft = cx - gx;
-              var dRight = (gx + 1) - cx;
-              var dTop = cz - gz;
-              var dBottom = (gz + 1) - cz;
-              var minD = Math.min(dLeft, dRight, dTop, dBottom);
-              if (minD === dLeft) cx = gx - r;
-              else if (minD === dRight) cx = gx + 1 + r;
-              else if (minD === dTop) cz = gz - r;
-              else cz = gz + 1 + r;
-            }
-          }
+          var tile = activeGrid[gz][gx];
+          if (tile === T_FLOOR || tile === T_PLATFORM || tile === T_HAZARD) continue;
+          pushFromBounds(gx, gz, gx + 1, gz + 1);
+        }
+      }
+      if (modular) {
+        for (var i = 0; i < modular.boxes.length; i++) {
+          var box = modular.boxes[i];
+          pushFromBounds(box.minX, box.minZ, box.maxX, box.maxZ);
         }
       }
       if (!moved) break;
@@ -677,13 +691,29 @@
   /* --------------------------------------------------------------------------
    * Exact 2D Grid DDA Line-of-Sight (Full walls & pillars block LOS; rail & low cover open)
    * -------------------------------------------------------------------------- */
-  function hasLineOfSight(x0, z0, x1, z1) {
+  function segmentHitsBounds(x0, z0, x1, z1, box, padding) {
+    var minX = box.minX - padding, maxX = box.maxX + padding;
+    var minZ = box.minZ - padding, maxZ = box.maxZ + padding;
+    if (Math.max(x0, x1) < minX || Math.min(x0, x1) > maxX ||
+        Math.max(z0, z1) < minZ || Math.min(z0, z1) > maxZ) return false;
+    var dx = x1 - x0, dz = z1 - z0;
+    var enterX = dx === 0 ? 0 : ((dx > 0 ? minX : maxX) - x0) / dx;
+    var leaveX = dx === 0 ? 1 : ((dx > 0 ? maxX : minX) - x0) / dx;
+    var enterZ = dz === 0 ? 0 : ((dz > 0 ? minZ : maxZ) - z0) / dz;
+    var leaveZ = dz === 0 ? 1 : ((dz > 0 ? maxZ : minZ) - z0) / dz;
+    return Math.max(0, enterX, enterZ) <= Math.min(1, leaveX, leaveZ);
+  }
+
+  function hasLineOfSight(x0, z0, x1, z1, modular) {
+    if (modular && modular.boxes.some(function (box) {
+      return box.opaque && segmentHitsBounds(x0, z0, x1, z1, box, 0);
+    })) return false;
     var gx = Math.floor(x0);
     var gz = Math.floor(z0);
     var endGx = Math.floor(x1);
     var endGz = Math.floor(z1);
 
-    if (isOpaqueWall(gx, gz) || isOpaqueWall(endGx, endGz)) return false;
+    if (isOpaqueWall(gx, gz, modular) || isOpaqueWall(endGx, endGz, modular)) return false;
     if (gx === endGx && gz === endGz) return true;
 
     var dx = x1 - x0;
@@ -706,13 +736,13 @@
         tMaxZ += tDeltaZ;
         gz += stepZ;
       } else {
-        if (isOpaqueWall(gx + stepX, gz) || isOpaqueWall(gx, gz + stepZ)) return false;
+        if (isOpaqueWall(gx + stepX, gz, modular) || isOpaqueWall(gx, gz + stepZ, modular)) return false;
         tMaxX += tDeltaX;
         tMaxZ += tDeltaZ;
         gx += stepX;
         gz += stepZ;
       }
-      if (isOpaqueWall(gx, gz)) return false;
+      if (isOpaqueWall(gx, gz, modular)) return false;
       if (gx === endGx && gz === endGz) return true;
     }
     return true;
@@ -730,26 +760,37 @@
   var aStarStamp = 0;
 
   // Precompute subtle wall-adjacency penalty so AI stays centered in corridors
-  var wallPenalty = new Float32Array(TOTAL_CELLS);
-  (function buildWallPenalty() {
+  var NAV_RADIUS = 0.34;
+
+  function isNavigationCell(x, z, modular) {
+    if (!modular) return isWalkable(x, z);
+    if (!isWalkable(x + 0.5, z + 0.5, modular)) return false;
+    return !modular.obstaclesAt(x, z).some(function (box) {
+      return segmentHitsBounds(x + 0.5, z + 0.5, x + 0.5, z + 0.5, box, NAV_RADIUS);
+    });
+  }
+
+  function buildWallPenalty(modular) {
+    var penalty = new Float32Array(TOTAL_CELLS);
     for (var z = 0; z < GRID_H; z++) {
       for (var x = 0; x < GRID_W; x++) {
-        var pen = 0;
-        if (!isWalkable(x - 1, z) || !isWalkable(x + 1, z) || !isWalkable(x, z - 1) || !isWalkable(x, z + 1)) {
-          pen = 0.22;
+        if (!isNavigationCell(x - 1, z, modular) || !isNavigationCell(x + 1, z, modular) ||
+            !isNavigationCell(x, z - 1, modular) || !isNavigationCell(x, z + 1, modular)) {
+          penalty[z * GRID_W + x] = 0.22;
         }
-        wallPenalty[z * GRID_W + x] = pen;
       }
     }
-  })();
+    return penalty;
+  }
+  var wallPenalty = buildWallPenalty();
 
-  function snapToNearestWalkable(gx, gz) {
-    if (isWalkable(gx, gz)) return { x: gx, z: gz };
+  function snapToNearestWalkable(gx, gz, modular) {
+    if (isNavigationCell(gx, gz, modular)) return { x: gx, z: gz };
     for (var rad = 1; rad <= 8; rad++) {
       for (var dz = -rad; dz <= rad; dz++) {
         for (var dx = -rad; dx <= rad; dx++) {
           if (Math.abs(dx) !== rad && Math.abs(dz) !== rad) continue;
-          if (isWalkable(gx + dx, gz + dz)) {
+          if (isNavigationCell(gx + dx, gz + dz, modular)) {
             return { x: gx + dx, z: gz + dz };
           }
         }
@@ -758,21 +799,24 @@
     return null;
   }
 
-  function hasClearWalkLOS(x0, z0, x1, z1) {
+  function hasClearWalkLOS(x0, z0, x1, z1, modular) {
+    if (modular && modular.boxes.some(function (box) {
+      return segmentHitsBounds(x0, z0, x1, z1, box, NAV_RADIUS);
+    })) return false;
     var dx = x1 - x0;
     var dz = z1 - z0;
     var dist = Math.sqrt(dx * dx + dz * dz);
     if (dist < 0.05) return true;
     var steps = Math.ceil(dist * 2.5);
-    var nx = (-dz / dist) * 0.34;
-    var nz = (dx / dist) * 0.34;
+    var nx = (-dz / dist) * NAV_RADIUS;
+    var nz = (dx / dist) * NAV_RADIUS;
     for (var i = 0; i <= steps; i++) {
       var t = i / steps;
       var px = x0 + dx * t;
       var pz = z0 + dz * t;
-      if (!isWalkable(px, pz)) return false;
-      if (!isWalkable(px + nx, pz + nz)) return false;
-      if (!isWalkable(px - nx, pz - nz)) return false;
+      if (!isWalkable(px, pz, modular)) return false;
+      if (!isWalkable(px + nx, pz + nz, modular)) return false;
+      if (!isWalkable(px - nx, pz - nz, modular)) return false;
     }
     return true;
   }
@@ -788,9 +832,9 @@
     [-1, -1, 1.4142]
   ];
 
-  function findPath(x0, z0, x1, z1) {
-    var start = snapToNearestWalkable(Math.floor(x0), Math.floor(z0));
-    var goal = snapToNearestWalkable(Math.floor(x1), Math.floor(z1));
+  function findPath(x0, z0, x1, z1, modular) {
+    var start = snapToNearestWalkable(Math.floor(x0), Math.floor(z0), modular);
+    var goal = snapToNearestWalkable(Math.floor(x1), Math.floor(z1), modular);
     if (!start || !goal) return [];
 
     if (start.x === goal.x && start.z === goal.z) {
@@ -807,6 +851,7 @@
       aStarStamp = 1;
     }
     var stamp = aStarStamp;
+    var penalty = modular ? modular.wallPenalty : wallPenalty;
 
     var heap = [];
     function heapPush(idx) {
@@ -870,16 +915,19 @@
         var dz = DIRS[d][1];
         var nx = cx + dx;
         var nz = cz + dz;
-        if (!isWalkable(nx, nz)) continue;
+        if (!isNavigationCell(nx, nz, modular)) continue;
 
         if (dx !== 0 && dz !== 0) {
-          if (!isWalkable(cx + dx, cz) || !isWalkable(cx, cz + dz)) continue;
+          if (!isNavigationCell(cx + dx, cz, modular) || !isNavigationCell(cx, cz + dz, modular)) continue;
         }
+        if (modular && modular.obstaclesAt(cx, cz).some(function (box) {
+          return segmentHitsBounds(cx + 0.5, cz + 0.5, nx + 0.5, nz + 0.5, box, NAV_RADIUS);
+        })) continue;
 
         var nIdx = nz * GRID_W + nx;
         if (aStarClosed[nIdx] === stamp) continue;
 
-        var tentativeG = baseG + DIRS[d][2] + wallPenalty[nIdx];
+        var tentativeG = baseG + DIRS[d][2] + penalty[nIdx];
         if (aStarSeen[nIdx] !== stamp || tentativeG < aStarG[nIdx]) {
           aStarSeen[nIdx] = stamp;
           aStarFrom[nIdx] = curr;
@@ -915,7 +963,7 @@
     while (anchor < raw.length - 1) {
       var furthest = anchor + 1;
       for (var probe = raw.length - 1; probe > anchor + 1; probe--) {
-        if (hasClearWalkLOS(raw[anchor].x, raw[anchor].z, raw[probe].x, raw[probe].z)) {
+        if (hasClearWalkLOS(raw[anchor].x, raw[anchor].z, raw[probe].x, raw[probe].z, modular)) {
           furthest = probe;
           break;
         }
@@ -991,6 +1039,45 @@
     return ZONE_BOUNDS;
   }
 
+  function withModularObstacles(replacedTiles, boxes) {
+    var activeGrid = grid.map(function (row) { return row.slice(); });
+    var activeMask = pillarMask.map(function (row) { return row.slice(); });
+    replacedTiles.forEach(function (tile) {
+      var x = tile.gx, z = tile.gz;
+      if (activeGrid[z][x] === T_WALL && activeMask[z][x] === (tile.isCover ? 2 : 1)) {
+        activeGrid[z][x] = T_FLOOR;
+        activeMask[z][x] = 0;
+      }
+    });
+    var byCell = new Map();
+    boxes.forEach(function (box) {
+      // Index adjacent cells for navigation edges and their clearance radius.
+      for (var z = Math.max(0, Math.floor(box.minZ) - 1); z <= Math.min(GRID_H - 1, Math.floor(box.maxZ) + 1); z++) {
+        for (var x = Math.max(0, Math.floor(box.minX) - 1); x <= Math.min(GRID_W - 1, Math.floor(box.maxX) + 1); x++) {
+          var index = z * GRID_W + x;
+          if (!byCell.has(index)) byCell.set(index, []);
+          byCell.get(index).push(box);
+        }
+      }
+    });
+    var empty = [];
+    var modular = {
+      grid: activeGrid,
+      pillarMask: activeMask,
+      boxes: boxes,
+      obstaclesAt: function (x, z) { return byCell.get(z * GRID_W + x) || empty; }
+    };
+    modular.wallPenalty = buildWallPenalty(modular);
+    return Object.assign({}, INFINITY.StationMap, {
+      getGrid: function () { return activeGrid; },
+      getPillarMask: function () { return activeMask; },
+      isWalkable: function (x, z) { return isWalkable(x, z, modular); },
+      resolveCircleWallCollision: function (x, z, radius) { return resolveCircleWallCollision(x, z, radius, modular); },
+      hasLineOfSight: function (x0, z0, x1, z1) { return hasLineOfSight(x0, z0, x1, z1, modular); },
+      findPath: function (x0, z0, x1, z1) { return findPath(x0, z0, x1, z1, modular); }
+    });
+  }
+
   INFINITY.StationMap = {
     GRID_W: GRID_W,
     GRID_H: GRID_H,
@@ -1014,6 +1101,7 @@
     getGrid: getGrid,
     getPillarMask: getPillarMask,
     getWalls: getWalls,
+    withModularObstacles: withModularObstacles,
     getLights: getLights,
     getInteractables: getInteractables
   };
