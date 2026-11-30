@@ -937,6 +937,7 @@
     this.postFxEnabled = postFxGlobalEnabled;
     this.postFx = null;
     this.glitchAmount = 0;
+    this.crimsonShiftAmount = 0;
     this.slowMoBlend = 0;
     this.lowHpBlend = 0;
     this.parryFlashTimer = 0;
@@ -3914,29 +3915,40 @@
     var dt = Math.max(0.001, realDt || 0.016);
     var blend = forceSnap ? 1.0 : (1 - Math.exp(-3.2 * dt));
     var tmpC = this._tmpColor || (this._tmpColor = new this.THREE.Color());
+    if (this.inspector && !this.inspector.alive && this.crimsonShiftAmount > 0) {
+      this.crimsonShiftAmount = Math.max(0, this.crimsonShiftAmount - dt * 0.45);
+    }
+    var crimShift = clamp(Number(this.crimsonShiftAmount) || 0, 0, 1);
+    var crimFog = this._crimsonFogColor || (this._crimsonFogColor = new this.THREE.Color(0x28050c));
+    var crimLight = this._crimsonLightColor || (this._crimsonLightColor = new this.THREE.Color(0xb8182e));
 
     // 1. Smoothly transition global lighting rig (Ambient, Hemisphere, Key, Rim)
     if (this.ambientLight) {
       tmpC.setHex(activeCfg.ambientColor);
+      if (crimShift > 0.01) tmpC.lerp(crimLight, crimShift * 0.62);
       this.ambientLight.color.lerp(tmpC, blend);
-      this.ambientLight.intensity = lerp(this.ambientLight.intensity, activeCfg.ambientIntensity, blend);
+      this.ambientLight.intensity = lerp(this.ambientLight.intensity, activeCfg.ambientIntensity * (1 + crimShift * 0.35), blend);
     }
     if (this.hemiLight) {
       tmpC.setHex(activeCfg.hemiSky);
+      if (crimShift > 0.01) tmpC.lerp(crimLight, crimShift * 0.45);
       this.hemiLight.color.lerp(tmpC, blend);
       tmpC.setHex(activeCfg.hemiGround);
+      if (crimShift > 0.01) tmpC.lerp(crimFog, crimShift * 0.65);
       this.hemiLight.groundColor.lerp(tmpC, blend);
       this.hemiLight.intensity = lerp(this.hemiLight.intensity, activeCfg.hemiIntensity, blend);
     }
     if (this.dirKeyLight) {
       tmpC.setHex(activeCfg.keyColor);
+      if (crimShift > 0.01) tmpC.lerp(crimLight, crimShift * 0.34);
       this.dirKeyLight.color.lerp(tmpC, blend);
       this.dirKeyLight.intensity = lerp(this.dirKeyLight.intensity, activeCfg.keyIntensity, blend);
     }
     if (this.dirRimLight) {
       tmpC.setHex(activeCfg.rimColor);
+      if (crimShift > 0.01) tmpC.lerp(crimLight, crimShift * 0.78);
       this.dirRimLight.color.lerp(tmpC, blend);
-      this.dirRimLight.intensity = lerp(this.dirRimLight.intensity, activeCfg.rimIntensity, blend);
+      this.dirRimLight.intensity = lerp(this.dirRimLight.intensity, activeCfg.rimIntensity * (1 + crimShift * 0.55), blend);
     }
     if (this.flashLight) {
       tmpC.setHex(activeCfg.flashColor);
@@ -3946,13 +3958,15 @@
     // 2. Smoothly transition scene fog, background, clear color & exposure
     if (this.scene && this.scene.fog) {
       tmpC.setHex(activeCfg.fogColor);
+      if (crimShift > 0.01) tmpC.lerp(crimFog, crimShift * 0.78);
       this.scene.fog.color.lerp(tmpC, blend);
       if (typeof this.scene.fog.density === 'number') {
-        this.scene.fog.density = lerp(this.scene.fog.density, activeCfg.fogDensity, blend);
+        this.scene.fog.density = lerp(this.scene.fog.density, activeCfg.fogDensity * (1 + crimShift * 0.16), blend);
       }
     }
     if (this.scene && this.scene.background && this.scene.background.isColor) {
       tmpC.setHex(activeCfg.bgColor);
+      if (crimShift > 0.01) tmpC.lerp(crimFog, crimShift * 0.72);
       this.scene.background.lerp(tmpC, blend);
       if (this.renderer && typeof this.renderer.setClearColor === 'function') {
         this.renderer.setClearColor(this.scene.background, 1);
@@ -4344,6 +4358,7 @@
         'uniform float uChromatic;',
         'uniform float uLetterbox;',
         'uniform float uInkEdge;',
+        'uniform float uCrimsonShift;',
         'varying vec2 vUv;',
         '',
         '// Exact piecewise sRGB OETF. The RT holds linear color, so the post pass must',
@@ -4466,6 +4481,16 @@
         '    col = mix(col, vec3(0.76, 0.05, 0.11), vig * uLowHp * pulse * 0.65);',
         '  }',
         '',
+        '  // Boss Phase-2 Mutation crimson atmospheric color shift (blood-grade + radial crimson pulse)',
+        '  if (uCrimsonShift > 0.005) {',
+        '    float cs = clamp(uCrimsonShift, 0.0, 1.0);',
+        '    float cPulse = 0.86 + 0.14 * sin(uTime * 11.0);',
+        '    float cLuma = dot(col, vec3(0.299, 0.587, 0.114));',
+        '    vec3 crimsonGrade = vec3(min(1.0, col.r * 1.38 + cLuma * 0.26), col.g * 0.54, col.b * 0.58);',
+        '    col = mix(col, crimsonGrade, cs * 0.78);',
+        '    col = mix(col, vec3(0.86, 0.05, 0.12), vig * cs * cPulse * 0.64);',
+        '  }',
+        '',
         '  // Golden parry flash punch',
         '  if (uFlash > 0.005) {',
         '    col += vec3(1.0, 0.88, 0.52) * uFlash * 0.24;',
@@ -4504,7 +4529,8 @@
           uImpactInvert: { value: 0 },
           uChromatic: { value: 0 },
           uLetterbox: { value: 0 },
-          uInkEdge: { value: 0 }
+          uInkEdge: { value: 0 },
+          uCrimsonShift: { value: 0 }
         },
         vertexShader: vertShader,
         fragmentShader: fragShader,
@@ -4575,6 +4601,7 @@
       if (u.uChromatic) u.uChromatic.value = clamp(dirSt.chromatic || 0, 0, 1);
       if (u.uLetterbox) u.uLetterbox.value = clamp(dirSt.letterbox || 0, 0, 0.12);
       if (u.uInkEdge) u.uInkEdge.value = clamp(dirSt.inkEdge || 0, 0, 1);
+      if (u.uCrimsonShift) u.uCrimsonShift.value = clamp(this.crimsonShiftAmount || 0, 0, 1);
 
       // three r147 applies fog after output encoding and writes clear/background colors raw,
       // so all three are display-space values. Sync live zone-transitioned display colors into
@@ -6192,6 +6219,11 @@
     } else if (actor.id === 'player' && actor.stealthTimer > 0) {
       actor.vis.mat.emissive.setHex(actor.stealthColor || 0x9e82ff);
       actor.vis.mat.emissiveIntensity = 0.85;
+    } else if (actor.id === 'inspector' && (actor.phase >= 2 || actor.mutated)) {
+      var mutPulse = 0.5 + 0.5 * Math.sin(this.elapsedReal * 8.5);
+      var crimBoost = clamp(Number(this.crimsonShiftAmount) || 0, 0, 1);
+      actor.vis.mat.emissive.setHex(0xff1e38);
+      actor.vis.mat.emissiveIntensity = ACTOR_EMISSIVE_BOSS + 0.42 + mutPulse * 0.26 + crimBoost * 0.95;
     } else {
       actor.vis.mat.emissive.setHex(0xffffff);
       actor.vis.mat.emissiveIntensity = actor.id === 'inspector' ? ACTOR_EMISSIVE_BOSS : ACTOR_EMISSIVE_BASE;
@@ -9961,6 +9993,13 @@
       ins.blinkCd = Math.min(ins.blinkCd || 4.5, 2.2);
       ins.pendingWeakpoint = 'slam_recovery';
       playSfxSafe('alert');
+      if (INFINITY.VfxStudio && typeof INFINITY.VfxStudio.spawnBossPhase2MutationSequence === 'function') {
+        INFINITY.VfxStudio.spawnBossPhase2MutationSequence(this, ins.x, ins.z, {
+          mutationTier: mutEval.mutationTier,
+          targetActor: ins,
+          settleToResidual: true
+        });
+      }
       if (INFINITY.CombatFeel && typeof INFINITY.CombatFeel.triggerBossMutationAwakeningFeel === 'function') {
         INFINITY.CombatFeel.triggerBossMutationAwakeningFeel(this, ins.x, ins.z, {
           callout: mutEval.mutationTier === 'overdrive' ? '【高危异变 · 过载二阶段】' : '【二阶段变异 · 频段过载】'
@@ -12104,6 +12143,9 @@
     if (this.vignetteEl) {
       if (this.player.hitFlash > 0) {
         this.vignetteEl.style.boxShadow = 'inset 0 0 110px rgba(232,45,65,0.68)';
+      } else if (this.crimsonShiftAmount > 0.12) {
+        var crimVigA = clamp(0.24 + this.crimsonShiftAmount * 0.56, 0.24, 0.80);
+        this.vignetteEl.style.boxShadow = 'inset 0 0 130px rgba(220,24,48,' + crimVigA.toFixed(2) + ')';
       } else if (this.slowMo || this.inputPaused) {
         this.vignetteEl.style.boxShadow = 'inset 0 0 115px rgba(240,196,108,0.28), inset 0 0 24px rgba(111,216,234,0.24)';
       } else if (this.player.overclockTimer > 0) {
