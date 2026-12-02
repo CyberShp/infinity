@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Infinity // 零号演武场"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/station_journey.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 
 [autoload]
@@ -14,12 +14,18 @@ config/features=PackedStringArray("4.6", "Forward Plus")
 HitstopManager="*res://scripts/combat/hitstop_manager.gd"
 SfxSynth="*res://scripts/combat/sfx_synth.gd"
 
+[debug]
+
+file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
+
 [display]
 
 window/size/viewport_width=1440
 window/size/viewport_height=900
 window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
 
 [input]
 
@@ -45,26 +51,119 @@ Object(InputEventKey,"physical_keycode":4194321)]
 }
 attack={
 "deadzone": 0.2,
-"events": [Object(InputEventMouseButton,"button_index":1),
-Object(InputEventKey,"physical_keycode":74)]
+"events": [Object(InputEventKey,"physical_keycode":74),
+Object(InputEventMouseButton,"button_index":1)]
 }
 parry={
 "deadzone": 0.2,
-"events": [Object(InputEventMouseButton,"button_index":2),
-Object(InputEventKey,"physical_keycode":81)]
+"events": [Object(InputEventKey,"physical_keycode":75),
+Object(InputEventMouseButton,"button_index":2)]
 }
 dodge={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":32),
-Object(InputEventKey,"physical_keycode":4194325)]
+"events": [Object(InputEventKey,"physical_keycode":32)]
+}
+stealth_step={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194325)]
+}
+module_page={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194306)]
+}
+module_slot_1={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":49)]
+}
+module_slot_2={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":50)]
+}
+module_slot_3={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":51)]
+}
+module_slot_4={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":52)]
+}
+module_slot_5={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":53)]
+}
+module_slot_6={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":54)]
+}
+module_slot_7={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":55)]
+}
+module_slot_8={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":56)]
+}
+module_slot_9={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":57)]
+}
+module_slot_10={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":48)]
 }
 rescue_skill={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":69)]
 }
-restart={
+ultimate_skill={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":82)]
+}
+water_wave_combo={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":84)]
+}
+gear_skill={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":70)]
+}
+item_slot_1={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":90)]
+}
+item_slot_2={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":88)]
+}
+item_slot_3={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":67)]
+}
+item_slot_4={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":86)]
+}
+item_quick={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":81)]
+}
+item_cycle_prev={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":91)]
+}
+item_cycle_next={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":93)]
+}
+toggle_module_deck={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":77),
+Object(InputEventKey,"physical_keycode":66)]
+}
+restart={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194336),
+Object(InputEventKey,"physical_keycode":4194308)]
 }
 toggle_hints={
 "deadzone": 0.2,

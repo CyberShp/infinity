@@ -1,0 +1,117 @@
+{
+  "meters_per_tile": 1,
+  "ground_axis_x_px": [
+    16,
+    8
+  ],
+  "ground_axis_y_px": [
+    -16,
+    8
+  ],
+  "height_px_per_meter": 20,
+  "anchor": "Nearest ground corner, measured from the top-left image boundary.",
+  "assets": {
+    "slate": {
+      "file": "slate.png",
+      "size_px": [
+        32,
+        16
+      ],
+      "footprint_tiles": [
+        1,
+        1
+      ],
+      "height_m": 0,
+      "height_px": 0,
+      "anchor_px": [
+        16,
+        16
+      ]
+    },
+    "mottle": {
+      "file": "mottle.png",
+      "size_px": [
+        32,
+        16
+      ],
+      "footprint_tiles": [
+        1,
+        1
+      ],
+      "height_m": 0,
+      "height_px": 0,
+      "anchor_px": [
+        16,
+        16
+      ]
+    },
+    "chipped": {
+      "file": "chipped.png",
+      "size_px": [
+        32,
+        16
+      ],
+      "footprint_tiles": [
+        1,
+        1
+      ],
+      "height_m": 0,
+      "height_px": 0,
+      "anchor_px": [
+        16,
+        16
+      ]
+    },
+    "cracked": {
+      "file": "cracked.png",
+      "size_px": [
+        32,
+        16
+      ],
+      "footprint_tiles": [
+        1,
+        1
+      ],
+      "height_m": 0,
+      "height_px": 0,
+      "anchor_px": [
+        16,
+        16
+      ]
+    },
+    "wet": {
+      "file": "wet.png",
+      "size_px": [
+        32,
+        16
+      ],
+      "footprint_tiles": [
+        1,
+        1
+      ],
+      "height_m": 0,
+      "height_px": 0,
+      "anchor_px": [
+        16,
+        16
+      ]
+    },
+    "long-slate": {
+      "file": "long-slate.png",
+      "size_px": [
+        48,
+        24
+      ],
+      "footprint_tiles": [
+        1,
+        2
+      ],
+      "height_m": 0,
+      "height_px": 0,
+      "anchor_px": [
+        16,
+        24
+      ]
+    }
+  }
+}
