@@ -93,6 +93,16 @@
       border-color: var(--gold);
       color: #ffe8a8;
     }
+    .btn-crimson {
+      background: rgba(255, 30, 56, 0.22);
+      border-color: #ff1e38;
+      color: #ffd9df;
+      font-weight: 700;
+      width: 100%;
+    }
+    .btn-crimson:hover {
+      background: rgba(255, 30, 56, 0.36);
+    }
     .metrics {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -196,6 +206,7 @@
           <button id="btn-postfx" class="btn-active" type="button">PostFX: 开</button>
           <button id="btn-clear" type="button">清空特效</button>
         </div>
+        <button id="btn-boss-phase2" class="btn-crimson" type="button">Boss 二阶段变异序列 [B]</button>
       </div>
 
       <div class="group">
@@ -215,7 +226,7 @@
 
     <main class="stage-wrap">
       <div id="stage"></div>
-      <div class="hud-overlay">快捷键：Space 单次触发 · L 循环开关 · P 切换 PostFX · 左右方向键切换原型</div>
+      <div class="hud-overlay">快捷键：Space 单次触发 · B Boss二阶段变异 · L 循环开关 · P 切换 PostFX · 左右方向键切换原型</div>
     </main>
   </div>
 
@@ -244,6 +255,7 @@
       var btnLoop = document.getElementById('btn-loop');
       var btnPostFx = document.getElementById('btn-postfx');
       var btnClear = document.getElementById('btn-clear');
+      var btnBossPhase2 = document.getElementById('btn-boss-phase2');
       var mVfx = document.getElementById('m-vfx');
       var mFrame = document.getElementById('m-frame');
       var mGeo = document.getElementById('m-geo');
@@ -279,7 +291,14 @@
       var width = Math.max(stageEl.clientWidth, 480);
       var height = Math.max(stageEl.clientHeight, 360);
       var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      var isSoftwareGl = false;
+      try {
+        var glCtx = renderer.getContext();
+        var dbgExt = glCtx && glCtx.getExtension('WEBGL_debug_renderer_info');
+        var glRendererStr = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) || '') : '';
+        isSoftwareGl = /SwiftShader|llvmpipe|Software/i.test(glRendererStr);
+      } catch (_) {}
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
       renderer.setClearColor(0x070a10, 1);
       if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
@@ -364,21 +383,51 @@
       var postMat = new THREE.ShaderMaterial({
         uniforms: {
           tDiffuse: { value: rt.texture },
-          uResolution: { value: new THREE.Vector2(width, height) }
+          uResolution: { value: new THREE.Vector2(width, height) },
+          uTime: { value: 0 },
+          uGlitch: { value: 0 },
+          uCrimsonShift: { value: 0 },
+          uImpactInvert: { value: 0 }
         },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: [
           'precision mediump float;',
           'uniform sampler2D tDiffuse;',
           'uniform vec2 uResolution;',
+          'uniform float uTime;',
+          'uniform float uGlitch;',
+          'uniform float uCrimsonShift;',
+          'uniform float uImpactInvert;',
           'varying vec2 vUv;',
           'vec3 linearToSRGB(vec3 c){ c=max(c,vec3(0.0)); return mix(c*12.92, 1.055*pow(c,vec3(1.0/2.4))-0.055, step(vec3(0.0031308),c)); }',
           'vec3 bp(vec3 c){ float l=dot(c,vec3(0.299,0.587,0.114)); return c*smoothstep(0.76,0.98,l); }',
           'void main(){',
+          '  vec2 uv = vUv;',
           '  vec2 tx = 1.0 / max(uResolution, vec2(1.0));',
-          '  vec3 col = texture2D(tDiffuse, vUv).rgb;',
-          '  vec3 b = bp(col)*0.22 + (bp(texture2D(tDiffuse,vUv+vec2(tx.x*2.0,0.0)).rgb)+bp(texture2D(tDiffuse,vUv-vec2(tx.x*2.0,0.0)).rgb)+bp(texture2D(tDiffuse,vUv+vec2(0.0,tx.y*2.0)).rgb)+bp(texture2D(tDiffuse,vUv-vec2(0.0,tx.y*2.0)).rgb))*0.13;',
+          '  if (uGlitch > 0.01) {',
+          '    float tear = sin(floor(uv.y * 42.0) * 1.9 + uTime * 36.0);',
+          '    uv.x += tear * uGlitch * 0.010;',
+          '  }',
+          '  float ca = uGlitch * 0.0055 + uCrimsonShift * 0.0024;',
+          '  vec3 col;',
+          '  col.r = texture2D(tDiffuse, uv + vec2(ca, 0.0)).r;',
+          '  col.g = texture2D(tDiffuse, uv).g;',
+          '  col.b = texture2D(tDiffuse, uv - vec2(ca, 0.0)).b;',
+          '  vec3 b = bp(col)*0.22 + (bp(texture2D(tDiffuse,uv+vec2(tx.x*2.0,0.0)).rgb)+bp(texture2D(tDiffuse,uv-vec2(tx.x*2.0,0.0)).rgb)+bp(texture2D(tDiffuse,uv+vec2(0.0,tx.y*2.0)).rgb)+bp(texture2D(tDiffuse,uv-vec2(0.0,tx.y*2.0)).rgb))*0.13;',
           '  col = linearToSRGB(col + b * 0.42);',
+          '  float vig = smoothstep(0.32, 0.94, distance(vUv, vec2(0.5)) * 1.38);',
+          '  if (uCrimsonShift > 0.01) {',
+          '    float cs = clamp(uCrimsonShift, 0.0, 1.0);',
+          '    float lumaC = dot(col, vec3(0.299, 0.587, 0.114));',
+          '    vec3 crimGrade = vec3(col.r * (1.0 + cs * 0.48) + lumaC * cs * 0.14, col.g * (1.0 - cs * 0.44), col.b * (1.0 - cs * 0.48));',
+          '    col = mix(col, crimGrade, cs * 0.88);',
+          '    col += vec3(0.42, 0.03, 0.06) * vig * cs * 0.72;',
+          '  }',
+          '  if (uImpactInvert > 0.01) {',
+          '    float luma = dot(col, vec3(0.299, 0.587, 0.114));',
+          '    vec3 comicInk = mix(vec3(0.03, 0.02, 0.05), vec3(1.0, 0.96, 0.96), step(0.30, luma));',
+          '    col = mix(col, comicInk, clamp(uImpactInvert, 0.0, 1.0));',
+          '  }',
           '  gl_FragColor = vec4(clamp(col,0.0,1.0), 1.0);',
           '}'
         ].join('\n'),
@@ -391,9 +440,18 @@
       postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
 
       var fogDisplay = scene.fog.color.clone();
-      var fogLinear = fogDisplay.clone().convertSRGBToLinear();
+      var fogCrimson = new THREE.Color(0x28050c);
       var clearDisplay = new THREE.Color(0x070a10);
-      var clearLinear = clearDisplay.clone().convertSRGBToLinear();
+      var clearCrimson = new THREE.Color(0x1b0308);
+      var workFog = new THREE.Color();
+      var workClear = new THREE.Color();
+
+      var postFxEnabled = true;
+      var loopEnabled = false;
+      var loopAccum = 0;
+      var shakeBudget = Feel ? Feel.createShakeBudget() : null;
+      var impactFrameTimer = 0;
+      var aegisHandle = null;
 
       // Session adapter compatible with VfxStudio
       var session = {
@@ -402,16 +460,21 @@
         vfxList: [],
         ownedGeometries: [],
         ownedMaterials: [],
+        shakeBudget: shakeBudget,
+        crimsonShiftAmount: 0,
+        glitchAmount: 0,
+        camFovPunch: 0,
+        addCameraShake: function (amp, dur, freq) {
+          if (shakeBudget) shakeBudget.add(amp, dur, freq);
+        },
+        triggerImpactFrame: function (dur) {
+          impactFrameTimer = Math.max(impactFrameTimer, Number(dur) || 0.08);
+        },
         trackGeo: function (g) { this.ownedGeometries.push(g); return g; },
         trackMat: function (m) { this.ownedMaterials.push(m); return m; },
         getPropTex: function (name) { return Sprites ? Sprites.getPropTexture(name) : null; }
       };
-
-      var postFxEnabled = true;
-      var loopEnabled = false;
-      var loopAccum = 0;
-      var shakeBudget = Feel ? Feel.createShakeBudget() : null;
-      var aegisHandle = null;
+      window.__GALLERY_SESSION__ = session;
 
       var TIER_INTENSITY = { D: 0.82, C: 0.96, B: 1.14, A: 1.36, S: 1.62 };
 
@@ -547,11 +610,25 @@
         }
       }
 
+      function triggerBossPhase2Mutation() {
+        if (!Vfx || typeof Vfx.spawnBossPhase2MutationSequence !== 'function') return;
+        clearVfx();
+        Vfx.spawnBossPhase2MutationSequence(session, targetSprite.position.x, targetSprite.position.z, {
+          mutationTier: 'mutated',
+          targetMesh: targetSprite,
+          lights: [keyLight, spot],
+          directColorShift: true,
+          settleToResidual: false
+        });
+      }
+      window.triggerBossPhase2Mutation = triggerBossPhase2Mutation;
+
       selArch.addEventListener('change', function () { refreshInspectorUi(); triggerCurrent(); });
       selMotif.addEventListener('change', function () { refreshInspectorUi(); triggerCurrent(); });
       selTier.addEventListener('change', function () { refreshInspectorUi(); triggerCurrent(); });
       btnFire.addEventListener('click', triggerCurrent);
       btnClear.addEventListener('click', clearVfx);
+      if (btnBossPhase2) btnBossPhase2.addEventListener('click', triggerBossPhase2Mutation);
       btnLoop.addEventListener('click', function () {
         loopEnabled = !loopEnabled;
         btnLoop.textContent = '循环触发: ' + (loopEnabled ? '开' : '关');
@@ -565,6 +642,7 @@
 
       window.addEventListener('keydown', function (e) {
         if (e.code === 'Space') { e.preventDefault(); triggerCurrent(); }
+        else if (e.key === 'b' || e.key === 'B') { triggerBossPhase2Mutation(); }
         else if (e.key === 'l' || e.key === 'L') { btnLoop.click(); }
         else if (e.key === 'p' || e.key === 'P') { btnPostFx.click(); }
         else if (e.code === 'ArrowRight') {
@@ -606,10 +684,15 @@
           }
         }
 
-        // Enforce VFX budget cap matching engine_25d
+        // Enforce VFX budget cap matching engine_25d (preserve persistent sequences)
         var maxVfx = (Tokens && Tokens.BUDGETS && Tokens.BUDGETS.maxActiveVfx) || 48;
         while (session.vfxList.length > maxVfx) {
-          var oldest = session.vfxList.shift();
+          var evIdx = -1;
+          for (var ei = 0; ei < session.vfxList.length; ei++) {
+            if (!session.vfxList[ei].persistent) { evIdx = ei; break; }
+          }
+          if (evIdx < 0) break;
+          var oldest = session.vfxList.splice(evIdx, 1)[0];
           try { oldest.dispose(); } catch (_) {}
         }
 
@@ -622,22 +705,44 @@
           }
         }
 
+        session.glitchAmount = Math.max(0, session.glitchAmount - dt * 1.4);
+        session.camFovPunch += (0 - session.camFovPunch) * Math.min(1, dt * 6.5);
+        impactFrameTimer = Math.max(0, impactFrameTimer - dt);
+
+        var cs = Math.max(0, Math.min(1, Number(session.crimsonShiftAmount) || 0));
+        var desiredFov = 38 + session.camFovPunch;
+        if (Math.abs(camera.fov - desiredFov) > 0.02) {
+          camera.fov = desiredFov;
+          camera.updateProjectionMatrix();
+        }
+
         var sh = shakeBudget ? shakeBudget.step(dt) : { x: 0, y: 0 };
-        camera.position.set(1.2 + sh.x, 11.2 + sh.y, 10.6);
-        camera.lookAt(1.2, 0.7, 0);
+        var focusX = 1.2 + cs * 1.55;
+        camera.position.set(focusX + sh.x * 1.35, 11.2 + sh.y * 1.35, 10.6 - cs * 1.1);
+        camera.lookAt(focusX, 0.85, 0);
+
+        postMat.uniforms.uTime.value = now * 0.001;
+        postMat.uniforms.uGlitch.value = session.glitchAmount;
+        postMat.uniforms.uCrimsonShift.value = cs;
+        postMat.uniforms.uImpactInvert.value = impactFrameTimer > 0 ? 0.85 : 0.0;
+
+        workFog.copy(fogDisplay).lerp(fogCrimson, cs * 0.85);
+        workClear.copy(clearDisplay).lerp(clearCrimson, cs * 0.85);
 
         var sceneDraws = 0;
         if (postFxEnabled) {
-          scene.fog.color.copy(fogLinear);
-          renderer.setClearColor(clearLinear, 1);
+          scene.fog.color.copy(workFog).convertSRGBToLinear();
+          renderer.setClearColor(workClear.clone().convertSRGBToLinear(), 1);
           renderer.setRenderTarget(rt);
           renderer.render(scene, camera);
           sceneDraws = renderer.info && renderer.info.render ? renderer.info.render.calls : 0;
-          scene.fog.color.copy(fogDisplay);
-          renderer.setClearColor(clearDisplay, 1);
+          scene.fog.color.copy(workFog);
+          renderer.setClearColor(workClear, 1);
           renderer.setRenderTarget(null);
           renderer.render(postScene, postCam);
         } else {
+          scene.fog.color.copy(workFog);
+          renderer.setClearColor(workClear, 1);
           renderer.setRenderTarget(null);
           renderer.render(scene, camera);
           sceneDraws = renderer.info && renderer.info.render ? renderer.info.render.calls : 0;

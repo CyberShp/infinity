@@ -2538,10 +2538,705 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Inspector Boss Phase-2 Mutation Transition Sequence
+  // Multi-beat choreographed spectacle specifically for Inspector Boss entering
+  // its second mutation phase:
+  //   Beat 0 (collapse  0.00-0.22): Inward obsidian-crimson implosion shell,
+  //     seismic buildup shake, creeping crimson color shift, camera focus pull.
+  //   Beat 1 (rupture   0.22-0.42): Violent shell shatter (12 crimson shards),
+  //     peak screen shake, comic Impact Frame, glitch spike, 16-frame crimson
+  //     flipbook burst, crimson ground fissure & shockwave, crimson shift -> 1.0.
+  //   Beat 2 (eruption  0.42-0.78): Custom GLSL helical crimson energy pillar,
+  //     counter-rotating blood-crest & occult-eye sigils, 6 radial crimson
+  //     lightning arcs, sustained tremor shake, deep crimson atmosphere grade.
+  //   Beat 3 (aftershock 0.78-1.00): Secondary shockwave, rising crimson embers,
+  //     settling shake, smooth crimson decay to Phase-2 residual tint (or 0).
+  // ---------------------------------------------------------------------------
+  var BOSS_PHASE2_MUTATION_SPEC = {
+    id: 'boss_phase2_mutation',
+    duration: 2.15,
+    overdriveDuration: 2.35,
+    palette: {
+      crimson: 0xff1e38,
+      scarlet: 0xd90b2a,
+      deepBlood: 0x4a040e,
+      hotCore: 0xffd6dc,
+      ink: 0x090205,
+      fogTint: 0x26050b,
+      ambientTint: 0x8f1426
+    },
+    beats: [
+      { id: 'collapse',   start: 0.00, end: 0.22, shakeAmp: 0.24, shakeDur: 0.34, shakeFreq: 24, fovPunch: -1.4, glitch: 0.22, zoom: 0.72, letterbox: 0.065, chromatic: 0.28, inkEdge: 0.55 },
+      { id: 'rupture',    start: 0.22, end: 0.42, shakeAmp: 0.52, shakeDur: 0.44, shakeFreq: 44, fovPunch: -4.2, glitch: 0.84, zoom: 0.60, letterbox: 0.085, chromatic: 0.85, inkEdge: 0.90, impactFrameSec: 0.085 },
+      { id: 'eruption',   start: 0.42, end: 0.78, shakeAmp: 0.34, shakeDur: 0.38, shakeFreq: 38, fovPunch: -1.8, glitch: 0.48, zoom: 0.68, letterbox: 0.060, chromatic: 0.52, inkEdge: 0.65 },
+      { id: 'aftershock', start: 0.78, end: 1.00, shakeAmp: 0.18, shakeDur: 0.26, shakeFreq: 28, fovPunch: 0.8,  glitch: 0.18, zoom: 0.82, letterbox: 0.025, chromatic: 0.20, inkEdge: 0.25 }
+    ],
+    residualCrimson: 0.28,
+    overdriveResidualCrimson: 0.38,
+    shardCount: 12,
+    arcCount: 6,
+    pillarRadius: 1.55,
+    pillarHeight: 6.4
+  };
+
+  function smoothstep01(edge0, edge1, x) {
+    var t = clamp((x - edge0) / Math.max(1e-5, edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // Pure deterministic timeline evaluator (unit-testable without WebGL)
+  function evaluateBossPhase2MutationState(progress, opts) {
+    var p = clamp(Number(progress) || 0, 0, 1);
+    var cfg = opts || {};
+    var isOverdrive = cfg.mutationTier === 'overdrive';
+    var settleToResidual = cfg.settleToResidual !== false;
+    var residual = settleToResidual
+      ? (isOverdrive ? BOSS_PHASE2_MUTATION_SPEC.overdriveResidualCrimson : BOSS_PHASE2_MUTATION_SPEC.residualCrimson)
+      : 0.0;
+
+    var beatIndex = 0;
+    var beatId = 'collapse';
+    var beatLocal = 0;
+    var beats = BOSS_PHASE2_MUTATION_SPEC.beats;
+    for (var i = 0; i < beats.length; i++) {
+      var b = beats[i];
+      if (p >= b.start && (p < b.end || i === beats.length - 1)) {
+        beatIndex = i;
+        beatId = b.id;
+        beatLocal = clamp((p - b.start) / Math.max(1e-5, b.end - b.start), 0, 1);
+        break;
+      }
+    }
+
+    // Crimson color shift envelope: creeps during collapse -> slams to 1.0 on rupture ->
+    // sustains rich blood-red during eruption -> settles smoothly to Phase-2 residual tint.
+    var crimsonShift = 0;
+    if (p < 0.22) {
+      crimsonShift = smoothstep01(0.0, 0.22, p) * 0.46;
+    } else if (p < 0.30) {
+      crimsonShift = 0.46 + smoothstep01(0.22, 0.30, p) * 0.54;
+    } else if (p < 0.72) {
+      var pulse = Math.sin(((p - 0.30) / 0.42) * Math.PI * 3.0) * 0.06;
+      crimsonShift = clamp(0.94 - ((p - 0.30) / 0.42) * 0.16 + pulse, 0, 1);
+    } else {
+      var tail = smoothstep01(0.72, 1.0, p);
+      crimsonShift = 0.78 + (residual - 0.78) * tail;
+    }
+    if (isOverdrive) {
+      crimsonShift = clamp(crimsonShift * 1.08, 0, 1);
+    }
+
+    // Implosion shell contracts during Beat 0, flashes & vanishes on Beat 1 rupture
+    var implosionScale = p < 0.22
+      ? (2.65 - Math.pow(smoothstep01(0.0, 0.22, p), 1.6) * 2.15)
+      : (0.5 + smoothstep01(0.22, 0.36, p) * 4.4);
+    var implosionOpacity = p < 0.22
+      ? (0.28 + smoothstep01(0.0, 0.22, p) * 0.68)
+      : (0.92 * (1.0 - smoothstep01(0.22, 0.38, p)));
+
+    // Crimson energy vortex pillar erupts at Beat 1->2 and dissolves during Beat 3
+    var pillarRise = smoothstep01(0.22, 0.44, p);
+    var pillarFade = 1.0 - smoothstep01(0.70, 1.0, p);
+    var pillarOpacity = clamp(pillarRise * pillarFade * 0.96, 0, 1);
+    var pillarRadiusScale = 0.42 + pillarRise * 0.78 + Math.sin(p * Math.PI * 5.0) * 0.06;
+
+    // Ground sigil intensity peaks from rupture through eruption
+    var sigilOpacity = clamp(smoothstep01(0.08, 0.28, p) * (1.0 - smoothstep01(0.78, 1.0, p)), 0, 1);
+
+    // Boss sprite crimson emissive surge (0..1)
+    var bossEmissiveBoost = clamp(
+      p < 0.22 ? (0.3 + smoothstep01(0.0, 0.22, p) * 0.7) : (1.0 - smoothstep01(0.58, 1.0, p) * 0.55),
+      0,
+      1
+    );
+
+    return {
+      progress: p,
+      beatIndex: beatIndex,
+      beatId: beatId,
+      beatLocal: beatLocal,
+      crimsonShift: clamp(crimsonShift, 0, 1),
+      implosionScale: implosionScale,
+      implosionOpacity: clamp(implosionOpacity, 0, 1),
+      pillarOpacity: pillarOpacity,
+      pillarRadiusScale: pillarRadiusScale,
+      sigilOpacity: sigilOpacity,
+      bossEmissiveBoost: bossEmissiveBoost,
+      residualCrimson: residual
+    };
+  }
+
+  // Custom GLSL 1.0 Crimson Mutation Vortex Pillar Shader (Hades/Mignola stepped bands + Fresnel)
+  function createMutationPillarShaderMaterial(THREE, palette, patternTex) {
+    var pal = palette || BOSS_PHASE2_MUTATION_SPEC.palette;
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uPattern: { value: patternTex },
+        uCrimson: { value: linearColor(THREE, pal.crimson) },
+        uDeepBlood: { value: linearColor(THREE, pal.deepBlood) },
+        uCore: { value: linearColor(THREE, pal.hotCore) },
+        uInk: { value: linearColor(THREE, pal.ink) },
+        uTime: { value: 0.0 },
+        uProgress: { value: 0.0 },
+        uOpacity: { value: 0.0 }
+      },
+      vertexShader: [
+        'varying vec2 vUv;',
+        'varying vec3 vNormalW;',
+        'varying vec3 vViewDir;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vec4 worldPos = modelMatrix * vec4(position, 1.0);',
+        '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+        '  vViewDir = normalize(cameraPosition - worldPos.xyz);',
+        '  gl_Position = projectionMatrix * viewMatrix * worldPos;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision mediump float;',
+        'uniform sampler2D uPattern;',
+        'uniform vec3 uCrimson;',
+        'uniform vec3 uDeepBlood;',
+        'uniform vec3 uCore;',
+        'uniform vec3 uInk;',
+        'uniform float uTime;',
+        'uniform float uProgress;',
+        'uniform float uOpacity;',
+        'varying vec2 vUv;',
+        'varying vec3 vNormalW;',
+        'varying vec3 vViewDir;',
+        'void main() {',
+        '  if (uOpacity < 0.01) discard;',
+        '  float ndotv = abs(dot(normalize(vNormalW), normalize(vViewDir)));',
+        '  float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), 1.65);',
+        '  // Dual counter-scrolling helical crimson energy ribbons',
+        '  vec2 uvA = fract(vec2(vUv.x * 4.0 + vUv.y * 1.4 - uTime * 1.65, vUv.y * 2.2 - uTime * 2.4));',
+        '  vec2 uvB = fract(vec2(vUv.x * 6.0 - vUv.y * 1.8 + uTime * 1.15, vUv.y * 3.0 - uTime * 1.8));',
+        '  float patA = texture2D(uPattern, uvA).a;',
+        '  float patB = texture2D(uPattern, uvB).a;',
+        '  float streak = sin(vUv.x * 37.699 + vUv.y * 9.0 - uTime * 12.0) * 0.5 + 0.5;',
+        '  float energy = clamp(patA * 0.65 + patB * 0.45 + streak * 0.25 + fresnel * 0.55, 0.0, 1.3);',
+        '  // Vertical taper: grounded at base, feathered out toward ceiling',
+        '  float vFade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.22, vUv.y);',
+        '  // Hard-edged Hades cel luminance bands (ink edge -> blood -> scarlet -> rose-white core)',
+        '  float bandMask = smoothstep(0.20, 0.34, energy) * vFade;',
+        '  if (bandMask * uOpacity < 0.025) discard;',
+        '  float midBand = smoothstep(0.45, 0.62, energy);',
+        '  float hotCore = smoothstep(0.82, 1.02, energy) * (1.0 - vUv.y * 0.55);',
+        '  vec3 col = mix(uInk, uDeepBlood, smoothstep(0.18, 0.36, energy));',
+        '  col = mix(col, uCrimson * 1.35, midBand);',
+        '  col = mix(col, uCore * 1.45, hotCore * 0.85);',
+        '  col += uCrimson * fresnel * 0.65;',
+        '  float alpha = clamp((bandMask * 0.88 + fresnel * 0.24 * vFade) * uOpacity, 0.0, 0.96);',
+        '  gl_FragColor = vec4(col, alpha);',
+        '  gl_FragColor = linearToOutputTexel(gl_FragColor);',
+        '}'
+      ].join('\n'),
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+  }
+
+  function applySessionShake(session, amp, dur, freq) {
+    if (!session) return;
+    if (typeof session.addCameraShake === 'function') {
+      session.addCameraShake(amp, dur, freq);
+    } else if (session.shakeBudget && typeof session.shakeBudget.add === 'function') {
+      session.shakeBudget.add(amp, dur, freq);
+    } else if (typeof session.shakeIntensity === 'number') {
+      session.shakeIntensity = Math.min(0.60, Math.max(session.shakeIntensity, amp));
+      session.shakeTimer = Math.min(0.55, Math.max(session.shakeTimer || 0, dur));
+    }
+  }
+
+  function spawnBossPhase2MutationSequence(session, x, z, opts) {
+    if (!session || !session.THREE || !session.scene) return null;
+    var THREE = session.THREE;
+    var cfg = opts || {};
+    var spec = BOSS_PHASE2_MUTATION_SPEC;
+    var pal = spec.palette;
+    var isOverdrive = cfg.mutationTier === 'overdrive';
+    var duration = Math.max(0.6, Number(cfg.duration) || (isOverdrive ? spec.overdriveDuration : spec.duration));
+    var settleToResidual = cfg.settleToResidual !== false;
+    var cx = Number(x) || 0;
+    var cz = Number(z) || 0;
+
+    // Ground clamping ensures crimson floor sigils & craters stay on walkable floor tiles
+    var groundSafe = clampGroundDecal(session.mapApi || INFINITY.StationMap, cx, cz, 3.6);
+    var gx = groundSafe.valid ? groundSafe.x : cx;
+    var gz = groundSafe.valid ? groundSafe.z : cz;
+    var groundRadius = groundSafe.valid ? Math.max(1.8, Math.min(groundSafe.radius, 3.8)) : 3.2;
+
+    var rootGroup = new THREE.Group();
+    rootGroup.position.set(cx, 0, cz);
+    var geos = [];
+    var mats = [];
+
+    // 1. Implosion / Rupture Containment Sphere (contracts inward during Beat 0, bursts on Beat 1)
+    var sphereGeo = getUnitDome(session, 20, 14, 1.0);
+    var sphereMat = createBarrierShaderMaterial(THREE, pal.crimson, pal.hotCore, getTex(session, 'vfx_fissure_crack'), {
+      opacity: 0.0,
+      repeatX: 3.0,
+      repeatY: 2.0,
+      scrollSpeed: 1.4,
+      fresnelPow: 1.7,
+      verticalFade: false
+    });
+    var implosionSphere = new THREE.Mesh(sphereGeo, sphereMat);
+    implosionSphere.position.set(0, 1.45, 0);
+    implosionSphere.scale.set(2.6, 2.6, 2.6);
+    implosionSphere.renderOrder = 4;
+    rootGroup.add(implosionSphere);
+    mats.push(sphereMat);
+
+    // 2. Dark Ink Silhouette Backing Column (Hades contrast backing behind the additive crimson pillar)
+    var inkCylGeo = getUnitOpenCylinder(session, spec.pillarRadius * 1.12, 24);
+    var inkCylMat = new THREE.MeshBasicMaterial({
+      color: pal.ink,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.NormalBlending
+    });
+    var inkColumn = new THREE.Mesh(inkCylGeo, inkCylMat);
+    inkColumn.position.set(0, spec.pillarHeight * 0.48, 0);
+    inkColumn.scale.set(0.5, spec.pillarHeight * 0.96, 0.5);
+    inkColumn.renderOrder = 2;
+    rootGroup.add(inkColumn);
+    mats.push(inkCylMat);
+
+    // 3. Helical Crimson Energy Vortex Pillar (Custom GLSL ShaderMaterial)
+    var pillarGeo = getUnitOpenCylinder(session, spec.pillarRadius, 28);
+    var pillarMat = createMutationPillarShaderMaterial(THREE, pal, getTex(session, 'vfx_rune_strip'));
+    var pillarMesh = new THREE.Mesh(pillarGeo, pillarMat);
+    pillarMesh.position.set(0, spec.pillarHeight * 0.5, 0);
+    pillarMesh.scale.set(0.45, spec.pillarHeight, 0.45);
+    pillarMesh.renderOrder = 4;
+    rootGroup.add(pillarMesh);
+    mats.push(pillarMat);
+
+    // 4. Twin Counter-Rotating Crimson Floor Sigils (clamped to walkable ground)
+    var floorPlaneGeo = getUnitFloorPlane(session);
+    var outerSigilMat = new THREE.MeshBasicMaterial({
+      map: getTex(session, 'sigil_blood_crest'),
+      color: pal.crimson,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var outerSigil = new THREE.Mesh(floorPlaneGeo, outerSigilMat);
+    outerSigil.position.set(gx - cx, 0.072, gz - cz);
+    outerSigil.scale.set(groundRadius * 2.0, 1, groundRadius * 2.0);
+    outerSigil.renderOrder = 3;
+    rootGroup.add(outerSigil);
+
+    var innerSigilMat = new THREE.MeshBasicMaterial({
+      map: getTex(session, 'sigil_occult_eye'),
+      color: pal.hotCore,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var innerSigil = new THREE.Mesh(floorPlaneGeo, innerSigilMat);
+    innerSigil.position.set(gx - cx, 0.084, gz - cz);
+    innerSigil.scale.set(groundRadius * 1.25, 1, groundRadius * 1.25);
+    innerSigil.renderOrder = 3;
+    rootGroup.add(innerSigil);
+    mats.push(outerSigilMat, innerSigilMat);
+
+    // 5. Twin Orbiting Crimson Containment Fracture Rings (spin rapidly around Boss torso)
+    var orbitGeo = getSharedGeo(session, 'boss_mut_orbit_ring', function (T) {
+      return new T.TorusGeometry(1.45, 0.055, 8, 36);
+    });
+    var orbitMatA = new THREE.MeshBasicMaterial({
+      color: pal.crimson,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var orbitMatB = new THREE.MeshBasicMaterial({
+      color: pal.hotCore,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var orbitRingA = new THREE.Mesh(orbitGeo, orbitMatA);
+    orbitRingA.position.set(0, 1.55, 0);
+    orbitRingA.rotation.x = Math.PI * 0.36;
+    var orbitRingB = new THREE.Mesh(orbitGeo, orbitMatB);
+    orbitRingB.position.set(0, 1.55, 0);
+    orbitRingB.rotation.x = -Math.PI * 0.34;
+    orbitRingB.rotation.y = Math.PI * 0.5;
+    rootGroup.add(orbitRingA, orbitRingB);
+    mats.push(orbitMatA, orbitMatB);
+
+    // 6. 12 Jagged Crimson-Obsidian Shell Shards (hidden during Beat 0, erupt outward on Beat 1)
+    var shardGeo = getSharedGeo(session, 'cone_shard_024_105_5', function (T) {
+      return new T.ConeGeometry(0.24, 1.05, 5);
+    });
+    var shardMat = new THREE.MeshBasicMaterial({
+      color: pal.crimson,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var shardGroup = new THREE.Group();
+    shardGroup.visible = false;
+    var shards = [];
+    for (var si = 0; si < spec.shardCount; si++) {
+      var sa = (si / spec.shardCount) * Math.PI * 2 + (si % 2) * 0.16;
+      var shMesh = new THREE.Mesh(shardGeo, shardMat);
+      var ssc = 0.62 + (si % 3) * 0.24;
+      shMesh.scale.set(ssc, ssc * 1.45, ssc);
+      shMesh.position.set(Math.cos(sa) * 0.45, 1.25 + (si % 3) * 0.28, Math.sin(sa) * 0.45);
+      shMesh.rotation.set(0.45 * (si % 2 === 0 ? 1 : -1), sa, 0.35);
+      shardGroup.add(shMesh);
+      shards.push({
+        mesh: shMesh,
+        vx: Math.cos(sa) * (3.6 + (si % 4) * 0.85),
+        vy: 3.4 + (si % 3) * 1.35,
+        vz: Math.sin(sa) * (3.6 + (si % 4) * 0.85),
+        spin: (si % 2 === 0 ? 1 : -1) * (5.5 + (si % 3) * 2.2)
+      });
+    }
+    rootGroup.add(shardGroup);
+    mats.push(shardMat);
+
+    // 7. Dynamic Localized Crimson Surge Light (created only if THREE.PointLight exists)
+    var surgeLight = null;
+    if (typeof THREE.PointLight === 'function') {
+      surgeLight = new THREE.PointLight(pal.crimson, 0.0, 18.0, 1.5);
+      surgeLight.position.set(0, 2.35, 0);
+      rootGroup.add(surgeLight);
+    }
+
+    session.scene.add(rootGroup);
+
+    // Capture standalone scene color baselines (used when session does not manage
+    // its own continuous zone-atmosphere lerping, e.g. VFX Gallery sandbox)
+    var manageDirectColorShift = Boolean(cfg.directColorShift) || typeof session.updateZoneEnvironment !== 'function';
+    var origFogColor = (manageDirectColorShift && session.scene.fog && session.scene.fog.color && typeof session.scene.fog.color.clone === 'function')
+      ? session.scene.fog.color.clone()
+      : null;
+    var crimsonFogTarget = (origFogColor && typeof THREE.Color === 'function') ? new THREE.Color(pal.fogTint) : null;
+    var origLightColors = [];
+    if (manageDirectColorShift && Array.isArray(cfg.lights)) {
+      for (var li = 0; li < cfg.lights.length; li++) {
+        var lt = cfg.lights[li];
+        if (lt && lt.color && typeof lt.color.clone === 'function') {
+          origLightColors.push({ light: lt, color: lt.color.clone(), intensity: Number(lt.intensity) || 1.0 });
+        }
+      }
+    }
+    var crimsonLightTarget = (origLightColors.length > 0 && typeof THREE.Color === 'function')
+      ? new THREE.Color(pal.ambientTint)
+      : null;
+
+    var targetMesh = cfg.targetMesh || (cfg.targetActor && cfg.targetActor.vis && cfg.targetActor.vis.sprite) || null;
+    var targetMat = targetMesh && targetMesh.material ? targetMesh.material : null;
+    var origTargetEmissive = (manageDirectColorShift && targetMat && targetMat.emissive && typeof targetMat.emissive.clone === 'function')
+      ? targetMat.emissive.clone()
+      : null;
+    var origTargetEmissiveInt = (manageDirectColorShift && targetMat && typeof targetMat.emissiveIntensity === 'number')
+      ? targetMat.emissiveIntensity
+      : null;
+    var crimsonEmissiveTarget = (origTargetEmissive && typeof THREE.Color === 'function')
+      ? new THREE.Color(pal.crimson)
+      : null;
+
+    // Beat execution state
+    var firedBeats = [false, false, false, false];
+    var arcPulseTimer = 0;
+    var elapsed = 0;
+
+    function fireBeat(idx) {
+      if (firedBeats[idx]) return;
+      firedBeats[idx] = true;
+      var beat = spec.beats[idx];
+      if (!beat) return;
+
+      // Staged screen shake impulse
+      applySessionShake(session, beat.shakeAmp, beat.shakeDur, beat.shakeFreq);
+
+      // FOV punch & glitch spike
+      if (typeof session.camFovPunch === 'number') {
+        session.camFovPunch = beat.fovPunch < 0
+          ? Math.min(session.camFovPunch, beat.fovPunch)
+          : Math.max(session.camFovPunch, beat.fovPunch);
+      }
+      if (typeof session.glitchAmount === 'number') {
+        session.glitchAmount = Math.max(session.glitchAmount, beat.glitch);
+      }
+
+      // Director cinematic beat framing (zoom + letterbox + chromatic + ink edge)
+      if (session.directorTimeline && typeof session.directorTimeline.triggerBeat === 'function') {
+        session.directorTimeline.triggerBeat({
+          zoom: beat.zoom,
+          holdSec: idx === 1 ? 0.52 : 0.34,
+          letterbox: beat.letterbox,
+          chromatic: beat.chromatic,
+          inkEdge: beat.inkEdge
+        });
+      }
+
+      // Beat-specific 3D choreography bursts
+      if (idx === 0) {
+        // Beat 0: Collapse warning wave + crimson sigil pulse
+        spawnWaveRing(session, gx, gz, groundRadius * 1.15, pal.crimson, 0.45, 2);
+      } else if (idx === 1) {
+        // Beat 1: Violent Shell Rupture — Comic Impact Frame + 16f crimson boss slash + fissure + shards!
+        if (beat.impactFrameSec && typeof session.triggerImpactFrame === 'function') {
+          session.triggerImpactFrame(beat.impactFrameSec);
+        }
+        shardGroup.visible = true;
+        spawnFlipbookVfx(session, {
+          name: 'hades_crimson_boss_16f',
+          x: cx,
+          z: cz,
+          y: 1.25,
+          angle: 0,
+          radius: 3.4,
+          layer: 'slash',
+          tiltDeg: 24,
+          cols: 4,
+          rows: 4,
+          duration: 0.50,
+          primaryColor: pal.crimson,
+          secondaryColor: pal.hotCore,
+          coreColor: 0xffffff,
+          inkColor: pal.ink
+        });
+        spawnWaveRing(session, gx, gz, Math.max(groundRadius * 1.85, 5.8), pal.crimson, 0.62, 0);
+        spawnWaveRing(session, gx, gz, Math.max(groundRadius * 1.2, 3.6), pal.hotCore, 0.42, 0);
+        spawnScorchDecal(session, gx, gz, groundRadius * 1.08, pal.scarlet, 4.2);
+        spawnImpactStar(session, cx, 1.55, cz, pal.hotCore, 3.8, 0.42);
+        spawnSparkBurst(session, cx, 1.45, cz, pal.crimson, 30);
+      } else if (idx === 2) {
+        // Beat 2: Crimson Eruption — radial branching crimson lightning arcs + secondary burst
+        var arcCount = spec.arcCount;
+        for (var ai = 0; ai < arcCount; ai++) {
+          var aa = (ai / arcCount) * Math.PI * 2 + 0.22;
+          var dist = 2.6 + (ai % 2) * 1.45;
+          spawnLightningBolt(
+            session,
+            cx, 2.35, cz,
+            cx + Math.cos(aa) * dist, 0.14, cz + Math.sin(aa) * dist,
+            ai % 2 === 0 ? pal.crimson : pal.hotCore,
+            0.34,
+            7
+          );
+        }
+        spawnWaveRing(session, gx, gz, Math.max(groundRadius * 1.55, 4.8), pal.scarlet, 0.52, 0);
+        spawnSparkBurst(session, cx, 1.8, cz, pal.hotCore, 22);
+      } else if (idx === 3) {
+        // Beat 3: Phase-2 Aftershock — final expanding crimson shockwave
+        spawnWaveRing(session, gx, gz, Math.max(groundRadius * 1.45, 4.4), pal.crimson, 0.48, 0);
+        spawnSparkBurst(session, cx, 1.1, cz, pal.crimson, 14);
+      }
+    }
+
+    function applyColorShift(crimsonAmt, bossBoost) {
+      session.crimsonShiftAmount = crimsonAmt;
+      if (manageDirectColorShift) {
+        if (origFogColor && crimsonFogTarget && session.scene.fog && session.scene.fog.color) {
+          session.scene.fog.color.copy(origFogColor).lerp(crimsonFogTarget, crimsonAmt * 0.85);
+        }
+        for (var li = 0; li < origLightColors.length; li++) {
+          var item = origLightColors[li];
+          item.light.color.copy(item.color).lerp(crimsonLightTarget, crimsonAmt * 0.72);
+          item.light.intensity = item.intensity * (1.0 + crimsonAmt * 0.35);
+        }
+        if (origTargetEmissive && crimsonEmissiveTarget && targetMat && targetMat.emissive) {
+          targetMat.emissive.copy(origTargetEmissive).lerp(crimsonEmissiveTarget, bossBoost * 0.92);
+          if (origTargetEmissiveInt !== null) {
+            targetMat.emissiveIntensity = origTargetEmissiveInt + bossBoost * 1.45;
+          }
+        }
+      }
+    }
+
+    // Trigger Beat 0 immediately on spawn so frame 0 already reacts with camera tremor & crimson creep
+    fireBeat(0);
+    var initialState = evaluateBossPhase2MutationState(0, {
+      mutationTier: cfg.mutationTier,
+      settleToResidual: settleToResidual
+    });
+    applyColorShift(initialState.crimsonShift, initialState.bossEmissiveBoost);
+
+    var entry = {
+      id: spec.id,
+      persistent: true,
+      ttl: duration,
+      maxTtl: duration,
+      firedBeats: firedBeats,
+      update: function (simDt, realDt) {
+        var stepDt = Math.max(0.001, (typeof realDt === 'number' && realDt > 0) ? realDt : (simDt || 0.016));
+        this.ttl -= stepDt;
+        elapsed += stepDt;
+        var p = clamp(1.0 - (this.ttl / this.maxTtl), 0, 1);
+
+        // Keep anchored to live Inspector Boss if moving slightly
+        if (cfg.targetActor && typeof cfg.targetActor.x === 'number' && typeof cfg.targetActor.z === 'number') {
+          cx = cfg.targetActor.x;
+          cz = cfg.targetActor.z;
+          rootGroup.position.set(cx, 0, cz);
+        }
+
+        var st = evaluateBossPhase2MutationState(p, {
+          mutationTier: cfg.mutationTier,
+          settleToResidual: settleToResidual
+        });
+
+        // Fire any newly crossed choreographed beats in sequence
+        for (var bi = 0; bi < spec.beats.length; bi++) {
+          if (p >= spec.beats[bi].start && !firedBeats[bi]) {
+            fireBeat(bi);
+          }
+        }
+
+        // Update crimson color shift across session & standalone lights/fog/target
+        applyColorShift(st.crimsonShift, st.bossEmissiveBoost);
+
+        // 1. Implosion / Rupture sphere
+        implosionSphere.scale.set(st.implosionScale, st.implosionScale, st.implosionScale);
+        implosionSphere.rotation.y += stepDt * (p < 0.22 ? 3.8 : 1.6);
+        if (sphereMat.uniforms) {
+          sphereMat.uniforms.uTime.value = elapsed * 2.2;
+          sphereMat.uniforms.uOpacity.value = st.implosionOpacity;
+        }
+
+        // 2. Crimson vortex pillar + dark ink backing
+        var pRad = st.pillarRadiusScale;
+        pillarMesh.scale.set(pRad, spec.pillarHeight * (0.45 + smoothstep01(0.22, 0.42, p) * 0.55), pRad);
+        pillarMesh.rotation.y += stepDt * 1.45;
+        if (pillarMat.uniforms) {
+          pillarMat.uniforms.uTime.value = elapsed;
+          pillarMat.uniforms.uProgress.value = p;
+          pillarMat.uniforms.uOpacity.value = st.pillarOpacity;
+        }
+        inkColumn.scale.set(pRad * 1.06, pillarMesh.scale.y * 0.96, pRad * 1.06);
+        inkCylMat.opacity = st.pillarOpacity * 0.52;
+
+        // 3. Counter-rotating ground sigils
+        outerSigil.rotation.y += stepDt * 1.35;
+        innerSigil.rotation.y -= stepDt * 2.35;
+        var sigScale = 0.72 + smoothstep01(0.10, 0.42, p) * 0.42;
+        outerSigil.scale.set(groundRadius * 2.0 * sigScale, 1, groundRadius * 2.0 * sigScale);
+        innerSigil.scale.set(groundRadius * 1.25 * sigScale, 1, groundRadius * 1.25 * sigScale);
+        outerSigilMat.opacity = st.sigilOpacity * 0.88;
+        innerSigilMat.opacity = st.sigilOpacity * 0.72;
+
+        // 4. Orbiting fracture rings
+        orbitRingA.rotation.z += stepDt * 4.8;
+        orbitRingA.rotation.y += stepDt * 2.1;
+        orbitRingB.rotation.z -= stepDt * 5.6;
+        orbitRingB.rotation.x = -Math.PI * 0.34 + Math.sin(elapsed * 5.5) * 0.24;
+        var orbitSc = p < 0.22 ? (1.55 - smoothstep01(0, 0.22, p) * 0.65) : (0.9 + smoothstep01(0.22, 0.65, p) * 0.65);
+        orbitRingA.scale.set(orbitSc, orbitSc, orbitSc);
+        orbitRingB.scale.set(orbitSc * 0.86, orbitSc * 0.86, orbitSc * 0.86);
+        var ringAlpha = clamp(smoothstep01(0.04, 0.24, p) * (1.0 - smoothstep01(0.76, 1.0, p)), 0, 1);
+        orbitMatA.opacity = ringAlpha * 0.88;
+        orbitMatB.opacity = ringAlpha * 0.76;
+
+        // 5. Shattering crimson-obsidian shards (active after Beat 1 rupture)
+        if (shardGroup.visible) {
+          var shardFade = 1.0 - smoothstep01(0.55, 0.96, p);
+          shardMat.opacity = clamp(shardFade * 0.95, 0, 1);
+          for (var k = 0; k < shards.length; k++) {
+            var sh = shards[k];
+            sh.vy -= 11.2 * stepDt;
+            sh.mesh.position.x += sh.vx * stepDt;
+            sh.mesh.position.y = Math.max(0.08, sh.mesh.position.y + sh.vy * stepDt);
+            sh.mesh.position.z += sh.vz * stepDt;
+            sh.mesh.rotation.x += sh.spin * stepDt;
+            sh.mesh.rotation.z += sh.spin * 0.6 * stepDt;
+          }
+        }
+
+        // 6. Localized crimson surge light
+        if (surgeLight) {
+          surgeLight.intensity = st.crimsonShift * (isOverdrive ? 7.4 : 6.2) * (1.0 - smoothstep01(0.75, 1.0, p) * 0.7);
+        }
+
+        // 7. Intermittent crackling crimson arcs during Beat 2 eruption
+        if (p >= 0.42 && p <= 0.78) {
+          arcPulseTimer -= stepDt;
+          if (arcPulseTimer <= 0) {
+            arcPulseTimer = 0.16;
+            var ra = Math.random() * Math.PI * 2;
+            var rd = 2.2 + Math.random() * 1.8;
+            spawnLightningBolt(
+              session,
+              cx, 1.65 + Math.random() * 1.1, cz,
+              cx + Math.cos(ra) * rd, 0.15, cz + Math.sin(ra) * rd,
+              pal.crimson,
+              0.20,
+              5
+            );
+          }
+        }
+      },
+      dispose: function () {
+        session.scene.remove(rootGroup);
+        for (var gi = 0; gi < geos.length; gi++) disposeIfOwned(geos[gi]);
+        for (var mi = 0; mi < mats.length; mi++) disposeIfOwned(mats[mi]);
+        // Settle final crimson shift cleanly
+        var finalResidual = settleToResidual
+          ? (isOverdrive ? spec.overdriveResidualCrimson : spec.residualCrimson)
+          : 0.0;
+        session.crimsonShiftAmount = finalResidual;
+        if (manageDirectColorShift) {
+          if (origFogColor && session.scene.fog && session.scene.fog.color) {
+            session.scene.fog.color.copy(origFogColor);
+          }
+          for (var li = 0; li < origLightColors.length; li++) {
+            origLightColors[li].light.color.copy(origLightColors[li].color);
+            origLightColors[li].light.intensity = origLightColors[li].intensity;
+          }
+          if (origTargetEmissive && targetMat && targetMat.emissive) {
+            targetMat.emissive.copy(origTargetEmissive);
+            if (origTargetEmissiveInt !== null) {
+              targetMat.emissiveIntensity = origTargetEmissiveInt;
+            }
+          }
+        }
+      }
+    };
+
+    if (Array.isArray(session.vfxList)) {
+      session.vfxList.push(entry);
+    }
+
+    return {
+      id: spec.id,
+      duration: duration,
+      group: rootGroup,
+      pillarMesh: pillarMesh,
+      implosionSphere: implosionSphere,
+      outerSigil: outerSigil,
+      innerSigil: innerSigil,
+      shardGroup: shardGroup,
+      surgeLight: surgeLight,
+      entry: entry
+    };
+  }
+
   INFINITY.VfxStudio = {
     resolveVfxColors: resolveVfxColors,
     ARCHETYPE_VFX_SIGNATURE: ARCHETYPE_VFX_SIGNATURE,
     FLIPBOOK_PRESETS: FLIPBOOK_PRESETS,
+    BOSS_PHASE2_MUTATION_SPEC: BOSS_PHASE2_MUTATION_SPEC,
+    evaluateBossPhase2MutationState: evaluateBossPhase2MutationState,
+    spawnBossPhase2MutationSequence: spawnBossPhase2MutationSequence,
     clampGroundDecal: clampGroundDecal,
     spawnFlipbookVfx: spawnFlipbookVfx,
     spawnInkBrushTrail: spawnInkBrushTrail,
