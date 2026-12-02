@@ -8,9 +8,9 @@
   <script defer src="../vendor/GLTFLoader.js?v=7"></script>
   <script defer src="../vendor/SkeletonUtils.js?v=7"></script>
   <script defer src="../data/art_tokens.js?v=1"></script>
-  <script defer src="../data/asset_manifest.js?v=13"></script>
-  <script defer src="../assets/bundles/heavy_ink_embedded_assets.js?v=8"></script>
-  <script defer src="heavy_ink_3d.js?v=9"></script>
+  <script defer src="../data/asset_manifest.js?v=14"></script>
+  <script defer src="../assets/bundles/heavy_ink_embedded_assets.js?v=10"></script>
+  <script defer src="heavy_ink_3d.js?v=11"></script>
   <style>
     :root {
       --bg-obsidian: #05070c;
@@ -429,6 +429,9 @@
             <button type="button" class="studio-btn active" data-stage="player">
               <span>主角 · 林彻重墨素体</span><span class="kbd-hint">Skinned</span>
             </button>
+            <button type="button" class="studio-btn" data-stage="lujin">
+              <span>队友 · 陆烬攻坚素体 (1.80m)</span>
+            </button>
             <button type="button" class="studio-btn" data-stage="inspector">
               <span>零号检票员 · 站长 Boss</span><span class="kbd-hint">2.75m</span>
             </button>
@@ -679,7 +682,7 @@
       }
 
       // Loaded Assets State
-      var gltfs = { player: null, inspector: null, weapons: null, kit: null };
+      var gltfs = { player: null, lujin: null, inspector: null, weapons: null, kit: null };
       var z01bLayout = null;
       var stationZeroLayout = null;
       var activeStage = 'player';
@@ -739,7 +742,8 @@
         HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/models/weapons_pack.glb')),
         HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/kits/z01b_metro_kit.glb')),
         HeavyInk3D.loadSceneLayout('z01b_metro_kit', resolveAssetUrl('assets/kits/z01b_layout.json?v=8')),
-        HeavyInk3D.loadSceneLayout('station_zero_kit', resolveAssetUrl('assets/kits/station_zero_layout.json?v=8'))
+        HeavyInk3D.loadSceneLayout('station_zero_kit', resolveAssetUrl('assets/kits/station_zero_layout.json?v=8')),
+        HeavyInk3D.loadGlb(THREE, resolveAssetUrl('assets/models/lujin.glb')).catch(function () { return null; })
       ]).then(function (res) {
         gltfs.player = res[0];
         gltfs.inspector = res[1];
@@ -747,6 +751,7 @@
         gltfs.kit = res[3];
         z01bLayout = res[4];
         stationZeroLayout = res[5];
+        gltfs.lujin = res[6];
         var params = new URLSearchParams(window.location.search);
         activeWeapon = readButtonParam(params, 'weapon-style-group', 'weapon', 'sword');
         activeAction = readButtonParam(params, 'action-group', 'action', 'idle');
@@ -845,23 +850,28 @@
         document.getElementById('weapon-section').classList.toggle('hidden', mode === 'inspector' || mode === 'modules');
         document.getElementById('module-picker-section').classList.toggle('hidden', mode !== 'modules');
 
-        if (mode === 'player' && gltfs.player) {
-          playerCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs.player, gltfs.weapons, {
-            id: 'player',
-            isBoss: false,
-            weaponStyle: activeWeapon,
-            stepped12Fps: stepped12Fps
-          });
-          playerCtrl.container.add(makeContactShadow(0.55));
-          stageRoot.add(playerCtrl.container);
-          lookTarget.set(0, 0.92, 0);
+        if (mode === 'player' || mode === 'lujin') {
+          var isAlly = mode === 'lujin';
+          if (gltfs[mode]) {
+            playerCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs[mode], gltfs.weapons, {
+              id: mode,
+              isBoss: false,
+              weaponStyle: activeWeapon,
+              stepped12Fps: stepped12Fps
+            });
+            playerCtrl.container.add(makeContactShadow(0.55));
+            stageRoot.add(playerCtrl.container);
+          }
+          lookTarget.set(0, isAlly ? 0.94 : 0.92, 0);
           floorMesh.position.set(0, 0, 0);
-          document.getElementById('hud-stage-title').textContent = '主角 · 林彻重墨骨骼素体';
-          document.getElementById('hud-stage-sub').textContent = '掌心握拳骨骼 (33 骨) · 四流派实时挂接与 12FPS 阶梯抽帧';
-          document.getElementById('spec-file').textContent = 'player_male_48h.glb';
-          document.getElementById('spec-height').textContent = '1.76 m (13% / 18%)';
-          document.getElementById('spec-clips').textContent = '10 NLA Clips';
-          document.getElementById('sandbox-hint').textContent = '拖拽鼠标水平旋转检视角度 · 滚轮微调缩放 · 数字键 [1]-[0] 快速切换 10 组骨骼动作';
+          document.getElementById('hud-stage-title').textContent = isAlly ? '队友 · 陆烬攻坚素体' : '主角 · 林彻重墨骨骼素体';
+          document.getElementById('hud-stage-sub').textContent = playerCtrl
+            ? '掌心握拳骨骼 (33 骨) · 四流派实时挂接与 12FPS 阶梯抽帧' : '陆烬模型加载失败';
+          document.getElementById('spec-file').textContent = isAlly ? 'lujin.glb' : 'player_male_48h.glb';
+          document.getElementById('spec-height').textContent = isAlly ? '1.80 m' : '1.76 m (13% / 18%)';
+          document.getElementById('spec-clips').textContent = playerCtrl ? '10 NLA Clips' : '—';
+          document.getElementById('sandbox-hint').textContent = playerCtrl
+            ? '拖拽鼠标水平旋转检视角度 · 滚轮微调缩放 · 数字键 [1]-[0] 快速切换 10 组骨骼动作' : '';
         } else if (mode === 'inspector' && gltfs.inspector) {
           bossCtrl = HeavyInk3D.createRiggedActorController(THREE, gltfs.inspector, null, {
             id: 'inspector',

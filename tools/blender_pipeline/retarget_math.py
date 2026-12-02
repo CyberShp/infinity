@@ -4,10 +4,14 @@ The small math layer is shared by the Blender baker and its stdlib-only tests.
 Quaternions here use glTF's (x, y, z, w) order.
 """
 
+import argparse
 from bisect import bisect_right
+from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import cache
 import json
 import math
+from pathlib import Path
 import struct
 
 
@@ -25,6 +29,95 @@ FINGER_PARENTS = {
     for bone, parent in (("Fingers1", "Hand"), ("Fingers2", "Fingers1"),
                          ("Thumb1", "Hand"), ("Thumb2", "Thumb1"))
 }
+MIXAMO_FINGER_COLLAPSE = {
+    f"{side}Hand{digit}{joint}": f"{side}{'Thumb' if digit == 'Thumb' else 'Fingers'}{min(joint, 2)}"
+    for side, _ in HAND_SIDES
+    for digit in ("Thumb", "Index", "Middle", "Ring", "Pinky")
+    for joint in range(1, 5)
+}
+EXTRA_BONE_PARENTS = {
+    "HeadTop_End": "Head",
+    "LeftEye": "Head",
+    "RightEye": "Head",
+    "Jaw": "Head",
+    "LeftToe_End": "LeftToeBase",
+    "RightToe_End": "RightToeBase",
+}
+
+
+def canonicalize_bone_name(raw_name):
+    prefixes = ("mixamorig:", "mixamorig1:", "mixamorig_", "Armature_")
+    while (prefix := next((p for p in prefixes if raw_name.startswith(p)), None)):
+        raw_name = raw_name.removeprefix(prefix)
+    return raw_name
+
+
+def snap_facing_yaw_radians(forward_xy):
+    x, y = forward_xy
+    if not all(map(math.isfinite, (x, y))) or math.hypot(x, y) < 1e-8:
+        raise ValueError("Foot landmarks have no horizontal forward direction")
+    quarter_turn = math.pi / 2
+    turns = round((-quarter_turn - math.atan2(y, x)) / quarter_turn)
+    return (0.0, quarter_turn, math.pi, -quarter_turn)[turns % 4]
+
+
+def should_strip_emission(rgb, strength, *, textured):
+    return strength <= 0.0 or (not textured and max(rgb) - min(rgb) <= 0.02)
+
+
+def should_strip_normal(*, linked, strength):
+    return not linked or strength <= 0.0
+
+
+def material_pbr_factor(*, linked, fallback):
+    return 1.0 if linked else fallback
+
+
+@dataclass(frozen=True)
+class ActorSpec:
+    actor: str
+    slug: str
+    rig_name: str
+    height: float
+    filename: str
+    source: str
+    boss: bool = False
+
+
+ACTOR_SPECS = (
+    ActorSpec("Player", "player", "Player", 1.76, "player_male_48h.glb", "tripo"),
+    ActorSpec("Lu Jin", "lujin", "LuJin", 1.80, "lujin.glb", "tripo"),
+    ActorSpec("Boss Inspector", "inspector", "BossInspector", 2.75, "boss_inspector.glb", "tokenhub", boss=True),
+)
+
+
+def resolve_build_plan(argv, source_roots, *, specs=ACTOR_SPECS, exists=Path.is_file, description=None):
+    slugs = [spec.slug for spec in specs]
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--actor", action="append", choices=slugs, help="Build only selected actors (repeatable)")
+    parser.add_argument("--source-override", action="append", default=[], metavar="SLUG=SOURCE")
+    parser.add_argument("--weapons", action="store_true", help="Also rebuild weapons_pack.glb when filtering with --actor")
+    options = parser.parse_args(argv)
+    overrides = {}
+    for value in options.source_override:
+        slug, _, source = value.partition("=")
+        if slug not in slugs or source not in source_roots:
+            parser.error(f"invalid --source-override {value!r}; use SLUG=tokenhub or SLUG=tripo")
+        overrides[slug] = source
+    selected = [spec for spec in specs if not options.actor or spec.slug in options.actor]
+    actors = []
+    for spec in selected:
+        source = overrides.get(spec.slug, spec.source)
+        path = Path(source_roots[source]) / spec.slug / "rigged" / f"{spec.slug}_rigged.glb"
+        if not exists(path):
+            raise FileNotFoundError(f"{spec.actor}: required {source} rigged character missing: {path}")
+        actors.append((spec, source, path))
+    build_weapons = (not options.actor) or options.weapons
+    return actors, build_weapons
+
+
+def resolve_actor_inputs(argv, source_roots, *, specs=ACTOR_SPECS, exists=Path.is_file, description=None):
+    return resolve_build_plan(argv, source_roots, specs=specs, exists=exists, description=description)[0]
 
 BONE_MAP = {
     "root": "root",
@@ -80,6 +173,45 @@ def add(a, b):
 
 def sub(a, b):
     return tuple(x - y for x, y in zip(a, b))
+
+
+def point_segment_distance(point, seg_a, seg_b):
+    segment = sub(seg_b, seg_a)
+    length_squared = dot(segment, segment)
+    if length_squared == 0.0:
+        return math.dist(point, seg_a)
+    offset = sub(point, seg_a)
+    fraction = min(1.0, max(0.0, dot(offset, segment) / length_squared))
+    return math.dist(offset, scale(segment, fraction))
+
+
+def filter_stray_arm_weights(point, weights, arm_segments, fallback_bone,
+                             max_hand_dist=0.13, max_forearm_dist=0.13):
+    """Return normalized weights. arm_segments maps each Hand or ForeArm to endpoint pairs."""
+    kept = {}
+    in_range = {}
+    items = weights.items() if isinstance(weights, Mapping) else weights
+    for name, weight in items:
+        if weight <= 0.0:
+            continue
+        bone = MIXAMO_FINGER_COLLAPSE.get(name, name)
+        region = bone
+        if bone.startswith(("RightFingers", "RightThumb")):
+            region = "RightHand"
+        elif bone.startswith(("LeftFingers", "LeftThumb")):
+            region = "LeftHand"
+        if region in arm_segments:
+            if region not in in_range:
+                limit = max_forearm_dist if region.endswith("ForeArm") else max_hand_dist
+                in_range[region] = any(point_segment_distance(point, start, end) <= limit
+                                       for start, end in arm_segments[region])
+            if not in_range[region]:
+                continue
+        kept[name] = kept.get(name, 0.0) + weight
+    if not kept:
+        return {fallback_bone: 1.0}
+    total = sum(kept.values())
+    return {name: weight / total for name, weight in kept.items()}
 
 
 def cross(a, b):
@@ -140,6 +272,22 @@ def source_hand_frame(rest, suffix):
     palm = scale(across, -1 if suffix == "r" else 1)
     if palm[2] >= -0.80:
         raise ValueError(f"UAL hand_{suffix} rest palm must face down: {palm}")
+    return forward, thumb, palm
+
+
+def measured_target_hand_frame(hand_head, middle_head, index_head, pinky_head, suffix,
+                               thumb_head=None):
+    forward = sub(middle_head, hand_head)
+    if suffix not in {"l", "r"} or dot(forward, forward) < 1e-16:
+        raise ValueError("Invalid hand side or coincident wrist and middle knuckle")
+    forward = unit(forward)
+    thumb = reject(sub(index_head, pinky_head), forward)
+    if dot(thumb, thumb) < 1e-16:
+        raise ValueError("Index and pinky knuckles do not define a thumb direction")
+    thumb = unit(thumb)
+    if thumb_head is not None and dot(sub(thumb_head, pinky_head), thumb) <= 0:
+        raise ValueError("Thumb landmark is on the pinky side of the hand")
+    palm = scale(cross(forward, thumb), -1 if suffix == "r" else 1)
     return forward, thumb, palm
 
 

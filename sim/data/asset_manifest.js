@@ -35,6 +35,7 @@
 
   var PORTRAITS = {
     yanci: 'assets/portraits/yanci.webp',
+    player: 'assets/portraits/player.webp',
     lujin: 'assets/portraits/lujin.webp',
     xutan: 'assets/portraits/xutan.webp',
     shenyan: 'assets/portraits/shenyan.webp',
@@ -139,6 +140,7 @@
   // True 3D Heavy-Ink Rigged SkinnedMesh GLBs, Swappable Weapon Pack & Modular Scene Kits
   var MODELS_3D = {
     player: 'assets/models/player_male_48h.glb',
+    lujin: 'assets/models/lujin.glb',
     squad_male: 'assets/models/player_male_48h.glb',
     inspector: 'assets/models/boss_inspector.glb',
     weapons_pack: 'assets/models/weapons_pack.glb'

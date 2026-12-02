@@ -3,6 +3,7 @@ extends Node3D
 
 const BASE_FOV: float = 38.0
 const MIN_LIVE_FOV: float = 34.5
+const MODULE_DOCK_NDC: Vector2 = Vector2(-0.58, -0.52)
 const OFFSET: Vector3 = Vector3(2.8, 10.6, 13.0)
 const OPENING_EYE: Vector3 = Vector3(10.40, 13.90, 24.86)
 const OPENING_TARGET: Vector3 = Vector3(-1.80, 0.20, 0.0)
@@ -211,7 +212,7 @@ func _frame_live(center: Vector3, subjects: Array[AABB], mix_live: float = 1.0) 
 	var base_distance: float = OFFSET.length()
 	var half_height: float = tan(deg_to_rad(MIN_LIVE_FOV * 0.5))
 	var half_width: float = half_height * maxf(view_size.x, 1.0) / maxf(view_size.y, 1.0)
-	# The HUD header and bottom controls reserve more than the default 5% margin.
+	# Reserve the top HUD header and preserve the foreground below the rails.
 	var top: float = maxf(0.20, 1.0 - 2.0 * maxf(0.05, 122.0 / maxf(view_size.y, 1.0)))
 	var bottom: float = maxf(0.20, 1.0 - 2.0 * maxf(0.05, 94.0 / maxf(view_size.y, 1.0)))
 	var minimum: Vector2 = Vector2(INF, INF)
@@ -232,12 +233,18 @@ func _frame_live(center: Vector3, subjects: Array[AABB], mix_live: float = 1.0) 
 	# For each corner solve the near edge of the frustum at the chosen aim.
 	var distance: float = base_distance
 	for bounds: AABB in subjects:
+		var dock_distance_x: float = -INF
+		var dock_distance_y: float = -INF
 		for index: int in range(8):
 			var point: Vector3 = to_view * (bounds.get_endpoint(index) - center)
 			var vertical_limit: float = top if point.y >= 0.0 else bottom
 			var horizontal_depth: float = absf(point.x) / (half_width * 0.90)
 			var vertical_depth: float = absf(point.y) / (half_height * vertical_limit)
 			distance = maxf(distance, point.z + maxf(horizontal_depth, vertical_depth))
+			dock_distance_x = maxf(dock_distance_x, point.z + point.x / (half_width * MODULE_DOCK_NDC.x))
+			dock_distance_y = maxf(dock_distance_y, point.z + point.y / (half_height * MODULE_DOCK_NDC.y))
+		# Clearing either edge for the whole bound also protects rail spans between corners.
+		distance = maxf(distance, minf(dock_distance_x, dock_distance_y))
 	var target: Vector3 = OPENING_TARGET.lerp(center, mix_live)
 	var offset: Vector3 = (OPENING_EYE - OPENING_TARGET).lerp(view_axes.z * distance, mix_live)
 	_pose(target, offset)

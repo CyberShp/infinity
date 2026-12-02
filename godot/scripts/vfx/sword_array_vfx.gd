@@ -9,11 +9,11 @@ const IMPACT_TIME: float = 0.18
 const FADE_TIME: float = 0.82
 const DURATION: float = 1.15
 const BLADE_SCALE: float = 1.32
-const FRACTURE_RADIUS: float = 1.15
+const FRACTURE_RADIUS: float = 0.58
 const CYAN: Color = Color(0.28, 0.94, 1.0)
-const GOLD: Color = Color(1.0, 0.79, 0.37)
 
 static var _spirit_sword_mesh: ArrayMesh
+static var _spine_ramp: GradientTexture1D
 
 
 static func spawn_sword_seal_burst(
@@ -52,16 +52,7 @@ static func spawn_sword_seal_burst(
 
 
 static func _spawn_cast_glint(effect: Node3D, tween: Tween) -> void:
-	var gradient: Gradient = Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.22, 1.0])
-	gradient.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.55), Color(1.0, 1.0, 1.0, 0.0)])
-	var texture: GradientTexture2D = GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	var material: StandardMaterial3D = _additive_material(Color(1.0, 2.1, 2.4))
-	material.albedo_texture = texture
+	var material: ShaderMaterial = SlashArcVfx.ink_material(CYAN, true)
 	var flare: Node3D = Node3D.new()
 	flare.name = "CastGlint"
 	flare.position = Vector3.UP * 1.25
@@ -69,45 +60,47 @@ static func _spawn_cast_glint(effect: Node3D, tween: Tween) -> void:
 	var camera: Camera3D = effect.get_viewport().get_camera_3d()
 	if camera != null:
 		flare.global_basis = camera.global_basis
-	var quad: QuadMesh = QuadMesh.new()
-	_mesh(flare, quad, material).scale = Vector3(0.14, 0.88, 1.0)
-	_mesh(flare, quad, material).scale = Vector3(0.43, 0.074, 1.0)
+	for index: int in range(2):
+		var ray: MeshInstance3D = SlashArcVfx.needle(0.82 - index * 0.31, 0.09, material)
+		flare.add_child(ray)
+		ray.rotation.z = -0.52 + index * 1.58
 	flare.hide()
 	_animate(tween, func(time: float) -> void:
 		var flash: float = smoothstep(0.0, 0.024, time) * (1.0 - smoothstep(0.035, DROP_TIME, time))
 		flare.visible = flash > 0.0
-		flare.scale = Vector3.ONE * lerpf(0.72, 1.0, flash)
-		material.albedo_color.a = flash * 0.8
+		material.set_shader_parameter(&"u_alpha", flash)
 	)
 
 
 static func _spawn_swords(effect: Node3D, tween: Tween, center: Vector3, forward: Vector3) -> void:
-	if _spirit_sword_mesh == null:
-		_spirit_sword_mesh = _build_spirit_sword_mesh()
 	var side: Vector3 = forward.cross(Vector3.UP)
 	var yaw: Quaternion = Quaternion(Vector3.UP, atan2(-forward.x, -forward.z))
 	var offsets: Array[float] = [0.0, -0.75, 0.75]
+	var camera: Camera3D = effect.get_viewport().get_camera_3d()
+	var facing: Basis = camera.global_basis if camera != null else Basis.IDENTITY
 	for index: int in range(offsets.size()):
 		var offset: float = offsets[index]
 		var tip: Vector3 = center + side * offset
 		var hover_pos: Vector3 = center + side * (offset * 0.75) + Vector3.UP * 2.2
 		var drop: float = DROP_TIME + float(index) * LANDING_STAGGER
 		var landing: float = FIRST_LANDING + float(index) * LANDING_STAGGER
-		var sword: MeshInstance3D = _mesh(effect, _spirit_sword_mesh)
+		var sword: MeshInstance3D = spirit_sword(effect, CYAN)
+		set_sword_alpha(sword, 0.0)
 		sword.name = "SpiritSword%d" % index
 		sword.position = hover_pos
 		sword.quaternion = yaw * Quaternion(Vector3.BACK, deg_to_rad(-offset * 16.0))
 		sword.scale = Vector3.ONE * BLADE_SCALE
 		sword.hide()
 
-		var blade: StandardMaterial3D = _spirit_material(Color(0.62, 0.96, 0.95), CYAN, 2.25)
-		blade.metallic = 0.40
-		blade.roughness = 0.26
-		var bronze: StandardMaterial3D = _spirit_material(Color(0.72, 0.40, 0.15), GOLD, 0.43)
-		bronze.metallic = 0.72
-		bronze.roughness = 0.34
-		sword.set_surface_override_material(0, blade)
-		sword.set_surface_override_material(1, bronze)
+		var wind_ink: ShaderMaterial = SlashArcVfx.ink_material(Color(0.28, 0.70, 0.62))
+		wind_ink.set_shader_parameter(&"u_razor_strength", 0.04)
+		wind_ink.set_shader_parameter(&"u_progress", 0.44)
+		var wind: MeshInstance3D = SlashArcVfx.curved_cut(1.10, 1.42, 0.16, facing,
+			PI * 0.5 + offset * 0.23, wind_ink)
+		wind.name = "FallRibbon%d" % index
+		var curl_offset: Vector3 = wind.position
+		effect.add_child(wind)
+		wind.hide()
 
 		var embedded_tip: Vector3 = tip - Vector3.UP * 0.025
 		_animate(tween, func(time: float) -> void:
@@ -118,37 +111,35 @@ static func _spawn_swords(effect: Node3D, tween: Tween, center: Vector3, forward
 			sword.position = hover_pos.lerp(embedded_tip, travel * travel) + Vector3.UP * (0.72 * dissolve)
 			sword.scale.y = BLADE_SCALE * lerpf(1.0, 0.65, dissolve)
 			sword.visible = alpha > 0.0
-			blade.albedo_color.a = alpha
-			bronze.albedo_color.a = alpha
-			blade.emission_energy_multiplier = 2.25 + 0.13 * sin(time * TAU * 16.0 + float(index))
+			set_sword_alpha(sword, alpha)
+			var pull: float = smoothstep(drop, drop + 0.028, time)
+			var drift: float = smoothstep(landing, landing + 0.21, time)
+			var wind_alpha: float = 0.84 * pull * (1.0 - drift)
+			wind.visible = wind_alpha > 0.0
+			wind.position = sword.position + curl_offset + Vector3.UP * (1.16 + 0.24 * drift)
+			wind.position += facing.x * (0.13 + offset * 0.17) - facing.z * 0.16
+			wind.scale = Vector3(0.85, 0.92 + 0.12 * drift, 1.0)
+			wind_ink.set_shader_parameter(&"u_alpha", wind_alpha)
 		)
-		# The outside decals share the center blade's 1.15 m footprint.
-		_spawn_sword_impact(effect, tween, tip, landing, FRACTURE_RADIUS - absf(offset), float(index))
+		_spawn_sword_impact(effect, tween, tip, landing, float(index))
 		_spawn_dissolve_sparks(effect, tween, tip, sword.quaternion, float(index))
 
 
 static func _spawn_sword_impact(
-		effect: Node3D, tween: Tween, tip: Vector3, landing: float, radius: float, pattern_seed: float
+		effect: Node3D, tween: Tween, tip: Vector3, landing: float, pattern_seed: float
 ) -> void:
-	var crack: ShaderMaterial = _crack_material(0, pattern_seed)
-	var decal: MeshInstance3D = _ground_plane(effect, "SwordCrack", tip + Vector3.UP * 0.027, radius, crack)
+	var crack: ShaderMaterial = ShaderMaterial.new()
+	crack.shader = CRACK_SHADER
+	crack.set_shader_parameter(&"crack_seed", pattern_seed)
+	var decal: MeshInstance3D = _ground_plane(effect, "SwordCrack", tip + Vector3.UP * 0.027, FRACTURE_RADIUS, crack)
 	decal.hide()
-	var ray_material: ShaderMaterial = _crack_material(1, pattern_seed)
-	var rays: Node3D = Node3D.new()
-	rays.name = "ImpactStreaks"
-	rays.position = tip
-	effect.add_child(rays)
-	_crossed_rays(rays, ray_material, 2, Vector2(0.33, 1.35), 0.035)
-	rays.hide()
 	_animate(tween, func(time: float) -> void:
 		var fade: float = 1.0 - _dissolve_progress(time)
 		var contact: float = smoothstep(landing, landing + 0.008, time)
-		var streak: float = contact * (1.0 - smoothstep(0.245, 0.285, time))
-		var heat: float = lerpf(1.0, 0.37, smoothstep(0.245, 0.54, time))
+		var heat: float = lerpf(1.0, 0.31, smoothstep(landing + 0.024, landing + 0.26, time))
 		decal.visible = contact * fade > 0.0
-		rays.visible = streak > 0.0
-		_set_crack_frame(crack, time, contact * heat, fade)
-		_set_crack_frame(ray_material, time, streak, 0.85)
+		crack.set_shader_parameter(&"crack_intensity", contact * heat)
+		crack.set_shader_parameter(&"alpha_scale", contact * fade)
 	)
 
 
@@ -157,7 +148,7 @@ static func _spawn_impact_flash(effect: Node3D, tween: Tween, center: Vector3) -
 	light.name = "ImpactFlash"
 	_animate(tween, func(time: float) -> void:
 		var flash: float = smoothstep(IMPACT_TIME, IMPACT_TIME + 0.012, time)
-		var energy: float = lerpf(7.5, 0.8, smoothstep(0.22, 0.34, time))
+		var energy: float = lerpf(2.2, 0.45, smoothstep(0.22, 0.34, time))
 		light.light_energy = flash * energy * (1.0 - _dissolve_progress(time))
 	)
 
@@ -165,10 +156,9 @@ static func _spawn_impact_flash(effect: Node3D, tween: Tween, center: Vector3) -
 static func _spawn_execution_shards(effect: Node3D, tween: Tween, center: Vector3, facing: Vector3) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(effect.global_position)
-	var geometry: PrismMesh = PrismMesh.new()
-	geometry.size = Vector3(0.075, 0.19, 0.037)
-	var crimson: StandardMaterial3D = _additive_material(Color(1.45, 0.08, 0.06))
-	var ember: StandardMaterial3D = _additive_material(Color(1.70, 0.25, 0.10))
+	var geometry: ArrayMesh = splinter_mesh(0.09, 0.24)
+	var crimson: StandardMaterial3D = ink_color(Color(0.42, 0.055, 0.075, 0.0))
+	var ember: StandardMaterial3D = ink_color(Color(0.68, 0.12, 0.09, 0.0))
 	_animate(tween, func(time: float) -> void:
 		var alpha: float = smoothstep(IMPACT_TIME, 0.21, time) * (1.0 - smoothstep(0.265, 0.41, time))
 		crimson.albedo_color.a = alpha * 0.92
@@ -196,11 +186,11 @@ static func _spawn_execution_shards(effect: Node3D, tween: Tween, center: Vector
 static func _spawn_dissolve_sparks(
 		effect: Node3D, tween: Tween, tip: Vector3, orientation: Quaternion, seed: float
 ) -> void:
-	var geometry: PrismMesh = PrismMesh.new()
-	geometry.size = Vector3(0.037, 0.18, 0.023)
-	var material: StandardMaterial3D = _additive_material(Color(0.52, 1.6, 1.85))
+	var material: ShaderMaterial = SlashArcVfx.ink_material(CYAN, true)
 	for index: int in range(4):
-		var spark: MeshInstance3D = _mesh(effect, geometry, material)
+		var spark: MeshInstance3D = SlashArcVfx.needle(0.16, 0.043, material)
+		effect.add_child(spark)
+		spark.rotation.z = 1.1 + index * 0.22
 		spark.name = "DissolveSpark"
 		spark.hide()
 		var angle: float = float(index) * 2.4 + seed
@@ -213,8 +203,49 @@ static func _spawn_dissolve_sparks(
 			spark.scale = Vector3.ONE * lerpf(1.0, 0.14, rise)
 		)
 	_animate(tween, func(time: float) -> void:
-		material.albedo_color.a = 0.78 * smoothstep(FADE_TIME, FADE_TIME + 0.045, time) * (1.0 - _dissolve_progress(time))
+		material.set_shader_parameter(&"u_alpha",
+			0.78 * smoothstep(FADE_TIME, FADE_TIME + 0.045, time) * (1.0 - _dissolve_progress(time)))
 	)
+
+
+static func spirit_sword(parent: Node3D, spine_tint: Color) -> MeshInstance3D:
+	if _spirit_sword_mesh == null:
+		_spirit_sword_mesh = _build_spirit_sword_mesh()
+		var gradient: Gradient = Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.23, 0.42, 0.50, 0.58, 0.77, 1.0])
+		gradient.colors = PackedColorArray([
+			Color.BLACK, Color(0.012, 0.012, 0.012), Color(0.19, 0.19, 0.19), Color(0.40, 0.40, 0.40),
+			Color(0.19, 0.19, 0.19), Color(0.012, 0.012, 0.012), Color.BLACK,
+		])
+		_spine_ramp = GradientTexture1D.new()
+		_spine_ramp.gradient = gradient
+	var sword: MeshInstance3D = _mesh(parent, _spirit_sword_mesh)
+	var blade: StandardMaterial3D = _spirit_material(Color(0.07, 0.15, 0.19), 0.82, 0.24)
+	blade.emission_enabled = true
+	blade.emission = spine_tint.lerp(CYAN, 0.65)
+	blade.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	blade.emission_energy_multiplier = 0.65
+	blade.emission_texture = _spine_ramp
+	var bronze: StandardMaterial3D = _spirit_material(Color(0.34, 0.24, 0.12), 0.86, 0.32)
+	sword.set_surface_override_material(0, blade)
+	sword.set_surface_override_material(1, bronze)
+	return sword
+
+
+static func set_sword_alpha(sword: MeshInstance3D, alpha: float) -> void:
+	for index: int in range(sword.mesh.get_surface_count()):
+		var material: StandardMaterial3D = sword.get_surface_override_material(index) as StandardMaterial3D
+		material.albedo_color.a = alpha
+
+
+static func splinter_mesh(width: float, height: float) -> ArrayMesh:
+	var surface: SurfaceTool = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	surface.add_vertex(Vector3(-width * 0.47, -height * 0.45, 0.0))
+	surface.add_vertex(Vector3(-width * 0.26, height * 0.30, 0.0))
+	surface.add_vertex(Vector3(width * 0.52, -height * 0.11, width * 0.20))
+	surface.add_vertex(Vector3(width * 0.21, height * 0.54, 0.0))
+	return surface.commit()
 
 
 static func _build_spirit_sword_mesh() -> ArrayMesh:
@@ -255,6 +286,7 @@ static func _build_spirit_sword_mesh() -> ArrayMesh:
 	_add_loft(surface, sections)
 	surface.generate_normals()
 	surface.commit(sword)
+
 	return sword
 
 
@@ -290,20 +322,9 @@ static func _add_loft(surface: SurfaceTool, sections: Array[PackedVector3Array])
 
 static func _triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	surface.set_smooth_group(-1)
-	surface.add_vertex(a)
-	surface.add_vertex(b)
-	surface.add_vertex(c)
-
-
-static func _crossed_rays(
-		parent: Node3D, material: ShaderMaterial, count: int, size: Vector2, base_height: float
-) -> void:
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = size
-	for index: int in range(count):
-		var ray: MeshInstance3D = _mesh(parent, quad, material)
-		ray.position.y = base_height + size.y * 0.5
-		ray.rotation.y = PI * float(index) / float(count)
+	for point: Vector3 in [a, b, c]:
+		surface.set_uv(Vector2(clampf(0.5 + point.x / 0.104, 0.0, 1.0), point.y / 1.6))
+		surface.add_vertex(point)
 
 
 static func _ground_plane(
@@ -337,37 +358,22 @@ static func _light(parent: Node3D, pos: Vector3, tint: Color, reach: float) -> O
 	return light
 
 
-static func _crack_material(shape: int, pattern_seed: float) -> ShaderMaterial:
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = CRACK_SHADER
-	material.set_shader_parameter(&"shape", shape)
-	material.set_shader_parameter(&"crack_seed", pattern_seed)
-	return material
-
-
-static func _set_crack_frame(material: ShaderMaterial, time: float, strength: float, alpha: float) -> void:
-	material.set_shader_parameter(&"crack_intensity", clampf(strength, 0.0, 1.0))
-	material.set_shader_parameter(&"alpha_scale", alpha)
-	material.set_shader_parameter(&"time_offset", time)
-
-
-static func _spirit_material(tint: Color, emission: Color, energy: float) -> StandardMaterial3D:
+static func _spirit_material(tint: Color, metalness: float, roughness: float) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	material.albedo_color = tint
-	material.emission_enabled = true
-	material.emission = emission
-	material.emission_energy_multiplier = energy
+	material.metallic = metalness
+	material.roughness = roughness
 	return material
 
 
-static func _additive_material(tint: Color) -> StandardMaterial3D:
+static func ink_color(tint: Color) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.albedo_color = Color(tint, 0.0)
+	material.albedo_color = tint
 	return material
 
 

@@ -1,66 +1,49 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+render_mode unshaded, cull_disabled, depth_draw_never;
 
 uniform float crack_intensity : hint_range(0.0, 1.0) = 0.0;
 uniform float alpha_scale : hint_range(0.0, 1.0) = 0.0;
-uniform float time_offset = 0.0;
 uniform float crack_seed = 0.0;
-// 0: ground fissures, 1: vertical impact ray, 2: aerial strike flare.
-uniform int shape = 0;
 
 float hash_cell(float cell) {
 	return fract(sin(cell * 127.1 + crack_seed * 23.7) * 43758.5453);
 }
 
 float jagged_offset(float radius, float salt) {
-	float cell = radius * 9.0;
+	float cell = radius * 10.0;
 	float offset = mix(hash_cell(floor(cell) + salt), hash_cell(floor(cell) + salt + 1.0), fract(cell));
-	return (offset - 0.5) * min(radius * 0.33, 0.095);
+	return (offset - 0.5) * min(radius * 0.46, 0.17);
 }
 
-float fork_distance(vec2 point, float start, float spread, float salt) {
-	float along = point.y - start;
-	float x = jagged_offset(start, salt) + along * spread + jagged_offset(max(along, 0.0), salt + 19.0);
-	return abs(point.x - x) + max(0.0, max(-along, along - 0.31));
+float coverage(float distance_to_line, float width, float aa) {
+	return 1.0 - smoothstep(width - aa, width + aa, distance_to_line);
 }
 
 void fragment() {
-	vec2 point = UV * 2.0 - 1.0;
-	float core;
-	float glow;
-	if (shape == 1) {
-		float height_ratio = 1.0 - UV.y;
-		float axis = point.x + height_ratio * 0.31;
-		float width = mix(0.20, 0.012, height_ratio);
-		float taper = 1.0 - smoothstep(0.22, 1.0, height_ratio);
-		float streak = 0.72 + 0.28 * sin(height_ratio * 33.0 - time_offset * 13.0 + crack_seed);
-		core = exp(-abs(axis) / width * 2.1) * taper * streak;
-		glow = exp(-abs(axis) / width * 0.62) * taper;
-	} else if (shape == 2) {
-		float radius = length(point);
-		float axis = min(abs(point.x), abs(point.y));
-		float diagonal = abs(abs(point.x) - abs(point.y));
-		core = (exp(-axis * 55.0) + 0.32 * exp(-diagonal * 62.0)) * exp(-radius * 3.2);
-		glow = exp(-radius * 5.0);
-	} else {
-		float radius = length(point);
-		float sector_angle = atan(point.x, point.y + 0.00001) / (TAU / 8.0);
-		float sector = floor(sector_angle + 0.5);
-		float arc = (sector_angle - sector) * TAU / 8.0;
-		float salt = mod(sector, 8.0) * 41.0;
-		vec2 ray = vec2(sin(arc) * radius, radius);
-		float main_line = abs(ray.x - jagged_offset(radius, salt));
-		float left = fork_distance(ray, 0.23 + hash_cell(salt) * 0.16, -0.37, salt);
-		float right = fork_distance(ray, 0.40 + hash_cell(salt + 2.0) * 0.11, 0.32, salt);
-		float distance_to_crack = min(main_line, min(left + 0.002, right + 0.002));
-		float width = mix(0.008, 0.0015, clamp(radius, 0.0, 1.0));
-		float end = mix(0.53, 0.96, hash_cell(salt + 12.0));
-		float fade = 1.0 - smoothstep(end - 0.18, end, radius);
-		float flicker = 0.79 + 0.21 * sin(time_offset * 17.0 + radius * 28.0 + salt);
-		core = (1.0 - smoothstep(width, width + max(fwidth(distance_to_crack), 0.001), distance_to_crack))
-			* fade * flicker;
-		glow = exp(-distance_to_crack * 77.0) * fade * 0.54 + exp(-radius * 21.0) * 0.66;
-	}
-	ALBEDO = mix(vec3(0.10, 0.76, 1.0), vec3(0.85, 1.0, 1.0), clamp(core, 0.0, 1.0)) * (1.1 + core * 2.9);
-	ALPHA = clamp((core + glow * 0.36) * crack_intensity * alpha_scale, 0.0, 1.0);
+	vec2 p = UV * 2.0 - 1.0;
+	float radius = length(p);
+	float angle = atan(p.x, p.y + 0.00001) + crack_seed * 1.31;
+	float sector = floor(angle / (TAU / 5.0) + 0.5);
+	float arc = angle - sector * (TAU / 5.0);
+	float salt = mod(sector, 5.0) * 41.0;
+	vec2 ray = vec2(sin(arc) * radius, radius);
+	float skew = (hash_cell(salt + 29.0) - 0.5) * radius * 0.6;
+	float d = abs(ray.x - skew - jagged_offset(radius, salt));
+	float end = mix(0.40, 0.99, hash_cell(salt + 12.0));
+	float fork_start = 0.23 + hash_cell(salt + 7.0) * 0.15;
+	float fork_run = radius - fork_start;
+	float fork_x = skew + jagged_offset(fork_start, salt) + fork_run * mix(-0.55, 0.60, hash_cell(salt + 6.0));
+	fork_x += jagged_offset(max(fork_run, 0.0), salt + 21.0);
+	float fork = abs(ray.x - fork_x) + max(0.0, max(-fork_run, fork_run - 0.28));
+	d = min(d, fork + 0.012 + 0.025 * step(0.55, hash_cell(salt)));
+	float width = mix(0.064, 0.010, clamp(radius, 0.0, 1.0));
+	float aa = max(fwidth(d) * 0.60, 0.00015);
+	float ink = coverage(d, width, aa) * coverage(radius, end, max(fwidth(radius), 0.001));
+	float ember_dist = length((p - vec2(0.017, -0.012)) * vec2(1.35, 0.85));
+	float ember_aa = max(fwidth(ember_dist) * 0.55, 0.001);
+	float ember = coverage(ember_dist, 0.063, ember_aa) * coverage(radius, 0.21, ember_aa) * crack_intensity;
+	float core = coverage(ember_dist, 0.032, ember_aa) * ember;
+	ALBEDO = mix(vec3(0.01, 0.014, 0.02), vec3(0.16, 0.72, 0.73), ember);
+	ALBEDO = mix(ALBEDO, vec3(1.7, 2.15, 2.24), core);
+	ALPHA = max(0.88 * ink, ember) * alpha_scale;
 }

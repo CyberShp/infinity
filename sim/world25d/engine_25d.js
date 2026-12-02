@@ -54,6 +54,7 @@
   // Inspector Boss 1.5x player height 2.60-2.85m (~18%-23% viewport height).
   var ACTOR_DIMENSIONS = {
     player:    { width: 1.54, height: 1.78 },
+    lujin:     { width: 1.54, height: 1.80 },
     squad:     { width: 1.50, height: 1.75 },
     inspector: { width: 2.24, height: 2.70 }
   };
@@ -2744,7 +2745,8 @@
       var meta = getCastMeta(sp.id);
       var zc = mapApi.getZoneCenter(sp.zone) || { x: 122, z: 74 };
       var safePos = mapApi.resolveCircleWallCollision(zc.x + sp.dx, zc.z + sp.dz, 0.4);
-      var vis = this.createActorVisual(sp.id, ACTOR_DIMENSIONS.squad.width, ACTOR_DIMENSIONS.squad.height, meta.accentColor, false);
+      var dim = ACTOR_DIMENSIONS[sp.id] || ACTOR_DIMENSIONS.squad;
+      var vis = this.createActorVisual(sp.id, dim.width, dim.height, meta.accentColor, false);
       vis.group.position.set(safePos.x, 0, safePos.z);
 
       var npc = {
@@ -6046,17 +6048,19 @@
     }
 
     var playerUrl = ASSETS.getModel3DUrl('player');
+    var lujinUrl = ASSETS.getModel3DUrl('lujin');
     var bossUrl = ASSETS.getModel3DUrl('inspector');
     var weaponsUrl = ASSETS.getModel3DUrl('weapons_pack');
     if (!playerUrl || !bossUrl || !weaponsUrl) return;
 
-    Promise.all([
+    return Promise.all([
       H3D.loadGlb(THREE, playerUrl),
       H3D.loadGlb(THREE, bossUrl),
-      H3D.loadGlb(THREE, weaponsUrl)
+      H3D.loadGlb(THREE, weaponsUrl),
+      lujinUrl ? H3D.loadGlb(THREE, lujinUrl).catch(function () { return null; }) : null
     ]).then(function (loaded) {
       if (!self.mounted) return;
-      self.actorRigAssets = { player: loaded[0], boss: loaded[1], weapons: loaded[2] };
+      self.actorRigAssets = { player: loaded[0], boss: loaded[1], weapons: loaded[2], lujin: loaded[3] || loaded[0] };
       self.attachActorRig(self.player, false, self.playerWeaponStyle || 'sword', 0x68c8de);
       for (var i = 0; i < self.squad.length; i++) {
         var npc = self.squad[i];
@@ -6078,7 +6082,8 @@
     var assets = this.actorRigAssets;
     if (!assets || !actor || actor.vis.rig3d) return;
     var THREE = this.THREE;
-    var ctrl = INFINITY.HeavyInk3D.createRiggedActorController(THREE, isBoss ? assets.boss : assets.player,
+    var gltf = isBoss ? assets.boss : (actor.id === 'lujin' ? (assets.lujin || assets.player) : assets.player);
+    var ctrl = INFINITY.HeavyInk3D.createRiggedActorController(THREE, gltf,
       weaponStyle ? assets.weapons : null, {
         id: actor.id, isBoss: isBoss, weaponStyle: weaponStyle, vitalHex: vitalHex, stepped12Fps: true
       });
@@ -11388,8 +11393,7 @@
 
   EngineSession.prototype.spawnAfterimage = function (x, z, actorId, facingLeft, colorHex, duration, frame) {
     var THREE = this.THREE;
-    var isBoss = actorId === 'inspector';
-    var dim = isBoss ? ACTOR_DIMENSIONS.inspector : (actorId === 'player' ? ACTOR_DIMENSIONS.player : ACTOR_DIMENSIONS.squad);
+    var dim = ACTOR_DIMENSIONS[actorId] || ACTOR_DIMENSIONS.squad;
     var resolvedFrame = (actorId === 'player' && frame === 'dash') ? 'smear' : (frame || 'action');
     var tex = this.getCharTex(actorId, resolvedFrame);
     var geo = new THREE.PlaneGeometry(dim.width, dim.height);
@@ -12137,7 +12141,7 @@
       }
       var yOff = tid === 'alien_executioner'
         ? (ACTOR_DIMENSIONS.inspector.height * 1.32 + 0.18)
-        : (tid === 'inspector' ? (ACTOR_DIMENSIONS.inspector.height + 0.14) : (ACTOR_DIMENSIONS.squad.height + 0.18));
+        : (ACTOR_DIMENSIONS[tid] || ACTOR_DIMENSIONS.squad).height + (tid === 'inspector' ? 0.14 : 0.18);
       var scr = this.projectToScreen(actor.x, yOff, actor.z);
       var visibleInFog = this.canSeeWorldPoint(actor.x, actor.z);
       if (!scr || !visibleInFog || scr.x < -60 || scr.x > w + 60 || scr.y < -40 || scr.y > h + 40) {

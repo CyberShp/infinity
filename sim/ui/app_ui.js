@@ -220,8 +220,8 @@
 
   function getPlayer(state) {
     return (state && state.player) || {
-      name: '受试者',
-      callsign: 'CN-10309',
+      name: '林彻',
+      callsign: 'CN-10302',
       points: 180,
       permission: 'C',
       hp: 100,

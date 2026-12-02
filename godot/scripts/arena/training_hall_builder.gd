@@ -29,6 +29,10 @@ var _ad_light: OmniLight3D
 var _ballast_light: SpotLight3D
 var _ballast_tube: StandardMaterial3D
 var _clock: float = 0.0
+var _environment: Environment
+var _blackout_scale: float = 1.0
+var _overhead_lights: Dictionary[Light3D, float] = {}
+var _overhead_tubes: Array[StandardMaterial3D] = []
 
 
 func _ready() -> void:
@@ -54,19 +58,38 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	_ad_light.light_energy = 0.29 + 0.035 * sin(_clock * 11.0) + 0.024 * sin(_clock * 37.0)
+	_update_ballast()
+
+
+func _update_ballast() -> void:
 	# A short dropout every few seconds rides on the smaller ballast ripple.
 	var ripple: float = sin(_clock * 37.0) * 0.025 + sin(_clock * 16.0) * 0.022
 	var dropout: float = smoothstep(0.93, 1.0, sin(_clock * 1.7)) * (0.55 + 0.45 * sin(_clock * 49.0))
-	var output: float = 1.0 + ripple - 0.28 * dropout
+	var output: float = (1.0 + ripple - 0.28 * dropout) * _blackout_scale
 	_ballast_tube.emission_energy_multiplier = 3.2 * output
 	_ballast_light.light_energy = 6.1 * output
 
 
-func keep_signs_clear_of_hud(camera: Camera3D, hud_bounds: Rect2) -> void:
+func set_blackout_factor(dim_factor: float) -> void:
+	_blackout_scale = 1.0 - clampf(dim_factor, 0.0, 1.0)
+	_environment.ambient_light_energy = 0.28 * _blackout_scale
+	for light: Light3D in _overhead_lights:
+		light.light_energy = _overhead_lights[light] * _blackout_scale
+	for tube: StandardMaterial3D in _overhead_tubes:
+		tube.emission_energy_multiplier = 3.2 * _blackout_scale
+	_update_ballast()
+
+
+func keep_signs_clear_of_hud_rects(camera: Camera3D, rects: Array[Rect2]) -> void:
 	for sign_node: Node3D in _signs:
-		var bounds: AABB = _signs[sign_node]
-		_hud_hidden[sign_node] = hud_bounds.has_area() and _project_bounds(camera, bounds).intersects(hud_bounds)
-		sign_node.visible = not (_occluded.get(sign_node, false) or _hud_hidden[sign_node])
+		var projected: Rect2 = _project_bounds(camera, _signs[sign_node])
+		var hidden: bool = false
+		for rect: Rect2 in rects:
+			if projected.has_area() and rect.intersects(projected):
+				hidden = true
+				break
+		_hud_hidden[sign_node] = hidden
+		sign_node.visible = not (_occluded.get(sign_node, false) or hidden)
 
 
 func update_cutaways(camera: Camera3D, protected_bounds: Array[AABB]) -> void:
@@ -150,6 +173,7 @@ func _build_environment() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_contrast = 1.14
 	environment.adjustment_saturation = 0.92
+	_environment = environment
 	world.environment = environment
 	add_child(world)
 
@@ -675,7 +699,9 @@ func _build_lighting() -> void:
 	for x: float in [-14.0, -7.0, 0.0, 7.0, 14.0]:
 		var rail_graze: SpotLight3D = _spot(Vector3(x, 1.55, 6.85), Vector3(x, -0.95, 8.65), 5200.0,
 			Color(0.76, 0.88, 0.98), 1.40, 11.5, 68.0)
+		rail_graze.name = "RailGraze"
 		rail_graze.light_volumetric_fog_energy = 0.06
+	var first_light: int = get_child_count()
 	for x: float in [-9.5, 0.0, 9.5]:
 		var south_lip: SpotLight3D = _spot(Vector3(x, 6.20, 4.15), Vector3(x, 0.0, 5.85), 4800.0,
 			Color(0.74, 0.86, 0.94), 2.15, 13.0, 62.0)
@@ -694,9 +720,11 @@ func _build_lighting() -> void:
 		if x > 10.0:
 			_ballast_tube = tube
 			_ballast_light = pool
+		else:
+			_overhead_tubes.append(tube)
 	for x: float in [-7.5, 7.5]:
 		_fluorescent_fixture(Vector3(x, 4.14, COLUMN_Z), false, tube_tint)
-	_fluorescent_fixture(Vector3(-2.0, 4.58, -6.45), true, tube_tint, 5.75)
+	_overhead_tubes.append(_fluorescent_fixture(Vector3(-2.0, 4.58, -6.45), true, tube_tint, 5.75))
 	_spot(Vector3(-2.0, 4.52, -6.45), Vector3(-5.4, 1.15, -8.35), 5400.0,
 		Color(0.72, 0.87, 0.95), 3.9, 14.0, 58.0)
 	_spot(Vector3(4.1, 2.75, -7.0), Vector3(1.65, 1.50, -8.55), 6900.0,
@@ -707,6 +735,10 @@ func _build_lighting() -> void:
 	_omni(Vector3(-12.4, 2.80, -6.45), Color(0.72, 0.83, 0.89), 0.95, 8.0)
 	_omni(Vector3(10.4, 3.28, -8.15), Color(0.74, 0.80, 0.83), 0.95, 9.0)
 	_omni(Vector3(14.5, 2.65, -2.10), Color(0.76, 0.88, 0.96), 0.65, 6.0)
+	for index: int in range(first_light, get_child_count()):
+		var light: Light3D = get_child(index) as Light3D
+		if light != null and light != _ballast_light:
+			_overhead_lights[light] = light.light_energy
 	_omni(Vector3(7.50, 1.40, -10.10), Color(1.0, 0.81, 0.62), 0.53, 3.2)
 	_ad_light = _omni(Vector3(7.20, 1.37, -10.33), Color(0.68, 0.83, 1.0), 0.29, 2.5)
 

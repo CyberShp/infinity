@@ -3,6 +3,10 @@ extends RefCounted
 
 const SWORD_SEAL: GDScript = preload("res://scripts/vfx/sword_array_vfx.gd")
 const GOLD: Color = Color(1.0, 0.79, 0.37)
+const FLOATING_TEXT_STACKS: StringName = &"_floating_text_stacks"
+const TEXT_STACK_WINDOW_MS: int = 180
+const TEXT_STACK_RADIUS: float = 0.55
+const TEXT_STACK_HEIGHT: float = 0.44
 
 
 static func spawn_hit_sparks(
@@ -11,9 +15,9 @@ static func spawn_hit_sparks(
 	var effect: Node3D = _effect_at(parent, pos)
 	var duration: float = 0.29 if heavy else 0.20
 	var tween: Tween = effect.create_tween().set_parallel()
-	_sparks(effect, tween, hit_dir, color, 23 if heavy else 13, 1.3 if heavy else 0.86, duration)
+	_sparks(effect, tween, hit_dir, color, 14 if heavy else 8, 1.3 if heavy else 0.86, duration)
 	_star(effect, tween, color, 0.86 if heavy else 0.54)
-	_burst_light(effect, tween, color, 5.4 if heavy else 3.5, duration)
+	_burst_light(effect, tween, color, 1.6 if heavy else 0.9, duration)
 	tween.chain().tween_callback(effect.queue_free)
 	return tween
 
@@ -21,23 +25,9 @@ static func spawn_hit_sparks(
 static func spawn_parry_burst(parent: Node3D, pos: Vector3) -> Tween:
 	var effect: Node3D = _effect_at(parent, pos)
 	var tween: Tween = effect.create_tween().set_parallel()
-	var torus: TorusMesh = TorusMesh.new()
-	torus.inner_radius = 0.88
-	torus.outer_radius = 0.92
-	torus.rings = 48
-	torus.ring_segments = 8
-	for index: int in range(2):
-		var material: StandardMaterial3D = _glow(GOLD.lerp(Color.WHITE, 0.28 * index), 2.2)
-		var ring: MeshInstance3D = _mesh(effect, torus, material)
-		ring.scale = Vector3(0.34, 0.64, 0.34)
-		ring.rotation.x = 0.21 * index
-		ring.position.y = -0.26 * index
-		tween.tween_property(ring, "scale", Vector3(3.15 - index * 0.68, 0.52, 3.15 - index * 0.68), 0.43
-		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(material, "albedo_color:a", 0.0, 0.43).set_delay(0.06 * index)
-	_sparks(effect, tween, Vector3.UP * 0.5, GOLD, 36, 2.5, 0.37)
-	_star(effect, tween, GOLD, 1.16)
-	_burst_light(effect, tween, GOLD, 8.4, 0.39)
+	_sparks(effect, tween, Vector3.UP * 0.5, GOLD, 16, 1.65, 0.32)
+	_star(effect, tween, GOLD, 1.28)
+	_burst_light(effect, tween, GOLD, 2.2, 0.22)
 	tween.chain().tween_callback(effect.queue_free)
 	return tween
 
@@ -45,16 +35,19 @@ static func spawn_parry_burst(parent: Node3D, pos: Vector3) -> Tween:
 static func spawn_dash_afterimage(parent: Node3D, pos: Vector3, yaw: float, color: Color) -> void:
 	var effect: Node3D = _effect_at(parent, pos)
 	effect.rotation.y = yaw
-	var prism: PrismMesh = PrismMesh.new()
-	prism.size = Vector3(0.58, 1.5, 0.52)
-	var material: StandardMaterial3D = _glow(color, 0.6)
-	material.albedo_color.a = 0.28
-	var figure: MeshInstance3D = _mesh(effect, prism, material)
-	figure.position.y = 0.77
-	figure.rotation.z = -0.17
+	var material: ShaderMaterial = SlashArcVfx.ink_material(color, true)
+	material.set_shader_parameter(&"u_tapered_quad", true)
 	var tween: Tween = effect.create_tween().set_parallel()
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.24)
-	tween.tween_property(effect, "scale", Vector3(0.62, 1.17, 0.62), 0.24)
+	var heights: Array[float] = [0.25, 0.68, 1.08]
+	for index: int in range(heights.size()):
+		var strip: QuadMesh = QuadMesh.new()
+		strip.size = Vector2(1.55 - index * 0.21, 0.093 - index * 0.013)
+		var streak: MeshInstance3D = _mesh(effect, strip, material)
+		streak.position = Vector3((index - 1) * 0.17, heights[index], -0.49 - index * 0.12)
+		streak.rotation.y = PI * 0.5
+		streak.rotation.x = 0.28 + index * 0.20
+		tween.tween_property(streak, "position:z", streak.position.z - 0.81, 0.20)
+	tween.tween_method(func(alpha: float) -> void: material.set_shader_parameter(&"u_alpha", alpha), 0.94, 0.0, 0.20)
 	tween.chain().tween_callback(effect.queue_free)
 
 
@@ -72,15 +65,15 @@ static func spawn_pillar_dust(parent: Node3D, pos: Vector3) -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = Color(0.47, 0.43, 0.38, 0.47)
 	material.roughness = 1.0
-	var puff_mesh: SphereMesh = SphereMesh.new()
-	puff_mesh.radial_segments = 8
-	puff_mesh.rings = 4
+	var puff_mesh: ArrayMesh = SwordArrayVfx.splinter_mesh(0.54, 0.79)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.randomize()
 	for index: int in range(14):
 		var puff: MeshInstance3D = _mesh(effect, puff_mesh, material)
 		var theta: float = float(index) / 14.0 * TAU
 		var drift: Vector3 = Vector3(cos(theta), rng.randf_range(0.25, 0.8), sin(theta))
+		puff.rotation = Vector3(theta * 2.4, theta, -theta * 1.6)
 		puff.scale = Vector3.ONE * rng.randf_range(0.18, 0.38)
 		tween.tween_property(puff, "position", drift * rng.randf_range(0.5, 1.4), 0.56
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -92,6 +85,7 @@ static func spawn_pillar_dust(parent: Node3D, pos: Vector3) -> void:
 static func spawn_floating_text(
 		parent: Node3D, pos: Vector3, text: String, color: Color, scale_mult: float = 1.0
 ) -> void:
+	pos.y += _floating_text_offset(parent, Vector2(pos.x, pos.z))
 	var label: Label3D = Label3D.new()
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -113,52 +107,68 @@ static func spawn_floating_text(
 	tween.chain().tween_callback(label.queue_free)
 
 
+static func _floating_text_offset(parent: Node3D, point: Vector2) -> float:
+	var now: int = Time.get_ticks_msec()
+	var stacks: Array[Dictionary] = []
+	stacks.assign(parent.get_meta(FLOATING_TEXT_STACKS, []))
+	var closest: Dictionary = {}
+	var distance_limit: float = TEXT_STACK_RADIUS * TEXT_STACK_RADIUS
+	for index: int in range(stacks.size() - 1, -1, -1):
+		var stack: Dictionary = stacks[index]
+		if now - int(stack["last_ms"]) > TEXT_STACK_WINDOW_MS:
+			stacks.remove_at(index)
+			continue
+		var anchor: Vector2 = stack["point"]
+		var distance: float = anchor.distance_squared_to(point)
+		if distance <= distance_limit:
+			closest = stack
+			distance_limit = distance
+	if closest.is_empty():
+		closest = {"point": point, "stack_count": 0, "last_ms": now}
+		stacks.append(closest)
+	else:
+		closest["stack_count"] = int(closest["stack_count"]) + 1
+		closest["last_ms"] = now
+	parent.set_meta(FLOATING_TEXT_STACKS, stacks)
+	return TEXT_STACK_HEIGHT * int(closest["stack_count"])
+
+
 static func _sparks(
 		effect: Node3D, tween: Tween, direction: Vector3, tint: Color,
 		count: int, distance: float, duration: float
 ) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(effect.global_position)
-	var shard: BoxMesh = BoxMesh.new()
-	shard.size = Vector3(0.020, 0.020, 0.34)
-	var material: StandardMaterial3D = _glow(tint, 2.9)
+	var material: ShaderMaterial = SlashArcVfx.ink_material(tint, true)
+	var camera: Camera3D = effect.get_viewport().get_camera_3d()
 	for index: int in range(count):
-		var spark: MeshInstance3D = _mesh(effect, shard, material)
+		var spark: MeshInstance3D = SlashArcVfx.needle(
+			rng.randf_range(0.10, 0.26), rng.randf_range(0.026, 0.067), material)
+		effect.add_child(spark)
 		var axis: Vector3 = (direction.normalized() * 0.62 + Vector3(
 			rng.randf_range(-1.0, 1.0), rng.randf_range(-0.42, 0.95), rng.randf_range(-1.0, 1.0)
 		)).normalized()
-		spark.position = axis * (0.04 + float(index % 4) * 0.032)
-		spark.basis = Basis.looking_at(axis, Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT)
-		spark.scale = Vector3.ONE * rng.randf_range(0.50, 1.45)
+		spark.position = axis * (0.09 + float(index % 4) * 0.038)
+		if camera != null:
+			var axes: Basis = camera.global_basis
+			spark.global_basis = axes.rotated(axes.z, atan2(axis.dot(axes.y), axis.dot(axes.x)))
 		tween.tween_property(spark, "position", axis * distance * rng.randf_range(0.43, 1.45), duration
 		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tween.tween_property(spark, "scale", Vector3.ONE * 0.16, duration)
-	tween.tween_property(material, "albedo_color:a", 0.0, duration * 0.77).set_delay(duration * 0.23)
+	tween.tween_method(func(alpha: float) -> void: material.set_shader_parameter(&"u_alpha", alpha),
+		1.0, 0.0, duration * 0.77).set_delay(duration * 0.23)
 
 
 static func _star(effect: Node3D, tween: Tween, tint: Color, size: float) -> void:
-	var star_mesh: QuadMesh = QuadMesh.new()
-	star_mesh.size = Vector2(size, size * 0.19)
-	var gradient: Gradient = Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
-	gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.82), Color(1, 1, 1, 0)])
-	var texture: GradientTexture2D = GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	var material: StandardMaterial3D = _glow(tint.lerp(Color.WHITE, 0.72), 2.1)
-	material.albedo_texture = texture
+	var material: ShaderMaterial = SlashArcVfx.ink_material(tint, true)
+	var camera: Camera3D = effect.get_viewport().get_camera_3d()
 	for index: int in range(2):
-		var pivot: Node3D = Node3D.new()
-		effect.add_child(pivot)
-		var camera: Camera3D = effect.get_viewport().get_camera_3d()
-		if camera != null:
-			pivot.look_at(camera.global_position)
-		var ray: MeshInstance3D = _mesh(pivot, star_mesh, material)
-		ray.rotation.z = -0.54 + float(index) * PI * 0.5
+		var ray: MeshInstance3D = SlashArcVfx.needle(size * (1.0 - index * 0.34), size * 0.115, material)
+		effect.add_child(ray)
+		var axes: Basis = camera.global_basis if camera != null else Basis.IDENTITY
+		ray.global_basis = axes.rotated(axes.z, -0.68 + float(index) * 1.73)
 		tween.tween_property(ray, "scale", Vector3.ONE * 0.55, 0.16)
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.16)
+	tween.tween_method(func(alpha: float) -> void: material.set_shader_parameter(&"u_alpha", alpha), 1.0, 0.0, 0.16)
 
 
 static func _burst_light(effect: Node3D, tween: Tween, color: Color, energy: float, time: float) -> void:
@@ -168,16 +178,6 @@ static func _burst_light(effect: Node3D, tween: Tween, color: Color, energy: flo
 	light.omni_range = 7.0
 	effect.add_child(light)
 	tween.tween_property(light, "light_energy", 0.0, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-
-
-static func _glow(tint: Color, energy: float) -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = Color(tint.r * energy, tint.g * energy, tint.b * energy, tint.a)
-	return material
 
 
 static func _mesh(parent: Node3D, geometry: Mesh, material: Material) -> MeshInstance3D:

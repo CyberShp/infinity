@@ -9,7 +9,7 @@ signal stats_changed(hp: float, max_hp: float, state_name: StringName, bleedout_
 enum State { FLANK_CHASE, ATTACK, EVADE, HURT, CRITICAL_DOWNED, INCAPACITATED }
 
 const PRESENTATION = preload("res://scripts/actors/actor_presentation.gd")
-const MODEL: PackedScene = preload("res://assets/models/player_male_48h.glb")
+const MODEL: PackedScene = preload("res://assets/models/lujin.glb")
 const WEAPONS: PackedScene = preload("res://assets/models/weapons_pack.glb")
 const AMBER: Color = Color(1.0, 0.52, 0.16)
 const GOLD: Color = Color(1.0, 0.79, 0.31)
@@ -54,13 +54,13 @@ var _ring_material: StandardMaterial3D
 func _ready() -> void:
 	collision_layer = 8
 	collision_mask = 1 | 4
-	PRESENTATION.add_capsule(self, BODY_RADIUS, 1.72)
+	PRESENTATION.add_capsule(self, BODY_RADIUS, 1.76)
 	var model: Node3D = MODEL.instantiate() as Node3D
 	add_child(model)
 	_animation = model.get_node("AnimationPlayer") as AnimationPlayer
 	PRESENTATION.prepare_animation(_animation)
 	_rim = PRESENTATION.apply_rim(model, Color(1.0, 0.56, 0.20), 0.18)
-	var skeleton: Skeleton3D = model.get_node("Player/Skeleton3D") as Skeleton3D
+	var skeleton: Skeleton3D = model.get_node("LuJin/Skeleton3D") as Skeleton3D
 	var socket: BoneAttachment3D = PRESENTATION.attach_socket(skeleton, "RightHandSocket")
 	var pack: Node3D = WEAPONS.instantiate() as Node3D
 	var sword: MeshInstance3D = pack.get_node("weapon_tactical") as MeshInstance3D
@@ -145,7 +145,7 @@ func receive_boss_attack(damage: float, attacker_pos: Vector3, heavy: bool) -> v
 		_animation.stop(true)
 		_animation.play_section(&"hurt_down", 0.0, 0.30, 0.04, 1.3)
 		_emit_stats()
-	ImpactVfx.spawn_hit_sparks(effects, global_position + Vector3.UP, away, CRIMSON, heavy)
+	ImpactVfx.spawn_hit_sparks(effects, global_position + Vector3.UP * 1.03, away, CRIMSON, heavy)
 	SfxSynth.play_player_hurt()
 
 
@@ -339,7 +339,7 @@ func _spawn_slash(index: int, blazing: bool) -> SlashArcVfx:
 	var arc: SlashArcVfx = SlashArcVfx.new()
 	arc.build(step)
 	effects.add_child(arc)
-	arc.global_position = global_position + Vector3.UP * 0.96
+	arc.global_position = global_position + Vector3.UP * 1.00
 	arc.rotation.y = rotation.y
 	return arc
 
@@ -361,7 +361,7 @@ func _enter_critical() -> void:
 
 func _build_indicators() -> void:
 	_callout = Label3D.new()
-	_callout.position.y = 2.0
+	_callout.position.y = 2.06
 	_callout.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_callout.no_depth_test = true
 	_callout.font_size = 50

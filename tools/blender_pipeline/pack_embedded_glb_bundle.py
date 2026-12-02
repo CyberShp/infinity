@@ -17,6 +17,7 @@ OUT_JS = SIM_DIR / "assets" / "bundles" / "heavy_ink_embedded_assets.js"
 
 GLB_TARGETS = {
     "player_male_48h.glb": SIM_DIR / "assets" / "models" / "player_male_48h.glb",
+    "lujin.glb": SIM_DIR / "assets" / "models" / "lujin.glb",
     "boss_inspector.glb": SIM_DIR / "assets" / "models" / "boss_inspector.glb",
     "weapons_pack.glb": SIM_DIR / "assets" / "models" / "weapons_pack.glb",
     "z01b_metro_kit.glb": SIM_DIR / "assets" / "kits" / "z01b_metro_kit.glb",

@@ -4,6 +4,7 @@
 
 ## Directory Structure
 
+- `tripo/`: Approved Tripo Studio MCP (`tripo_multiview_to_model` + `tripo_rig_model(mixamo)` + `tripo_export_model`) raw cloud-rigged characters (`player/rigged/player_rigged.glb`, `lujin/rigged/lujin_rigged.glb`).
 - `tokenhub/`: Tencent TokenHub (`hy-3d-3.6` + `hy-3d-rigging`) raw sculpted meshes, cloud-rigged characters (`player/rigged/player_rigged.glb`, `inspector/rigged/inspector_rigged.glb`), and generated prop source meshes (`props/*.glb`). The actor build uses procedural props sized to the hand grips.
 - `tokenhub/concepts/<actor>_apose.png`: Optional A-pose image override for `player` or `inspector`. If the override is missing, TokenHub reads `design/art_bible/assets/<actor>_apose.png`.
 - `animations/`: CC0 1.0 Quaternius Universal Animation Library packs (`UAL1_Standard.glb`, `UAL2_Standard.glb`) verified against `tools/blender_pipeline/ual_clip_catalog.json`.
@@ -20,7 +21,10 @@ python3 tools/blender_pipeline/stage_ual_animations.py
 # 2. Generate & cloud-rig characters via Tencent TokenHub (~/.config/hunyuan-tokenhub/credentials.json; requires Godot 4 via PATH, GODOT_BIN, or /Applications/Godot.app for FBX->GLB rig conversion)
 node tools/tokenhub_pipeline/run_tokenhub_actors.mjs run
 
-# 3. Retarget 10 gameplay actions, bake finger curls and palmar sockets, and export production actor GLBs
+# 3a. TokenHub-only rebuild (player + inspector without Tripo staging)
+/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/blender_pipeline/build_rigged_actors.py -- --actor player --actor inspector --source-override player=tokenhub
+
+# 3b. Full dual-source build (Tripo player + lujin + TokenHub inspector -> Godot 2K PBR & 2.5D web GLBs)
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python tools/blender_pipeline/build_rigged_actors.py
 
 # 4. Build Z-01B Modular Subway Kit (.glb + layout JSON)

@@ -105,10 +105,14 @@ static func is_in_radius(origin: Vector3, target: Vector3, radius: float) -> boo
 static func compute_damage(
 		base_damage: float, is_posture_broken: bool, is_parry_counter: bool
 ) -> int:
+	return roundi(maxf(base_damage, 0.0) * _damage_multiplier(is_posture_broken, is_parry_counter))
+
+
+static func _damage_multiplier(is_posture_broken: bool, is_parry_counter: bool) -> float:
 	var multiplier: float = 2.0 if is_posture_broken else 1.0
 	if is_parry_counter:
 		multiplier *= 1.45
-	return roundi(maxf(base_damage, 0.0) * minf(multiplier, 2.2))
+	return minf(multiplier, 2.2)
 
 
 static func step_knockback(vel: Vector3, decay: float, delta: float) -> Vector3:
@@ -117,3 +121,61 @@ static func step_knockback(vel: Vector3, decay: float, delta: float) -> Vector3:
 
 static func angle_lerp_rad(from_rad: float, to_rad: float, weight: float) -> float:
 	return lerp_angle(from_rad, to_rad, clampf(weight, 0.0, 1.0))
+
+
+static func quantize_anim_time(time_sec: float, fps: float = 8.0) -> float:
+	var clamped_time: float = maxf(time_sec, 0.0)
+	if fps <= 0.0:
+		return clamped_time
+	return floorf(clamped_time * fps + 0.00001) / fps
+
+
+static func is_yellow_line_violation(pos: Vector3, safe_half_depth: float = 6.05, body_radius: float = 0.0) -> bool:
+	return absf(pos.z) + maxf(body_radius, 0.0) > safe_half_depth
+
+
+static func compute_rail_suction_velocity(
+		pos: Vector3, target_z: float = 6.35, max_pull: float = 3.2, resist_factor: float = 0.0
+) -> Vector3:
+	if pos.z >= target_z or max_pull <= 0.0:
+		return Vector3.ZERO
+	var resistance_scale: float = clampf(1.0 - resist_factor, 0.0, 1.0)
+	var ramp: float = clampf((target_z - pos.z) / 4.0, 0.25, 1.0)
+	return Vector3.BACK * max_pull * resistance_scale * ramp
+
+
+static func compute_action_noise(
+		base_noise: float, noise_mult: float = 1.0, silenced_buff: bool = false
+) -> float:
+	if silenced_buff:
+		return 0.0
+	return clampf(maxf(base_noise, 0.0) * maxf(noise_mult, 0.0), 0.0, 100.0)
+
+
+static func is_in_silence_blindspot(
+		noise_level: float, horizontal_speed: float, is_crouching: bool, yellow_violation: bool
+) -> bool:
+	return not yellow_violation and noise_level <= 12.0 and (is_crouching or horizontal_speed <= 0.65)
+
+
+static func is_exposed_by_noise(noise: float, speed: float, crouching: bool, yellow_violation: bool) -> bool:
+	return yellow_violation or (
+		noise >= 32.0 and not is_in_silence_blindspot(noise, speed, crouching, yellow_violation))
+
+
+static func compute_rule_damage(
+		base_damage: float, is_posture_broken: bool, is_parry_counter: bool,
+		rule_shell_active: bool, paradox_exposed: bool
+) -> int:
+	if base_damage <= 0.0:
+		return 0
+	var multiplier: float = _damage_multiplier(is_posture_broken, is_parry_counter)
+	if paradox_exposed:
+		multiplier *= 1.35
+	elif rule_shell_active and not is_posture_broken:
+		multiplier *= 0.32
+	return maxi(1, roundi(base_damage * multiplier))
+
+
+static func resolve_module_slot_index(page: int, local_index: int) -> int:
+	return clampi(page, 0, 1) * 5 + clampi(local_index, 0, 4)

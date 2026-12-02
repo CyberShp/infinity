@@ -141,6 +141,78 @@
         "note": "Hit reaction that ends on the ground."
       }
     },
+    "Lu Jin": {
+      "idle": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Sword_Idle",
+        "animation_index": 40,
+        "fit": "direct",
+        "note": "Looping weapon-ready stance."
+      },
+      "sneak_torch": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Crouch_Fwd_Loop",
+        "animation_index": 1,
+        "fit": "approximate",
+        "note": "Crouched forward gait. The downloaded packs have no single torch-carrying crouch-walk clip. Idle_Torch_Loop is a separate stationary clip."
+      },
+      "run": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Jog_Fwd_Loop",
+        "animation_index": 13,
+        "fit": "direct",
+        "note": "Forward running gait at a jog pace."
+      },
+      "dash": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Dash",
+        "animation_index": 29,
+        "fit": "direct",
+        "note": "In-place sword dash. World travel is supplied by the game."
+      },
+      "interact_crouch": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Fixing_Kneeling",
+        "animation_index": 6,
+        "fit": "approximate",
+        "note": "Low interaction performed while kneeling, with a stand-to-kneel-to-stand sequence."
+      },
+      "slash_combo": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Regular_Combo",
+        "animation_index": 36,
+        "fit": "direct",
+        "note": "Full regular sword combo."
+      },
+      "ranged_fire": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Pistol_Shoot",
+        "animation_index": 23,
+        "fit": "direct",
+        "note": "Pistol firing motion."
+      },
+      "occult_cast": {
+        "file": "UAL1_Standard.glb",
+        "clip_name": "Spell_Simple_Shoot",
+        "animation_index": 35,
+        "fit": "direct",
+        "note": "One-handed spell release."
+      },
+      "parry": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Sword_Block",
+        "animation_index": 28,
+        "fit": "approximate",
+        "note": "Sword block and recovery. The downloaded packs have no dedicated parry clip."
+      },
+      "hurt_down": {
+        "file": "UAL2_Standard.glb",
+        "clip_name": "Hit_Knockback",
+        "animation_index": 7,
+        "fit": "direct",
+        "note": "Hit reaction that ends on the ground."
+      }
+    },
     "Boss Inspector": {
       "idle": {
         "file": "UAL1_Standard.glb",

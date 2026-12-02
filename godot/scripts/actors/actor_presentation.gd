@@ -9,7 +9,7 @@ static func prepare_animation(player: AnimationPlayer) -> void:
 		var local: AnimationLibrary = AnimationLibrary.new()
 		for clip_name: StringName in source.get_animation_list():
 			var clip: Animation = source.get_animation(clip_name)
-			if clip_name == &"idle" or clip_name == &"run":
+			if clip_name in [&"idle", &"run", &"sneak_torch"]:
 				clip = clip.duplicate() as Animation
 				clip.loop_mode = Animation.LOOP_LINEAR
 			local.add_animation(clip_name, clip)

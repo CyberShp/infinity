@@ -46,7 +46,12 @@ static func _link_exclusive(
 ) -> Error:
 	if OS.has_feature("macos") or OS.has_feature("linuxbsd"):
 		var output: Array = []
-		var exit_code: int = OS.execute("/bin/ln", PackedStringArray(["--", tmp_path, target]), output, true)
+		var exit_code: int = OS.execute(
+			"python3",
+			PackedStringArray(["-B", "-c", "import os,sys; os.link(sys.argv[1], sys.argv[2])", tmp_path, target]),
+			output,
+			true
+		)
 		if exit_code == 0:
 			return OK
 		return ERR_ALREADY_EXISTS if _entry_exists(dir_path, file_name) else ERR_CANT_CREATE

@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 import math
 from pathlib import Path
+import shlex
 import struct
 from threading import Barrier, Lock
 import unittest
@@ -13,12 +14,16 @@ from unittest.mock import Mock, patch
 
 from build_rigged_actors import CYBER_PARTS, SHEARS_BLADE_HALF_SPACING, SHEARS_BLADE_PROFILE, box_corners
 from retarget_math import (AnimationLibrary, BLENDER_TO_GLTF, BONE_MAP, BOSS_FINGER_CURL_ANGLES,
-                           FINGER_CURL_ANGLES, FPS, HAND_SIDES, LIMBS, add, axis_rotation, boss_left_hand_rotation,
-                           conjugate, cross, dot, finger_curl_axis, finger_weights, float_accessor,
+                           EXTRA_BONE_PARENTS, FINGER_CURL_ANGLES, FINGER_PARENTS, FPS, GLTF_TO_BLENDER,
+                           HAND_SIDES, LIMBS, MIXAMO_FINGER_COLLAPSE, add, axis_rotation, boss_left_hand_rotation,
+                           canonicalize_bone_name,
+                           conjugate, cross, dot, filter_stray_arm_weights, finger_curl_axis, finger_weights, float_accessor,
                            forearm_alignment, grip_amount, hand_alignment, hand_socket_head, lantern_plumb_axes,
-                           occult_idle_socket_axes, occult_mesh_axes, qmul, read_glb, reflect_x,
-                           retarget_rotation, rotate, scale, select_clips, shears_mount_axes,
-                           shortest_arc, socket_axes, source_hand_frame, sub, target_hand_frame,
+                           material_pbr_factor, measured_target_hand_frame,
+                           occult_idle_socket_axes, occult_mesh_axes, point_segment_distance, qmul, read_glb, reflect_x,
+                           resolve_actor_inputs, resolve_build_plan, retarget_rotation, rotate, scale, select_clips, shears_mount_axes,
+                           shortest_arc, should_strip_emission, should_strip_normal, snap_facing_yaw_radians,
+                           socket_axes, source_hand_frame, sub, target_hand_frame,
                            thumb_side, unit, weapon_mesh_axes, weapon_mesh_offset)
 import stage_ual_animations
 
@@ -26,19 +31,12 @@ import stage_ual_animations
 ROOT = Path(__file__).resolve().parents[2]
 ANIMATIONS = ROOT / "assets_inbox" / "animations"
 TOKENHUB = ROOT / "assets_inbox" / "tokenhub"
+TRIPO = ROOT / "assets_inbox" / "tripo"
 WORLD_AXES = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 
 
 def transform_axis(axes, vector):
     return tuple(dot(row, vector) for row in zip(*axes))
-
-
-def point_segment_distance(point, start, end):
-    segment = sub(end, start)
-    offset = sub(point, start)
-    t = min(1.0, max(0.0, dot(offset, segment) / dot(segment, segment)))
-    orthogonal = sub(offset, scale(segment, t))
-    return math.sqrt(dot(orthogonal, orthogonal))
 
 
 def shears_blade_sections():
@@ -148,6 +146,200 @@ class AnimationStagingTest(unittest.TestCase):
             self.assertEqual(path.parent, out)
             self.assertRegex(path.name, r"^\.motion\.glb\.\d+\.[0-9a-f]{32}\.part$")
         self.assertEqual(files, {destination: data})
+
+
+class MixamoCompilerMathTest(unittest.TestCase):
+    arm_segments = {
+        "RightHand": (((-0.30, 0, 0), (-0.46, 0, 0)), ((-0.30, 0, 0), (-0.36, 0.08, 0))),
+        "RightForeArm": (((-0.10, 0, 0), (-0.30, 0, 0)),),
+        "LeftHand": (((0.30, 0, 0), (0.46, 0, 0)), ((0.30, 0, 0), (0.36, 0.08, 0))),
+        "LeftForeArm": (((0.10, 0, 0), (0.30, 0, 0)),),
+    }
+
+    def test_point_segment_distance_clamps_to_segment_endpoints(self):
+        start, end = (0, 0, 0), (1, 0, 0)
+        self.assertAlmostEqual(point_segment_distance((0.75, 0.35, 0), start, end), 0.35)
+        self.assertAlmostEqual(point_segment_distance((-1, 0, 0), start, end), 1.0)
+        self.assertAlmostEqual(point_segment_distance((3, 0, 0), start, end), 2.0)
+        self.assertAlmostEqual(point_segment_distance((0, 3, 4), start, start), 5.0)
+
+    def test_stray_coat_weights_are_removed_and_survivors_normalized(self):
+        for side, sign in (("Right", -1), ("Left", 1)):
+            with self.subTest(side=side):
+                weights = {side + "Hand": 0.3, side + "Fingers2": 0.1, side + "ForeArm": 0.1,
+                           side + "UpLeg": 0.375, "Hips": 0.125}
+                self.assertEqual(filter_stray_arm_weights((sign * 0.36, 0, -0.35), weights,
+                                                         self.arm_segments, "Spine"),
+                                 {side + "UpLeg": 0.75, "Hips": 0.25})
+
+    def test_stray_arm_only_weights_fall_back_to_one_bone(self):
+        weights = [("RightHandPinky3", 0.8), ("RightForeArm", 0.2), ("Hips", 0.0)]
+        self.assertEqual(filter_stray_arm_weights((-0.36, 0, -0.35), weights, self.arm_segments, "RightUpLeg"),
+                         {"RightUpLeg": 1.0})
+
+    def test_finger_and_thumb_weights_use_their_own_hand_segments(self):
+        finger = (-0.36, 0, 0.03)
+        weights = [("RightFingers1", 0.25), ("RightFingers2", 0.75)]
+        self.assertEqual(filter_stray_arm_weights(finger, weights, self.arm_segments, "Hips"), dict(weights))
+        self.assertEqual(filter_stray_arm_weights(finger, {"RightFingers2": 0.5, "LeftFingers2": 0.5},
+                                                 self.arm_segments, "Hips"), {"RightFingers2": 1.0})
+        self.assertEqual(filter_stray_arm_weights((-0.36, 0.08, 0.03), [("RightThumb2", 1.0)],
+                                                 self.arm_segments, "Hips", max_hand_dist=0.04),
+                         {"RightThumb2": 1.0})
+
+    def test_forearm_distance_has_its_own_threshold(self):
+        point = (-0.16, 0, 0.06)
+        weights = {"RightForeArm": 0.5, "RightHand": 0.5}
+        self.assertEqual(filter_stray_arm_weights(point, weights, self.arm_segments, "Hips"),
+                         {"RightForeArm": 1.0})
+        self.assertEqual(filter_stray_arm_weights(point, weights, self.arm_segments, "Hips",
+                                                 max_hand_dist=0.16, max_forearm_dist=0.05),
+                         {"RightHand": 1.0})
+
+    def test_canonicalize_bone_names(self):
+        for prefix in ("", "mixamorig:", "mixamorig1:", "mixamorig_", "Armature_", "Armature_mixamorig:"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(canonicalize_bone_name(prefix + "LeftHandIndex1"), "LeftHandIndex1")
+        self.assertEqual(canonicalize_bone_name("Other_mixamorig:Hips"), "Other_mixamorig:Hips")
+        self.assertEqual(canonicalize_bone_name("root"), "root")
+
+    def test_finger_collapse_and_extra_parent_contracts(self):
+        self.assertEqual(len(MIXAMO_FINGER_COLLAPSE), 40)
+        self.assertEqual(set(MIXAMO_FINGER_COLLAPSE.values()), set(FINGER_PARENTS))
+        for side, _ in HAND_SIDES:
+            for digit in ("Thumb", "Index", "Middle", "Ring", "Pinky"):
+                for segment in range(1, 5):
+                    with self.subTest(side=side, digit=digit, segment=segment):
+                        target = "Thumb" if digit == "Thumb" else "Fingers"
+                        self.assertEqual(MIXAMO_FINGER_COLLAPSE[f"{side}Hand{digit}{segment}"],
+                                         f"{side}{target}{1 if segment == 1 else 2}")
+        self.assertEqual(EXTRA_BONE_PARENTS, {
+            "HeadTop_End": "Head", "LeftEye": "Head", "RightEye": "Head", "Jaw": "Head",
+            "LeftToe_End": "LeftToeBase", "RightToe_End": "RightToeBase",
+        })
+        self.assertLessEqual(set(EXTRA_BONE_PARENTS.values()), BONE_MAP.keys())
+
+    def test_snapped_facing_preserves_cardinal_alignment(self):
+        for forward, expected in (
+            ((0.84, 0.05), -math.pi / 2), ((0.84, -0.05), -math.pi / 2),
+            ((0, 1), math.pi), ((0, -1), 0), ((-1, 0), math.pi / 2),
+            ((-0.02, -1), 0), ((0.02, 1), math.pi),
+        ):
+            with self.subTest(forward=forward):
+                self.assertEqual(snap_facing_yaw_radians(forward), expected)
+        with self.assertRaises(ValueError):
+            snap_facing_yaw_radians((0, 0))
+
+    def test_readme_tokenhub_rebuild_command_passes_preflight_without_tripo(self):
+        readme = (ROOT / "assets_inbox" / "README.md").read_text(encoding="utf-8")
+        rebuild_lines = [
+            line.strip() for line in readme.splitlines()
+            if "build_rigged_actors.py" in line and "--source-override" in line
+        ]
+        self.assertEqual(len(rebuild_lines), 1)
+        tokens = shlex.split(rebuild_lines[0])
+        argv = tokens[tokens.index("--") + 1:]
+        source_roots = {"tripo": Path("/virtual/tripo"), "tokenhub": Path("/virtual/tokenhub")}
+        tokenhub_only = {
+            Path("/virtual/tokenhub/player/rigged/player_rigged.glb"),
+            Path("/virtual/tokenhub/inspector/rigged/inspector_rigged.glb"),
+        }
+        resolved, build_weapons = resolve_build_plan(argv, source_roots, exists=tokenhub_only.__contains__)
+        self.assertFalse(build_weapons)
+        self.assertEqual([(spec.slug, src, path) for spec, src, path in resolved], [
+            ("player", "tokenhub", Path("/virtual/tokenhub/player/rigged/player_rigged.glb")),
+            ("inspector", "tokenhub", Path("/virtual/tokenhub/inspector/rigged/inspector_rigged.glb")),
+        ])
+        with self.assertRaises(FileNotFoundError):
+            resolve_actor_inputs([], source_roots, exists=tokenhub_only.__contains__)
+
+    def test_actor_filter_skips_weapons_pack_unless_explicitly_requested(self):
+        source_roots = {"tripo": Path("/virtual/tripo"), "tokenhub": Path("/virtual/tokenhub")}
+        all_actors = {
+            Path("/virtual/tripo/player/rigged/player_rigged.glb"),
+            Path("/virtual/tripo/lujin/rigged/lujin_rigged.glb"),
+            Path("/virtual/tokenhub/inspector/rigged/inspector_rigged.glb"),
+        }
+        actors, build_weapons = resolve_build_plan(["--actor", "player"], source_roots, exists=all_actors.__contains__)
+        self.assertFalse(build_weapons)
+        self.assertEqual([spec.filename for spec, _, _ in actors], ["player_male_48h.glb"])
+        _, explicit_weapons = resolve_build_plan(["--actor", "player", "--weapons"], source_roots,
+                                                 exists=all_actors.__contains__)
+        self.assertTrue(explicit_weapons)
+        full_actors, full_weapons = resolve_build_plan([], source_roots, exists=all_actors.__contains__)
+        self.assertTrue(full_weapons)
+        self.assertEqual([spec.filename for spec, _, _ in full_actors],
+                         ["player_male_48h.glb", "lujin.glb", "boss_inspector.glb"])
+
+    def test_t_pose_frames_match_source_handedness(self):
+        for side, suffix in HAND_SIDES:
+            x = -1 if side == "Right" else 1
+            frame = measured_target_hand_frame((0, 0, 0), (x, 0, 0), (x, -0.2, 0),
+                                               (x, 0.2, 0), suffix, (0.4 * x, -0.3, 0))
+            self.assertEqual(frame, ((x, 0, 0), (0, -1, 0), (0, 0, -1)))
+        with self.assertRaises(ValueError):
+            measured_target_hand_frame((0, 0, 0), (0, 0, 0), (1, 0, 0), (-1, 0, 0), "l")
+        with self.assertRaises(ValueError):
+            measured_target_hand_frame((0, 0, 0), (1, 0, 0), (2, 0, 0), (1, 0, 0), "l")
+
+    def test_real_tripo_hand_landmarks_after_facing_rotation(self):
+        sources = [TRIPO / actor / "rigged" / f"{actor}_rigged.glb" for actor in ("player", "lujin")]
+        ual_path = ANIMATIONS / "UAL1_Standard.glb"
+        for path in (*sources, ual_path):
+            if not path.is_file():
+                self.skipTest(f"Stage the rigged input or UAL animation pack: {path}")
+        catalog = json.loads((Path(__file__).resolve().parent / "ual_clip_catalog.json").read_text())
+        names = [node["name"] for node in catalog["shared_rig"]["nodes"] if node["joint_index"] is not None]
+        ual = AnimationLibrary(ual_path, names)
+        for path in sources:
+            actor = path.parent.parent.name
+            document = read_glb(path)
+            heads = {}
+
+            def visit(index, position, rotation):
+                node = document["nodes"][index]
+                position = add(position, rotate(rotation, node.get("translation", (0, 0, 0))))
+                rotation = unit(qmul(rotation, node.get("rotation", (0, 0, 0, 1))))
+                heads[canonicalize_bone_name(node["name"])] = rotate(GLTF_TO_BLENDER, position)
+                for child in node.get("children", ()):
+                    visit(child, position, rotation)
+
+            for root in document["scenes"][document.get("scene", 0)]["nodes"]:
+                visit(root, (0, 0, 0), (0, 0, 0, 1))
+            toe = add(*(sub(heads[side + "ToeBase"], heads[side + "Foot"]) for side, _ in HAND_SIDES))
+            yaw = snap_facing_yaw_radians(toe[:2])
+            self.assertEqual(yaw, -math.pi / 2)
+            facing = axis_rotation((0, 0, 1), yaw)
+            for side, suffix in HAND_SIDES:
+                with self.subTest(actor=actor, side=side):
+                    hand = side + "Hand"
+                    wrist, middle, index, pinky, thumb = (
+                        rotate(facing, heads[hand + digit]) for digit in ("", "Middle1", "Index1", "Pinky1", "Thumb1")
+                    )
+                    frame = measured_target_hand_frame(wrist, middle, index, pinky, suffix, thumb)
+                    forward, across, palm = frame
+                    self.assertGreater(forward[0] if side == "Left" else -forward[0], 0.4)
+                    self.assertLess(across[1], -0.9)
+                    self.assertLess(palm[2], -0.4)
+                    for i, axis in enumerate(frame):
+                        for j, other in enumerate(frame):
+                            self.assertAlmostEqual(dot(axis, other), float(i == j))
+                    source = source_hand_frame(ual.rest, suffix)
+                    alignment, _ = hand_alignment(frame, source)
+                    for target, expected in zip(frame, source):
+                        self.assertAlmostEqual(dot(rotate(alignment, target), expected), 1.0)
+
+    def test_pbr_material_preservation(self):
+        for fallback in (0.12, 0.68):
+            self.assertEqual(material_pbr_factor(linked=False, fallback=fallback), fallback)
+            self.assertEqual(material_pbr_factor(linked=True, fallback=fallback), 1.0)
+        self.assertTrue(should_strip_normal(linked=False, strength=1.0))
+        self.assertTrue(should_strip_normal(linked=True, strength=0.0))
+        self.assertFalse(should_strip_normal(linked=True, strength=0.35))
+        self.assertTrue(should_strip_emission((1, 0, 0), 0.0, textured=True))
+        self.assertTrue(should_strip_emission((0.35, 0.34, 0.35), 1.0, textured=False))
+        self.assertFalse(should_strip_emission((0.5, 0.5, 0.5), 1.0, textured=True))
+        self.assertFalse(should_strip_emission((0.2, 0.8, 0.1), 3.0, textured=False))
 
 
 class RetargetMathTest(unittest.TestCase):
@@ -545,6 +737,20 @@ class RetargetMathTest(unittest.TestCase):
                         count += 1
                     self.assertEqual(count, clip.last_frame + 1)
                     self.assertTrue(moved)
+
+    def test_lu_jin_uses_the_player_clip_indices_and_timing(self):
+        mappings = self.catalog["action_mappings"]
+        self.assertEqual(mappings["Lu Jin"], mappings["Player"])
+        ally = select_clips(self.catalog, "Lu Jin", self.libraries)
+        self.assertEqual(len(ally), 10)
+        self.assertEqual(list(ally), list(self.player_clips))
+        for name, clip in ally.items():
+            with self.subTest(clip=name):
+                player = self.player_clips[name]
+                self.assertIs(clip.library, player.library)
+                self.assertEqual((clip.source_name, clip.start, clip.end, clip.last_frame, clip.mirror_x),
+                                 (player.source_name, player.start, player.end, player.last_frame, False))
+        self.assertGreaterEqual(ally["slash_combo"].last_frame / FPS, 2.8)
 
 
 if __name__ == "__main__":

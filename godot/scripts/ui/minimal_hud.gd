@@ -1,6 +1,10 @@
 class_name MinimalHud
 extends CanvasLayer
 
+const IMPACT_SHADER: Shader = preload("res://shaders/impact_invert.gdshader")
+const IMPACT_PHASE_USEC: int = 33_000
+
+const CATALOG: GDScript = preload("res://scripts/combat/loadout_catalog.gd")
 const PALE: Color = Color(0.85, 0.90, 0.94)
 const CYAN: Color = Color(0.30, 0.81, 0.94)
 const CRIMSON: Color = Color(0.79, 0.13, 0.22)
@@ -9,6 +13,29 @@ const ALLY_PORTRAIT: Texture2D = preload("res://assets/portraits/lujin.webp")
 
 var ally: AllyLuJinAI
 var arena: TrainingHallBuilder
+var player: PlayerController
+var loadout: CATALOG.LoadoutState
+
+var _player_panel: Panel
+var _module_panel: Panel
+var _ticket: Label
+var _noise_status: Label
+var _module_header: Label
+var _offpage: Label
+var _skill_names: Array[Label] = []
+var _skill_keys: Array[Label] = []
+var _skill_status: Array[Label] = []
+var _gear: Label
+var _items: Array[Label] = []
+var _rule_badge: Label
+var _broadcast: Panel
+var _broadcast_title: Label
+var _broadcast_subtitle: Label
+var _broadcast_detail: String = ""
+var _impact: ColorRect
+var _impact_material: ShaderMaterial
+var _impact_phase: int = -1
+var _impact_phase_started: int = 0
 
 var _root: Control
 var _hp_fill: ColorRect
@@ -23,7 +50,6 @@ var _ally_fill: ColorRect
 var _ally_status: Label
 var _ally_status_panel: Panel
 var _rescue_arrow: Label
-var _seal_label: Label
 var _fps: Label
 var _hints: Panel
 var _result: Panel
@@ -45,7 +71,6 @@ var _ally_critical: bool = false
 var _ally_state: StringName
 var _ally_raging: bool = false
 var _bleedout_ratio: float = 0.0
-var _seal_tenths: int = -1
 
 
 func _ready() -> void:
@@ -56,10 +81,21 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_edge_flash()
 	_build_player_stats()
-	_build_ally_stats()
+	_build_ally_stats(_player_panel)
 	_build_boss_stats()
+	_build_modules()
 	_build_controls()
 	_build_result()
+	_impact = ColorRect.new()
+	_impact.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_impact_material = ShaderMaterial.new()
+	_impact_material.shader = IMPACT_SHADER
+	_impact.material = _impact_material
+	_root.add_child(_impact)
+	_root.move_child(_impact, 0)
+	_impact.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_impact.hide()
+	RenderingServer.frame_pre_draw.connect(_advance_impact_frame)
 	HitstopManager.screen_flash_requested.connect(_flash_edges)
 
 
@@ -67,8 +103,12 @@ func toggle_hints() -> void:
 	_hints.visible = not _hints.visible
 
 
-func prepare_capture() -> void:
+func prepare_capture(impact_only: bool = false) -> void:
 	_fps.hide()
+	if impact_only:
+		for child: Control in _root.get_children():
+			if child != _impact:
+				child.hide()
 
 
 func update_player(hp: float, max_hp: float, stamina: float, max_stamina: float, streak: int) -> void:
@@ -121,21 +161,67 @@ func update_ally(hp: float, max_hp: float, state_name: StringName, bleedout_rati
 		_ally_status.add_theme_color_override(&"font_color", Color(0.59, 0.63, 0.68))
 
 
-func update_seal_cooldown(remaining: float, _max_cd: float) -> void:
-	var tenths: int = ceili(remaining * 10.0)
-	if _seal_tenths == tenths:
+func update_noise(noise: float, silent: bool, crouching: bool) -> void:
+	var stance: String = " · 潜行" if crouching else ""
+	_noise_status.text = "声纹 %s %02d%s" % ["静默" if silent else "暴露", roundi(noise), stance]
+	_noise_status.add_theme_color_override(&"font_color", CYAN if silent else GOLD)
+
+
+func set_rule_state(phase: int, shell_active: bool, paradox_exposed: bool) -> void:
+	var badge: String = "悖论暴露" if paradox_exposed else ("规则护壳" if shell_active else "试炼体")
+	_rule_badge.text = "%d 阶 · %s" % [phase, badge]
+	_rule_badge.add_theme_color_override(&"font_color", CYAN if paradox_exposed else GOLD)
+
+
+func set_mimic_broadcast(active: bool, title: String, subtitle: String) -> void:
+	_broadcast.visible = active
+	_broadcast_title.text = title
+	_broadcast_detail = subtitle
+
+
+func trigger_impact_frame() -> void:
+	if DisplayServer.get_name() == "headless":
 		return
-	_seal_tenths = tenths
-	if tenths > 0:
-		_seal_label.text = "[E] 断锋剑印  %.1fs" % (float(tenths) / 10.0)
-		_seal_label.add_theme_color_override(&"font_color", PALE)
+	hold_impact_for_capture(0)
+	_impact_phase = 0
+	_impact_phase_started = 0
+
+
+func hold_impact_for_capture(phase: int) -> void:
+	_impact_phase = -1
+	_set_impact_phase(phase)
+	_impact.show()
+
+
+func _advance_impact_frame() -> void:
+	if _impact_phase < 0:
+		return
+	var now: int = Time.get_ticks_usec()
+	if _impact_phase_started == 0:
+		_impact_phase_started = now
+		return
+	if now - _impact_phase_started < IMPACT_PHASE_USEC:
+		return
+	# Change phases at the render boundary so a slow frame cannot skip either image.
+	if _impact_phase == 0:
+		_impact_phase = 1
+		_impact_phase_started = now
+		_set_impact_phase(1)
 	else:
-		_seal_label.text = "[E] 断锋剑印"
-		_seal_label.add_theme_color_override(&"font_color", CYAN)
+		_impact_phase = -1
+		_impact.hide()
+
+
+func _set_impact_phase(phase: int) -> void:
+	_impact_material.set_shader_parameter(&"u_phase", phase)
+	_impact_material.set_shader_parameter(&"u_strength", 1.0)
 
 
 func reset_duel() -> void:
 	_result.hide()
+	set_mimic_broadcast(false, "", "")
+	_impact_phase = -1
+	_impact.hide()
 	_hp_tail = 1.0
 	_boss_tail = 1.0
 	_hp_delay = 0.0
@@ -170,28 +256,49 @@ func _process(delta: float) -> void:
 	_update_rescue_arrow()
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera != null and is_instance_valid(arena):
-		var sign_clearance: Rect2 = _boss_panel.get_global_rect().grow(6.0) if visible else Rect2()
-		arena.keep_signs_clear_of_hud(camera, sign_clearance)
+		var rects: Array[Rect2] = []
+		if visible:
+			rects.assign([
+				_player_panel.get_global_rect().grow(6.0),
+				_boss_panel.get_global_rect().grow(6.0),
+				_module_panel.get_global_rect().grow(6.0),
+			])
+			if _broadcast.visible:
+				rects.append(_broadcast.get_global_rect().grow(6.0))
+			if _hints.visible:
+				rects.append(_hints.get_global_rect().grow(6.0))
+		arena.keep_signs_clear_of_hud_rects(camera, rects)
+	_update_modules()
+	if _broadcast.visible:
+		var gear: Dictionary = CATALOG.OFFHAND_GEARS[loadout.offhand_gear_id]
+		_broadcast_subtitle.text = _broadcast_detail if bool(gear["reveals_broadcast"]) else "43.2Hz · 信号干扰"
+		var tick: float = floorf(float(Time.get_ticks_msec()) / 52.0)
+		_broadcast_title.position.x = 7.0 + (3.0 * sin(tick * 9.1) if fposmod(tick, 11.0) < 2.0 else 0.0)
 	_posture_fill.color = GOLD.lerp(Color(1.0, 0.93, 0.73), 0.55 + 0.45 * sin(_posture_phase)) if _posture_broken else GOLD
 	_fps_delay -= delta
 	if _fps_delay <= 0.0:
 		var fps: int = int(Engine.get_frames_per_second())
-		_fps.text = "[R] 重开    %d FPS" % fps if fps >= 10 else "[R] 重开"
+		_fps.text = "%d FPS  ·  [H] 操作" % fps if fps >= 10 else "[H] 操作"
 		_fps_delay = 0.25
 
 
 func _build_player_stats() -> void:
-	var panel: Panel = _panel(_root, Vector2.ZERO, Rect2(30, 29, 210, 42), 0.86)
-	var hp_track: ColorRect = _rect(panel, Color(0.24, 0.29, 0.33), Vector2.ZERO, Rect2(10, 10, 190, 10))
+	_player_panel = _panel(_root, Vector2.ZERO, Rect2(26, 24, 236, 134), 0.88)
+	_label(_player_panel, "生 命", 12, PALE, Vector2.ZERO, Rect2(9, 5, 37, 17), HORIZONTAL_ALIGNMENT_LEFT)
+	var hp_track: ColorRect = _rect(_player_panel, Color(0.24, 0.29, 0.33), Vector2.ZERO, Rect2(48, 10, 176, 9))
 	_hp_trail = _bar(hp_track, Color(0.91, 0.95, 1.0))
 	_hp_fill = _bar(hp_track, Color(0.80, 0.20, 0.29))
-	var stamina_track: ColorRect = _rect(panel, Color(0.12, 0.20, 0.25), Vector2.ZERO, Rect2(10, 27, 190, 4))
+	_label(_player_panel, "体 力", 12, PALE, Vector2.ZERO, Rect2(9, 24, 37, 17), HORIZONTAL_ALIGNMENT_LEFT)
+	var stamina_track: ColorRect = _rect(_player_panel, Color(0.12, 0.20, 0.25), Vector2.ZERO, Rect2(48, 31, 176, 5))
 	_stamina_fill = _bar(stamina_track, CYAN)
-	_streak = _label(_root, "", 15, GOLD, Vector2.ZERO, Rect2(32, 122, 210, 21), HORIZONTAL_ALIGNMENT_LEFT)
+	_ticket = _label(_player_panel, "车票 ○○○", 13, GOLD, Vector2.ZERO, Rect2(9, 44, 90, 19), HORIZONTAL_ALIGNMENT_LEFT)
+	_noise_status = _label(_player_panel, "", 12, CYAN, Vector2.ZERO, Rect2(102, 44, 125, 19), HORIZONTAL_ALIGNMENT_LEFT)
+	_streak = _label(_player_panel, "", 12, GOLD, Vector2.ZERO, Rect2(9, 109, 210, 17), HORIZONTAL_ALIGNMENT_LEFT)
 	_streak.hide()
 
-func _build_ally_stats() -> void:
-	var panel: Panel = _panel(_root, Vector2.ZERO, Rect2(30, 77, 210, 39), 0.84)
+
+func _build_ally_stats(parent: Panel) -> void:
+	var panel: Panel = _panel(parent, Vector2.ZERO, Rect2(8, 66, 220, 39), 0.84)
 	var portrait: TextureRect = TextureRect.new()
 	portrait.texture = ALLY_PORTRAIT
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -227,6 +334,8 @@ func _update_rescue_arrow() -> void:
 	_rescue_arrow.visible = behind or edge_scale >= 1.0
 	if _rescue_arrow.visible:
 		_rescue_arrow.position = center + direction / maxf(edge_scale, 0.001) - _rescue_arrow.pivot_offset
+		if _rescue_arrow.position.x > 256.0:
+			_rescue_arrow.position.y = minf(_rescue_arrow.position.y, 585.0)
 		_rescue_arrow.rotation = direction.angle()
 		_rescue_arrow.modulate.a = 0.62 + 0.28 * sin(_posture_phase * 1.1)
 
@@ -234,7 +343,9 @@ func _update_rescue_arrow() -> void:
 func _build_boss_stats() -> void:
 	var panel: Panel = _panel(_root, Vector2(0.5, 0), Rect2(-231, 24, 462, 57), 0.76)
 	_boss_panel = panel
-	_label(panel, "零号检票员 · 试炼体", 16, PALE, Vector2.ZERO, Rect2(0, 3, 462, 21))
+	_label(panel, "零号检票员", 16, PALE, Vector2.ZERO, Rect2(16, 3, 140, 21), HORIZONTAL_ALIGNMENT_LEFT)
+	_rule_badge = _label(panel, "", 13, GOLD, Vector2.ZERO, Rect2(238, 4, 208, 20), HORIZONTAL_ALIGNMENT_RIGHT)
+	set_rule_state(1, false, false)
 	var health: ColorRect = _rect(panel, Color(0.22, 0.12, 0.17), Vector2.ZERO, Rect2(16, 31, 430, 9))
 	_boss_trail = _bar(health, Color(1.0, 0.64, 0.66))
 	_boss_fill = _bar(health, CRIMSON)
@@ -243,14 +354,84 @@ func _build_boss_stats() -> void:
 	_fill(_posture_fill, 0.0)
 
 
+	_broadcast = _panel(_root, Vector2(0.5, 0), Rect2(-290, 89, 580, 57), 0.94)
+	_broadcast_title = _label(_broadcast, "", 16, Color(0.49, 1.0, 0.74),
+		Vector2.ZERO, Rect2(7, 4, 566, 25))
+	_broadcast_subtitle = _label(_broadcast, "", 13, PALE, Vector2.ZERO, Rect2(7, 30, 566, 19))
+	_broadcast.hide()
+
+
+func _build_modules() -> void:
+	_module_panel = _panel(_root, Vector2(0, 1), Rect2(20, -186, 238, 168), 0.90)
+	_module_header = _label(_module_panel, "", 13, PALE, Vector2.ZERO, Rect2(7, 4, 224, 20))
+	_offpage = _label(_module_panel, "", 12, CYAN, Vector2.ZERO, Rect2(8, 24, 222, 16), HORIZONTAL_ALIGNMENT_LEFT)
+	for index: int in range(5):
+		var card: Panel = _panel(_module_panel, Vector2.ZERO, Rect2(8 + index * 45, 44, 42, 55), 0.98)
+		_skill_keys.append(_label(card, "", 12, PALE, Vector2.ZERO, Rect2(0, 2, 42, 15)))
+		_skill_names.append(_label(card, "", 14, CYAN, Vector2.ZERO, Rect2(0, 17, 42, 19)))
+		_skill_status.append(_label(card, "", 11, PALE, Vector2.ZERO, Rect2(0, 36, 42, 15)))
+	var gear_panel: Panel = _panel(_module_panel, Vector2.ZERO, Rect2(8, 103, 222, 22), 0.94)
+	_gear = _label(gear_panel, "", 13, GOLD, Vector2.ZERO, Rect2(6, 1, 210, 20), HORIZONTAL_ALIGNMENT_LEFT)
+	for index: int in range(4):
+		var pill: Panel = _panel(_module_panel, Vector2.ZERO, Rect2(8 + index * 56, 129, 54, 31), 0.94)
+		_items.append(_label(pill, "", 11, PALE, Vector2.ZERO, Rect2(0, 0, 54, 31)))
+	_update_modules()
+
+
+func _update_modules() -> void:
+	var page: int = loadout.active_page
+	var punches: int = loadout.ticket_punches
+	_ticket.text = "车票 " + "●".repeat(punches) + "○".repeat(3 - punches)
+	_ticket.modulate = Color(1.0, 0.50, 0.46) if punches >= 2 else Color.WHITE
+	_module_header.text = "%s [Tab] [M整备 %d/10]" % [
+		"【剑枢 1-5】" if page == 0 else "【阵枢 6-10】", loadout.count_equipped_skills(),
+	]
+	var pips: String = "阵枢 " if page == 0 else "剑枢 "
+	for index: int in range(5):
+		var slot: int = CombatMath.resolve_module_slot_index(page, index)
+		var other: int = CombatMath.resolve_module_slot_index(1 - page, index)
+		var skill_id: StringName = loadout.module_slots[slot]
+		var key: String = str(slot + 1) if slot < 9 else "0"
+		_skill_keys[index].text = key
+		_skill_names[index].text = "—" if skill_id == &"" else String(CATALOG.SKILLS[skill_id]["short"])
+		var sealed: bool = loadout.slot_sealed_timers[slot] > 0.0
+		var cooldown: float = loadout.slot_cooldowns[slot]
+		var recall: bool = skill_id == &"star_blink" and is_instance_valid(player) and player.has_blink_recall()
+		_skill_status[index].text = "封" if sealed else (
+			"召回" if recall else ("%.1fs" % cooldown if cooldown > 0.0 else ""))
+		_skill_status[index].add_theme_color_override(&"font_color", Color(1.0, 0.41, 0.39) if sealed else PALE)
+		if loadout.module_slots[other] == &"":
+			pips += "○ "
+		elif loadout.slot_sealed_timers[other] > 0.0:
+			pips += "× "
+		else:
+			pips += "● " if loadout.slot_cooldowns[other] <= 0.0 else "◐ "
+	_offpage.text = pips
+	var gear: Dictionary = CATALOG.OFFHAND_GEARS[loadout.offhand_gear_id]
+	_gear.text = "[F] %s   %s" % [
+		gear["name"], "%.1fs" % loadout.gear_cooldown if loadout.gear_cooldown > 0.0 else "就绪"]
+	for index: int in range(loadout.belt_items.size()):
+		var item: Dictionary = CATALOG.ITEMS[loadout.belt_items[index]]
+		var selected: bool = index == loadout.selected_item_slot
+		_items[index].text = "%s%s
+%s ×%d" % [
+			item["key_label"], " [Q]" if selected else "", item["short"], loadout.item_charges[index]]
+		var tint: Color = item["color"] if selected else PALE
+		_items[index].add_theme_color_override(&"font_color", tint)
+		_items[index].modulate.a = 1.0 if loadout.item_charges[index] > 0 else 0.48
+
+
 func _build_controls() -> void:
-	_fps = _label(_root, "[R] 重开", 14, Color(0.82, 0.87, 0.91, 0.82),
+	_fps = _label(_root, "[H] 操作", 14, Color(0.82, 0.87, 0.91, 0.82),
 		Vector2(1, 0), Rect2(-220, 26, 192, 22), HORIZONTAL_ALIGNMENT_RIGHT)
-	_hints = _panel(_root, Vector2(0.5, 1.0), Rect2(-396, -57, 792, 34), 0.63)
-	_label(_hints, "WASD 移动  |  左键 三段剑击  |  右键 精准弹反  |  空格 闪避  |  E 断锋剑印/救援  |  R 重置  |  H 隐藏",
-		14, Color(0.83, 0.88, 0.91, 0.86), Vector2.ZERO, Rect2(0, 0, 792, 34))
-	var seal_panel: Panel = _panel(_root, Vector2(0.5, 1.0), Rect2(-77, -88, 154, 24), 0.76)
-	_seal_label = _label(seal_panel, "[E] 断锋剑印", 13, CYAN, Vector2.ZERO, Rect2(0, 0, 154, 24))
+	_hints = _panel(_root, Vector2(1, 0), Rect2(-324, 58, 298, 136), 0.90)
+	_label(_hints, "方向键/WASD 移动 · Shift 潜行
+左键/J 剑击 · 右键/K 弹反 · 空格 闪避
+E 救援 · R 九锋 · F5/退格 重开
+[T] 沧溟四式·水浪连斩
+Alt+1–5 直用阵枢 · [ / ] 切换 [Q] 道具",
+		13, PALE, Vector2.ZERO, Rect2(7, 5, 284, 126))
+	_hints.hide()
 
 
 func _build_result() -> void:
@@ -267,11 +448,10 @@ func _build_edge_flash() -> void:
 	_root.add_child(_edge)
 	_edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var edges: Array[Rect2] = [
-		Rect2(0, 0, 0.10, 1), Rect2(0.90, 0, 0.10, 1),
-		Rect2(0, 0, 1, 0.10), Rect2(0, 0.90, 1, 0.10),
+		Rect2(0, 0, 0.10, 1), Rect2(0.90, 0, 0.10, 0), Rect2(0, 0, 1, 0.10),
 	]
-	var starts: Array[Vector2] = [Vector2.ZERO, Vector2.RIGHT, Vector2.ZERO, Vector2.DOWN]
-	var ends: Array[Vector2] = [Vector2.RIGHT, Vector2.ZERO, Vector2.DOWN, Vector2.ZERO]
+	var starts: Array[Vector2] = [Vector2.ZERO, Vector2.RIGHT, Vector2.ZERO]
+	var ends: Array[Vector2] = [Vector2.RIGHT, Vector2.ZERO, Vector2.DOWN]
 	var fade: Gradient = Gradient.new()
 	fade.set_color(0, Color(1.0, 1.0, 1.0, 0.82))
 	fade.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
@@ -293,7 +473,7 @@ func _build_edge_flash() -> void:
 		strip.offset_left = 0.0
 		strip.offset_top = 0.0
 		strip.offset_right = 0.0
-		strip.offset_bottom = 0.0
+		strip.offset_bottom = 620.0 if index == 1 else 0.0
 	_edge.modulate.a = 0.0
 
 

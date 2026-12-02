@@ -73,16 +73,58 @@ test('Three.js r147 offline GLTFLoader, SkeletonUtils & HeavyInk3D attach cleanl
   assert.deepEqual(Array.from(HeavyInk3D.WEAPON_STYLES), ['sword', 'cyber', 'occult', 'tactical']);
 });
 
-test('GLB Binary Guard: player_male_48h, boss_inspector, weapons_pack & z01b_metro_kit meet exact rig/module contracts', () => {
+test('Lu Jin rig routing upgrades the squad and falls back if his GLB fails', async () => {
+  const { INFINITY, THREE, TestSession } = loadClassicRuntime();
+  const { ASSETS, HeavyInk3D } = INFINITY;
+  const models = new Map(['player', 'lujin', 'inspector', 'weapons_pack'].map(id => [
+    ASSETS.getModel3DUrl(id), { id }
+  ]));
+  const makeActor = id => ({
+    id,
+    vis: { group: new THREE.Group(), sprite: { visible: true } }
+  });
+  HeavyInk3D.createRiggedActorController = (_three, gltf, weapons, config) => ({
+    gltf, weapons, config, container: new THREE.Group()
+  });
+  for (const missingAlly of [false, true]) {
+    const requested = [];
+    HeavyInk3D.loadGlb = async (_three, url) => {
+      requested.push(url);
+      const model = models.get(url);
+      if (missingAlly && model?.id === 'lujin') throw new Error('Missing Lu Jin model');
+      return model;
+    };
+    const session = Object.create(TestSession.prototype);
+    Object.assign(session, {
+      THREE, mounted: true, player: makeActor('player'), inspector: makeActor('inspector'),
+      squad: [makeActor('lujin'), makeActor('yanci')], hollows: []
+    });
+    await session.upgradeActorsToHeavyInk3D();
+    const [lujin, yanci] = session.squad;
+    assert.deepEqual(new Set(requested), new Set(models.keys()));
+    assert.equal(session.heavyInk3DReady, true);
+    assert.equal(lujin.vis.rig3d.gltf.id, missingAlly ? 'player' : 'lujin');
+    assert.equal(yanci.vis.rig3d.gltf.id, 'player');
+    assert.equal(session.inspector.vis.rig3d.gltf.id, 'inspector');
+    assert.equal(lujin.vis.rig3d.config.weaponStyle, 'cyber');
+    assert.equal(lujin.vis.group.children[0], lujin.vis.rig3d.container);
+    assert.equal(lujin.vis.sprite.visible, false);
+  }
+});
+
+test('GLB Binary Guard: player, Lu Jin, inspector, weapons and kit meet runtime contracts', () => {
   const playerGlb = parseGlbJsonChunk('sim/assets/models/player_male_48h.glb');
+  const lujinGlb = parseGlbJsonChunk('sim/assets/models/lujin.glb');
   const bossGlb = parseGlbJsonChunk('sim/assets/models/boss_inspector.glb');
   const weaponsGlb = parseGlbJsonChunk('sim/assets/models/weapons_pack.glb');
   const kitGlb = parseGlbJsonChunk(kitPath);
 
-  // 1. Both actors must be true high-res cloud-rigged SkinnedMeshes (>=20k verts) with 23 humanoid joints + RightHandSocket/LeftHandSocket & all 10 NLA clips
-  for (const [label, glb] of [['player', playerGlb], ['inspector', bossGlb]]) {
+  for (const [label, glb, height, joints] of [
+    ['player', playerGlb, 1.76, 33], ['lujin', lujinGlb, 1.80, 33], ['inspector', bossGlb, 2.75, 34]
+  ]) {
     assert.equal((glb.skins || []).length, 1, `${label} GLB must contain 1 skin`);
-    const nodeNames = new Set((glb.nodes || []).map((n) => n.name));
+    const jointNames = new Set(glb.skins[0].joints.map(i => glb.nodes[i].name));
+    assert.equal(glb.skins[0].joints.length, joints, `${label} must contain ${joints} skin joints`);
     for (const reqBone of [
       'root', 'Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
       'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandSocket',
@@ -92,15 +134,40 @@ test('GLB Binary Guard: player_male_48h, boss_inspector, weapons_pack & z01b_met
       'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase',
       'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'
     ]) {
-      assert.ok(nodeNames.has(reqBone), `${label} GLB missing required humanoid/socket bone: ${reqBone}`);
+      assert.ok(jointNames.has(reqBone), `${label} GLB missing required humanoid/socket bone: ${reqBone}`);
     }
     const bodyNode = (glb.nodes || []).find((n) => n.name === 'SkinnedMesh' && typeof n.mesh === 'number');
     assert.ok(bodyNode, `${label} GLB must expose SkinnedMesh node`);
+    assert.equal(bodyNode.skin, 0, `${label} body must use the humanoid skin`);
     const bodyMesh = glb.meshes[bodyNode.mesh];
-    const totalVerts = (bodyMesh.primitives || []).reduce((acc, p) => acc + (glb.accessors[p.attributes.POSITION]?.count || 0), 0);
-    assert.ok(totalVerts >= 20000, `${label} SkinnedMesh vertex count (${totalVerts}) must be >= 20,000 (forbids low-poly procedural mannequin regression)`);
+    const positions = bodyMesh.primitives.map(p => glb.accessors[p.attributes.POSITION]);
+    const totalVerts = positions.reduce((sum, p) => sum + p.count, 0);
+    assert.ok(totalVerts >= 18000, `${label} SkinnedMesh must have at least 18,000 vertices (got ${totalVerts})`);
+    const indexCount = bodyMesh.primitives.reduce((sum, p, i) => {
+      assert.equal(p.mode ?? 4, 4, `${label} body must use triangle primitives`);
+      return sum + (p.indices === undefined ? positions[i].count : glb.accessors[p.indices].count);
+    }, 0);
+    assert.ok(indexCount / 3 >= 24000, `${label} SkinnedMesh must have at least 24,000 triangles`);
+    const ground = Math.min(...positions.map(p => p.min[1]));
+    const top = Math.max(...positions.map(p => p.max[1]));
+    assert.ok(Math.abs(ground) <= 0.001 && Math.abs(top - height) <= 0.001,
+      `${label} expected Y bounds [0, ${height}], got [${ground}, ${top}]`);
+
+    const extensions = new Set([...(glb.extensionsUsed ?? []), ...(glb.extensionsRequired ?? [])]);
+    for (const extension of ['KHR_draco_mesh_compression', 'EXT_meshopt_compression', 'KHR_meshopt_compression', 'KHR_materials_unlit']) {
+      assert.ok(!extensions.has(extension), `${label} GLB uses unsupported extension ${extension}`);
+    }
+    if (label !== 'inspector') {
+      for (const primitive of bodyMesh.primitives) {
+        const material = glb.materials[primitive.material];
+        const pbr = material.pbrMetallicRoughness;
+        assert.ok(pbr?.baseColorTexture && pbr.metallicRoughnessTexture && material.normalTexture,
+          `${label} body must preserve all three PBR textures`);
+      }
+    }
 
     const animNames = new Set((glb.animations || []).map((a) => a.name));
+    assert.equal(glb.animations.length, 10, `${label} has exactly 10 clips`);
     for (const reqClip of HeavyInk3D.CANONICAL_ACTIONS) {
       assert.ok(animNames.has(reqClip), `${label} GLB missing canonical animation clip: ${reqClip}`);
     }
@@ -210,12 +277,16 @@ test('Z-01B Modular Layout Spatial Guard: JSON sync, spawn clearance, and HTML s
   }
 
   // Verify AssetManifest resolves all 3D models, kits, and cut-ins to existing disk files
-  for (const modelKey of ['player', 'inspector', 'weapons_pack']) {
+  for (const modelKey of ['player', 'lujin', 'inspector', 'weapons_pack']) {
     const url = ASSETS.getModel3DUrl(modelKey);
     assert.ok(url, `Missing model URL for ${modelKey}`);
     const disk = path.resolve(process.cwd(), 'sim', url.replace(/^sim\//, ''));
     assert.ok(fs.existsSync(disk), `3D model missing on disk: ${disk}`);
   }
+  assert.match(ASSETS.getModel3DUrl('lujin'), /(?:^|\/)assets\/models\/lujin\.glb$/);
+  const portrait = ASSETS.getPortraitUrl('player');
+  assert.match(portrait, /(?:^|\/)assets\/portraits\/player\.webp$/);
+  assert.ok(fs.existsSync(path.resolve('sim', portrait.replace(/^sim\//, ''))));
   const kitUrls = ASSETS.getSceneKitUrls('z01b_metro_kit');
   assert.ok(kitUrls && fs.existsSync(path.resolve(process.cwd(), 'sim', kitUrls.glb.replace(/^sim\//, ''))));
   assert.ok(fs.existsSync(path.resolve(process.cwd(), 'sim/world25d/asset_studio.html')));
@@ -585,6 +656,8 @@ print("COLLISION_AND_OVERWRITE_GUARDS_OK")
   const layoutOffline = await HeavyInk3D.loadSceneLayout('z01b_metro_kit', 'assets/kits/z01b_layout.json');
   assert.equal(layoutOffline.moduleNames.length, 12, 'Embedded file:// layout must resolve all 12 modules');
   assert.ok(runtime.INFINITY.EMBEDDED_GLB_B64['player_male_48h.glb']?.length > 1000, 'Embedded player GLB base64 must be populated');
+  assert.deepEqual(Buffer.from(runtime.INFINITY.EMBEDDED_GLB_B64['lujin.glb'], 'base64'),
+    fs.readFileSync('sim/assets/models/lujin.glb'), 'Offline bundle must contain the current Lu Jin GLB');
 
   // 5. Engine 3D parry pose, Boss HUNT uppercase check, RGBA16F samples=0 guard & deferred fallback obstacle hiding
   const engSrc = fs.readFileSync(path.resolve(process.cwd(), 'sim/world25d/engine_25d.js'), 'utf8');

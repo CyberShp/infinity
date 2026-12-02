@@ -13,9 +13,14 @@ assets_inbox/*/*
 godot/.godot/
 godot/assets/b2_props/active/*.png
 godot/assets/b2_props/active/*.png.import
+godot/assets/models/*.png
+godot/assets/models/*.png.import
+godot/assets/models/*.jpg
+godot/assets/models/*.jpg.import
 
 # Temporary A/B staging copies, unnormalized cloud downloads, and regenerable procedural PBR textures
 godot/assets/b2_props/blender/
 godot/assets/b2_props/cloud/
 design/b2_platform_assets/models_meta/raw_glbs/
+design/archive_legacy_3d/b2_platform_assets/models_meta/raw_glbs/
 tools/b2_blender_builders/textures/

@@ -449,7 +449,7 @@
         parseEmbedded(resolve, reject);
         return;
       }
-      var fetchUrl = (/^(data:|blob:)/i.test(url) || url.indexOf('?') !== -1) ? url : (url + '?v=8');
+      var fetchUrl = (/^(data:|blob:)/i.test(url) || url.indexOf('?') !== -1) ? url : (url + '?v=10');
       loader.load(
         fetchUrl,
         function (gltf) {
