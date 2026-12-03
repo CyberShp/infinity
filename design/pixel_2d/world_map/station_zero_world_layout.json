@@ -1,0 +1,4517 @@
+{
+  "schema_version": "2.0",
+  "title": "零号站台 · 1999 末班停运案",
+  "source": "design/station_zero_dungeon_design.md",
+  "units": {
+    "extent_tiles": [160, 104],
+    "tile_m": 1,
+    "tile_diamond_px": [32, 16],
+    "vertical_px_per_m": 20,
+    "basis_px": {
+      "east": [16, 8],
+      "south": [-16, 8],
+      "up": [0, -20]
+    },
+    "rect_order": [
+      "x_min",
+      "z_min",
+      "x_max_exclusive",
+      "z_max_exclusive"
+    ],
+    "point_order": [
+      "x_east_m",
+      "z_south_m",
+      "h_above_B2_m"
+    ],
+    "anchor_rule": "近地角 (x_max,z_max)，投影后减 sprite.anchor_px",
+    "light": "upper left; blue-green fill; amber wall/column practicals"
+  },
+  "zones": [
+    {
+      "id": "A1",
+      "name": "B1 站外集散与强制安检厅",
+      "rect": [0, 0, 52, 34],
+      "elevation_m": 3.2,
+      "floor": "B1",
+      "access": "非付费区"
+    },
+    {
+      "id": "A2",
+      "name": "B1 付费中庭与客服后室",
+      "rect": [0, 34, 52, 62],
+      "elevation_m": 3.2,
+      "floor": "B1",
+      "access": "付费区／员工后室"
+    },
+    {
+      "id": "A3",
+      "name": "B2 地下商业换乘廊",
+      "rect": [52, 34, 108, 74],
+      "elevation_m": 0,
+      "floor": "B2",
+      "access": "付费区"
+    },
+    {
+      "id": "A4",
+      "name": "B2 站务办公与档案室",
+      "rect": [52, 0, 80, 34],
+      "elevation_m": 0,
+      "floor": "B2",
+      "access": "员工区"
+    },
+    {
+      "id": "A5",
+      "name": "B2 高压变电室",
+      "rect": [0, 62, 52, 104],
+      "elevation_m": 0,
+      "floor": "B2",
+      "access": "高压禁区"
+    },
+    {
+      "id": "A6",
+      "name": "B3 排水泵房与电缆管廊",
+      "rect": [52, 74, 108, 104],
+      "elevation_m": -2.8,
+      "floor": "B3",
+      "access": "底层工务区"
+    },
+    {
+      "id": "A7",
+      "name": "B2 信号调度总控室",
+      "rect": [80, 0, 108, 34],
+      "elevation_m": 1.2,
+      "floor": "B2",
+      "access": "核心禁区"
+    },
+    {
+      "id": "A8",
+      "name": "B2 0号主站台",
+      "rect": [108, 6, 130, 96],
+      "elevation_m": 0,
+      "floor": "B2",
+      "access": "站台区"
+    },
+    {
+      "id": "A9",
+      "name": "0号幽灵列车",
+      "rect": [131, 24, 137, 72],
+      "elevation_m": 0,
+      "floor": "B2",
+      "access": "1号轨停靠车",
+      "support_elevation_m": -1.8,
+      "interior_floor_m": 0
+    },
+    {
+      "id": "A10",
+      "name": "轨下穿行地道与 M04 逃生侧台",
+      "rect": [146, 6, 160, 96],
+      "elevation_m": 0,
+      "floor": "B2",
+      "access": "检修侧台／轨下地道",
+      "underground": [
+        {
+          "portal": "S11",
+          "rect": [128, 8, 148, 14],
+          "floor_m": -4.2
+        },
+        {
+          "portal": "S12",
+          "rect": [108, 86, 148, 92],
+          "floor_m": -4.2
+        }
+      ]
+    }
+  ],
+  "walls": [
+    {
+      "id": "A1_north_0",
+      "a": [0, 0],
+      "b": [5, 0],
+      "base_m": 3.2,
+      "height_m": 3.4,
+      "kind": "concrete"
+    },
+    {
+      "id": "A1_north_5",
+      "a": [5, 0],
+      "b": [17, 0],
+      "base_m": 3.2,
+      "height_m": 3.4,
+      "kind": "sealed_shutter"
+    },
+    {
+      "id": "A1_north_17",
+      "a": [17, 0],
+      "b": [32, 0],
+      "base_m": 3.2,
+      "height_m": 3.4,
+      "kind": "concrete"
+    },
+    {
+      "id": "A1_north_32",
+      "a": [32, 0],
+      "b": [44, 0],
+      "base_m": 3.2,
+      "height_m": 3.4,
+      "kind": "sealed_shutter"
+    },
+    {
+      "id": "A1_north_44",
+      "a": [44, 0],
+      "b": [52, 0],
+      "base_m": 3.2,
+      "height_m": 3.4,
+      "kind": "concrete"
+    },
+    {
+      "id": "A4_north",
+      "a": [52, 0],
+      "b": [80, 0],
+      "base_m": 0,
+      "height_m": 3.3,
+      "kind": "concrete"
+    },
+    {
+      "id": "A7_north",
+      "a": [80, 0],
+      "b": [108, 0],
+      "base_m": 1.2,
+      "height_m": 3.3,
+      "kind": "concrete"
+    },
+    {
+      "id": "A1_west",
+      "a": [0, 0],
+      "b": [0, 34],
+      "base_m": 3.2,
+      "height_m": 3.1,
+      "kind": "concrete"
+    },
+    {
+      "id": "A2_west",
+      "a": [0, 34],
+      "b": [0, 62],
+      "base_m": 3.2,
+      "height_m": 3.1,
+      "kind": "concrete"
+    },
+    {
+      "id": "A5_west",
+      "a": [0, 62],
+      "b": [0, 104],
+      "base_m": 0,
+      "height_m": 3.1,
+      "kind": "concrete"
+    },
+    {
+      "id": "A5_south",
+      "a": [0, 104],
+      "b": [52, 104],
+      "base_m": 0,
+      "height_m": 2.8,
+      "kind": "concrete"
+    },
+    {
+      "id": "A6_south",
+      "a": [52, 104],
+      "b": [108, 104],
+      "base_m": -2.8,
+      "height_m": 2.8,
+      "kind": "concrete"
+    },
+    {
+      "id": "A2_A5_solid",
+      "a": [0, 62],
+      "b": [52, 62],
+      "base_m": 0,
+      "height_m": 6.4,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_middle_0",
+      "a": [52, 0],
+      "b": [52, 34],
+      "base_m": 0,
+      "height_m": 6.2,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_middle_34",
+      "a": [52, 34],
+      "b": [52, 48],
+      "base_m": 0,
+      "height_m": 6.2,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_middle_58",
+      "a": [52, 58],
+      "b": [52, 62],
+      "base_m": 0,
+      "height_m": 6.2,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_middle_62",
+      "a": [52, 62],
+      "b": [52, 70],
+      "base_m": 0,
+      "height_m": 3.3,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_middle_74",
+      "a": [52, 74],
+      "b": [52, 88],
+      "base_m": -2.8,
+      "height_m": 5.4,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_middle_93",
+      "a": [52, 93],
+      "b": [52, 104],
+      "base_m": -2.8,
+      "height_m": 5.4,
+      "kind": "concrete"
+    },
+    {
+      "id": "A3_A4_52",
+      "a": [52, 34],
+      "b": [58, 34],
+      "base_m": 0,
+      "height_m": 3.5,
+      "kind": "concrete"
+    },
+    {
+      "id": "A3_A4_62",
+      "a": [62, 34],
+      "b": [80, 34],
+      "base_m": 0,
+      "height_m": 3.5,
+      "kind": "concrete"
+    },
+    {
+      "id": "A4_A7_0",
+      "a": [80, 0],
+      "b": [80, 14],
+      "base_m": 0,
+      "height_m": 4.5,
+      "kind": "concrete"
+    },
+    {
+      "id": "A4_A7_18",
+      "a": [80, 18],
+      "b": [80, 34],
+      "base_m": 0,
+      "height_m": 4.5,
+      "kind": "concrete"
+    },
+    {
+      "id": "OCC_armored_south",
+      "a": [80, 34],
+      "b": [108, 34],
+      "base_m": 0,
+      "height_m": 4.6,
+      "kind": "armored_glass"
+    },
+    {
+      "id": "OCC_armored_east",
+      "a": [108, 0],
+      "b": [108, 34],
+      "base_m": 0,
+      "height_m": 4.6,
+      "kind": "armored_glass"
+    },
+    {
+      "id": "A3_A6_52",
+      "a": [52, 74],
+      "b": [76, 74],
+      "base_m": -2.8,
+      "height_m": 5.9,
+      "kind": "concrete"
+    },
+    {
+      "id": "A3_A6_80",
+      "a": [80, 74],
+      "b": [108, 74],
+      "base_m": -2.8,
+      "height_m": 5.9,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_platform_34",
+      "a": [108, 34],
+      "b": [108, 44],
+      "base_m": 0,
+      "height_m": 3.15,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_platform_56",
+      "a": [108, 56],
+      "b": [108, 74],
+      "base_m": 0,
+      "height_m": 3.15,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_platform_74",
+      "a": [108, 74],
+      "b": [108, 86],
+      "base_m": -2.8,
+      "height_m": 3.15,
+      "kind": "concrete"
+    },
+    {
+      "id": "west_platform_92",
+      "a": [108, 92],
+      "b": [108, 104],
+      "base_m": -2.8,
+      "height_m": 3.15,
+      "kind": "concrete"
+    },
+    {
+      "id": "A10_east",
+      "a": [160, 6],
+      "b": [160, 96],
+      "base_m": 0,
+      "height_m": 3.2,
+      "kind": "concrete"
+    },
+    {
+      "id": "A1_screen_0",
+      "a": [0, 21],
+      "b": [10, 21],
+      "base_m": 3.2,
+      "height_m": 1.55,
+      "kind": "glass"
+    },
+    {
+      "id": "A1_screen_20",
+      "a": [20, 21],
+      "b": [34, 21],
+      "base_m": 3.2,
+      "height_m": 1.55,
+      "kind": "glass"
+    },
+    {
+      "id": "A1_screen_44",
+      "a": [44, 21],
+      "b": [52, 21],
+      "base_m": 3.2,
+      "height_m": 1.55,
+      "kind": "glass"
+    },
+    {
+      "id": "queue_left",
+      "a": [4, 6],
+      "b": [4, 21],
+      "base_m": 3.2,
+      "height_m": 1.05,
+      "kind": "queue_rail"
+    },
+    {
+      "id": "queue_right",
+      "a": [23, 6],
+      "b": [23, 21],
+      "base_m": 3.2,
+      "height_m": 1.05,
+      "kind": "queue_rail"
+    },
+    {
+      "id": "queue_mouth",
+      "a": [4, 6],
+      "b": [18, 6],
+      "base_m": 3.2,
+      "height_m": 1.05,
+      "kind": "queue_rail"
+    },
+    {
+      "id": "queue_turn_1",
+      "a": [9, 10],
+      "b": [23, 10],
+      "base_m": 3.2,
+      "height_m": 1.05,
+      "kind": "queue_rail"
+    },
+    {
+      "id": "queue_turn_2",
+      "a": [4, 14],
+      "b": [18, 14],
+      "base_m": 3.2,
+      "height_m": 1.05,
+      "kind": "queue_rail"
+    },
+    {
+      "id": "fare_glass",
+      "a": [0, 34],
+      "b": [8, 34],
+      "base_m": 3.2,
+      "height_m": 2.2,
+      "kind": "glass"
+    },
+    {
+      "id": "fare_wall",
+      "a": [48, 34],
+      "b": [52, 34],
+      "base_m": 3.2,
+      "height_m": 3.3,
+      "kind": "concrete"
+    },
+    {
+      "id": "back_office_west",
+      "a": [34, 34],
+      "b": [34, 46],
+      "base_m": 3.2,
+      "height_m": 3,
+      "kind": "concrete"
+    },
+    {
+      "id": "S1_sleeve_partition",
+      "a": [44, 34],
+      "b": [44, 46],
+      "base_m": 3.2,
+      "height_m": 2.8,
+      "kind": "glass"
+    },
+    {
+      "id": "S1_sleeve_east",
+      "a": [48, 34],
+      "b": [48, 46],
+      "base_m": 3.2,
+      "height_m": 2.8,
+      "kind": "glass"
+    },
+    {
+      "id": "back_office_south_34",
+      "a": [34, 46],
+      "b": [40, 46],
+      "base_m": 3.2,
+      "height_m": 3,
+      "kind": "concrete"
+    },
+    {
+      "id": "back_office_south_43",
+      "a": [43, 46],
+      "b": [44, 46],
+      "base_m": 3.2,
+      "height_m": 3,
+      "kind": "concrete"
+    },
+    {
+      "id": "back_office_south_48",
+      "a": [48, 46],
+      "b": [52, 46],
+      "base_m": 3.2,
+      "height_m": 3,
+      "kind": "concrete"
+    },
+    {
+      "id": "washroom_north",
+      "a": [52, 60],
+      "b": [66, 60],
+      "base_m": 0,
+      "height_m": 2.8,
+      "kind": "concrete"
+    },
+    {
+      "id": "washroom_east_60",
+      "a": [66, 60],
+      "b": [66, 64],
+      "base_m": 0,
+      "height_m": 2.8,
+      "kind": "concrete"
+    },
+    {
+      "id": "washroom_east_67",
+      "a": [66, 67],
+      "b": [66, 70],
+      "base_m": 0,
+      "height_m": 2.8,
+      "kind": "concrete"
+    },
+    {
+      "id": "washroom_staff_partition",
+      "a": [52, 70],
+      "b": [66, 70],
+      "base_m": 0,
+      "height_m": 2.8,
+      "kind": "concrete"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "xray",
+      "zone": "A1",
+      "kind": "scanner",
+      "name": "X光机与传送带",
+      "rect": [10.0, 18.0, 13.0, 24.0],
+      "elevation_m": 3.2,
+      "height_m": 1.65,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 6.0],
+      "height_px": 33
+    },
+    {
+      "id": "detector",
+      "zone": "A1",
+      "kind": "metal_detector",
+      "name": "单向金属探测门",
+      "rect": [13.0, 18.0, 16.5, 24.0],
+      "elevation_m": 3.2,
+      "height_m": 2.25,
+      "placement": "controlled_walkthrough",
+      "solid_rects": [
+        [13, 19, 13.3, 23],
+        [16.2, 19, 16.5, 23]
+      ],
+      "clear_walk_span": [13.3, 16.2],
+      "passenger_path": [
+        [14.8, 17.5, 3.2],
+        [14.8, 25, 3.2]
+      ],
+      "event": "screened",
+      "footprint_tiles": [3.5, 6.0],
+      "height_px": 45
+    },
+    {
+      "id": "security_desk",
+      "zone": "A1",
+      "kind": "security_desk",
+      "name": "安检台与应急钥匙",
+      "rect": [16.5, 18.0, 20.0, 24.0],
+      "elevation_m": 3.2,
+      "height_m": 1.15,
+      "placement": "solid",
+      "footprint_tiles": [3.5, 6.0],
+      "height_px": 23
+    },
+    {
+      "id": "blood_case",
+      "zone": "A1",
+      "kind": "suitcase",
+      "name": "1999血迹行李箱",
+      "rect": [10.7, 18.4, 12.2, 19.4],
+      "elevation_m": 3.97,
+      "height_m": 0.55,
+      "placement": "solid",
+      "footprint_tiles": [1.5, 1.0],
+      "height_px": 11
+    },
+    {
+      "id": "ticket_booth",
+      "zone": "A1",
+      "kind": "booth",
+      "name": "防弹玻璃客服亭",
+      "rect": [34.0, 18.0, 44.0, 34.0],
+      "elevation_m": 3.2,
+      "height_m": 3.05,
+      "placement": "partitioned_booth",
+      "footprint_tiles": [10.0, 16.0],
+      "height_px": 61,
+      "solid_rects": [
+        [34, 18, 44, 27.5],
+        [34, 30.5, 44, 34]
+      ],
+      "accessible_cross_aisle": [34, 27.5, 44, 30.5],
+      "detail": "同一防护顶棚下的两段封闭防弹柜台；中间的横向通道全部位于已安检未付费侧，连接无障碍边门。"
+    },
+    {
+      "id": "staff_gate",
+      "zone": "A1",
+      "kind": "staff_gate",
+      "name": "电磁锁员工无障碍门",
+      "rect": [44.0, 33.65, 48.0, 34.0],
+      "elevation_m": 3.2,
+      "height_m": 1.9,
+      "placement": "locked_gate",
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K05"
+        ],
+        [
+          "screened",
+          "staff_badge"
+        ]
+      ],
+      "footprint_tiles": [4.0, 0.35],
+      "height_px": 38
+    },
+    {
+      "id": "ticket_kiosk",
+      "zone": "A1",
+      "kind": "ticket_machine",
+      "name": "售票机排",
+      "rect": [2.0, 1.0, 10.0, 2.5],
+      "elevation_m": 3.2,
+      "height_m": 1.85,
+      "placement": "solid",
+      "footprint_tiles": [8.0, 1.5],
+      "height_px": 37
+    },
+    {
+      "id": "ticket_kiosk_b",
+      "zone": "A1",
+      "kind": "ticket_machine",
+      "name": "售票机排",
+      "rect": [27.0, 3.0, 34.0, 4.5],
+      "elevation_m": 3.2,
+      "height_m": 1.85,
+      "placement": "solid",
+      "footprint_tiles": [7.0, 1.5],
+      "height_px": 37
+    },
+    {
+      "id": "tray_rack",
+      "zone": "A1",
+      "kind": "rack",
+      "name": "行李托盘回收架",
+      "rect": [7.0, 16.5, 9.0, 17.5],
+      "elevation_m": 3.2,
+      "height_m": 0.95,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 1.0],
+      "height_px": 19
+    },
+    {
+      "id": "lane_01",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 01",
+      "rect": [8.0, 31.6, 10.16667, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [8.0, 31.6, 8.28, 34],
+        [9.88667, 31.6, 10.16667, 34]
+      ],
+      "clear_walk_span": [8.28, 9.88667],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [8.28, 33.6, 9.88667, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_02",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 02",
+      "rect": [10.16667, 31.6, 12.33333, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [10.16667, 31.6, 10.44667, 34],
+        [12.05333, 31.6, 12.33333, 34]
+      ],
+      "clear_walk_span": [10.44667, 12.05333],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [10.44667, 33.6, 12.05333, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16666, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_03",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 03",
+      "rect": [12.33333, 31.6, 14.5, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [12.33333, 31.6, 12.61333, 34],
+        [14.22, 31.6, 14.5, 34]
+      ],
+      "clear_walk_span": [12.61333, 14.22],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [12.61333, 33.6, 14.22, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_04",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 04",
+      "rect": [14.5, 31.6, 16.66667, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [14.5, 31.6, 14.78, 34],
+        [16.38667, 31.6, 16.66667, 34]
+      ],
+      "clear_walk_span": [14.78, 16.38667],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [14.78, 33.6, 16.38667, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_05",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 05",
+      "rect": [16.66667, 31.6, 18.83333, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [16.66667, 31.6, 16.94667, 34],
+        [18.55333, 31.6, 18.83333, 34]
+      ],
+      "clear_walk_span": [16.94667, 18.55333],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [16.94667, 33.6, 18.55333, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16666, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_06",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 06",
+      "rect": [18.83333, 31.6, 21.0, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [18.83333, 31.6, 19.11333, 34],
+        [20.72, 31.6, 21.0, 34]
+      ],
+      "clear_walk_span": [19.11333, 20.72],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [19.11333, 33.6, 20.72, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_07",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 07",
+      "rect": [21.0, 31.6, 23.16667, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [21.0, 31.6, 21.28, 34],
+        [22.88667, 31.6, 23.16667, 34]
+      ],
+      "clear_walk_span": [21.28, 22.88667],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [21.28, 33.6, 22.88667, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_08",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 08",
+      "rect": [23.16667, 31.6, 25.33333, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [23.16667, 31.6, 23.44667, 34],
+        [25.05333, 31.6, 25.33333, 34]
+      ],
+      "clear_walk_span": [23.44667, 25.05333],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [23.44667, 33.6, 25.05333, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16666, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_09",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 09",
+      "rect": [25.33333, 31.6, 27.5, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [25.33333, 31.6, 25.61333, 34],
+        [27.22, 31.6, 27.5, 34]
+      ],
+      "clear_walk_span": [25.61333, 27.22],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [25.61333, 33.6, 27.22, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_10",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 10",
+      "rect": [27.5, 31.6, 29.66667, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [27.5, 31.6, 27.78, 34],
+        [29.38667, 31.6, 29.66667, 34]
+      ],
+      "clear_walk_span": [27.78, 29.38667],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [27.78, 33.6, 29.38667, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_11",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 11",
+      "rect": [29.66667, 31.6, 31.83333, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [29.66667, 31.6, 29.94667, 34],
+        [31.55333, 31.6, 31.83333, 34]
+      ],
+      "clear_walk_span": [29.94667, 31.55333],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [29.94667, 33.6, 31.55333, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16666, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "lane_12",
+      "zone": "A1",
+      "kind": "turnstile_lane",
+      "name": "刷票通道 12",
+      "rect": [31.83333, 31.6, 34.0, 34],
+      "elevation_m": 3.2,
+      "height_m": 1.06,
+      "placement": "controlled",
+      "solid_rects": [
+        [31.83333, 31.6, 32.11333, 34],
+        [33.72, 31.6, 34.0, 34]
+      ],
+      "clear_walk_span": [32.11333, 33.72],
+      "gate_plane_z": 33.75,
+      "closed_barrier_rect": [32.11333, 33.6, 33.72, 33.9],
+      "open_requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ]
+      ],
+      "forced_crossing_effect": "alarm_vault",
+      "footprint_tiles": [2.16667, 2.4],
+      "height_px": 21
+    },
+    {
+      "id": "master_clock",
+      "zone": "A2",
+      "kind": "clock",
+      "name": "00:00停摆母钟",
+      "rect": [22.0, 44.0, 25.0, 47.0],
+      "elevation_m": 3.2,
+      "height_m": 4.25,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 3.0],
+      "height_px": 85
+    },
+    {
+      "id": "lost_lockers",
+      "zone": "A2",
+      "kind": "lockers",
+      "name": "失物招领柜04",
+      "rect": [1.0, 38.0, 3.0, 45.0],
+      "elevation_m": 3.2,
+      "height_m": 1.9,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 7.0],
+      "height_px": 38
+    },
+    {
+      "id": "vending",
+      "zone": "A2",
+      "kind": "vending",
+      "name": "旧饮料售货机",
+      "rect": [1.0, 48.0, 3.0, 52.0],
+      "elevation_m": 3.2,
+      "height_m": 2.0,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 4.0],
+      "height_px": 40
+    },
+    {
+      "id": "payphone",
+      "zone": "A2",
+      "kind": "payphone",
+      "name": "磁卡电话亭",
+      "rect": [5.0, 56.0, 7.0, 58.5],
+      "elevation_m": 3.2,
+      "height_m": 2.15,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 2.5],
+      "height_px": 43
+    },
+    {
+      "id": "office_desk",
+      "zone": "A2",
+      "kind": "desk",
+      "name": "后室值班桌与签收簿",
+      "rect": [36.0, 35.5, 40.0, 38.0],
+      "elevation_m": 3.2,
+      "height_m": 0.95,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 2.5],
+      "height_px": 19
+    },
+    {
+      "id": "cash_archive",
+      "zone": "A2",
+      "kind": "cabinet",
+      "name": "封存票箱与存根柜",
+      "rect": [36.0, 40.0, 37.3, 42.5],
+      "elevation_m": 3.2,
+      "height_m": 1.8,
+      "placement": "solid",
+      "footprint_tiles": [1.3, 2.5],
+      "height_px": 36
+    },
+    {
+      "id": "public_info",
+      "zone": "A2",
+      "kind": "lightbox",
+      "name": "末班时刻橱窗",
+      "rect": [10.0, 59.0, 15.0, 60.0],
+      "elevation_m": 3.2,
+      "height_m": 2.2,
+      "placement": "solid",
+      "footprint_tiles": [5.0, 1.0],
+      "height_px": 44
+    },
+    {
+      "id": "store",
+      "zone": "A3",
+      "kind": "shutter_shop",
+      "name": "半落闸便利店",
+      "rect": [69.0, 61.0, 78.0, 69.0],
+      "elevation_m": 0,
+      "height_m": 3.2,
+      "placement": "solid",
+      "footprint_tiles": [9.0, 8.0],
+      "height_px": 64
+    },
+    {
+      "id": "pharmacy",
+      "zone": "A3",
+      "kind": "shutter_shop",
+      "name": "药店与急救货架",
+      "rect": [80.0, 61.0, 87.0, 69.0],
+      "elevation_m": 0,
+      "height_m": 3.2,
+      "placement": "solid",
+      "footprint_tiles": [7.0, 8.0],
+      "height_px": 64
+    },
+    {
+      "id": "newsstand",
+      "zone": "A3",
+      "kind": "kiosk",
+      "name": "报刊亭",
+      "rect": [92.0, 60.0, 98.0, 65.0],
+      "elevation_m": 0,
+      "height_m": 2.8,
+      "placement": "solid",
+      "footprint_tiles": [6.0, 5.0],
+      "height_px": 56
+    },
+    {
+      "id": "washbasins",
+      "zone": "A3",
+      "kind": "sinks",
+      "name": "洗手台与血字镜墙",
+      "rect": [53.0, 61.0, 58.0, 62.5],
+      "elevation_m": 0,
+      "height_m": 1.45,
+      "placement": "solid",
+      "footprint_tiles": [5.0, 1.5],
+      "height_px": 29
+    },
+    {
+      "id": "cistern",
+      "zone": "A3",
+      "kind": "toilet",
+      "name": "公厕末间水箱",
+      "rect": [54.0, 66.5, 56.0, 69.0],
+      "elevation_m": 0,
+      "height_m": 0.9,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 2.5],
+      "height_px": 18
+    },
+    {
+      "id": "ad_a",
+      "zone": "A3",
+      "kind": "lightbox",
+      "name": "泥污广告灯箱",
+      "rect": [71.0, 35.2, 76.0, 36.2],
+      "elevation_m": 0,
+      "height_m": 2.3,
+      "placement": "solid",
+      "footprint_tiles": [5.0, 1.0],
+      "height_px": 46
+    },
+    {
+      "id": "ad_b",
+      "zone": "A3",
+      "kind": "lightbox",
+      "name": "泥污广告灯箱",
+      "rect": [92.0, 35.2, 97.0, 36.2],
+      "elevation_m": 0,
+      "height_m": 2.3,
+      "placement": "solid",
+      "footprint_tiles": [5.0, 1.0],
+      "height_px": 46
+    },
+    {
+      "id": "hall_column",
+      "zone": "A3",
+      "kind": "pillar",
+      "name": "换乘导向柱",
+      "rect": [75.0, 45.0, 76.6, 46.6],
+      "elevation_m": 0,
+      "height_m": 4.0,
+      "placement": "solid",
+      "footprint_tiles": [1.6, 1.6],
+      "height_px": 80
+    },
+    {
+      "id": "hall_column_b",
+      "zone": "A3",
+      "kind": "pillar",
+      "name": "换乘导向柱",
+      "rect": [90.0, 54.0, 91.6, 55.6],
+      "elevation_m": 0,
+      "height_m": 4.0,
+      "placement": "solid",
+      "footprint_tiles": [1.6, 1.6],
+      "height_px": 80
+    },
+    {
+      "id": "newsrack",
+      "zone": "A3",
+      "kind": "rack",
+      "name": "报摊期刊架",
+      "rect": [94.0, 66.2, 96.8, 67.4],
+      "elevation_m": 0,
+      "height_m": 1.15,
+      "placement": "solid",
+      "footprint_tiles": [2.8, 1.2],
+      "height_px": 23
+    },
+    {
+      "id": "locker03",
+      "zone": "A4",
+      "kind": "lockers",
+      "name": "陈国栋03号更衣柜",
+      "rect": [54.0, 5.0, 57.0, 12.0],
+      "elevation_m": 0,
+      "height_m": 1.85,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 7.0],
+      "height_px": 37
+    },
+    {
+      "id": "tea_counter",
+      "zone": "A4",
+      "kind": "workbench",
+      "name": "茶水间水槽保温壶",
+      "rect": [56.0, 23.0, 61.0, 25.0],
+      "elevation_m": 0,
+      "height_m": 1.0,
+      "placement": "solid",
+      "footprint_tiles": [5.0, 2.0],
+      "height_px": 20
+    },
+    {
+      "id": "roster",
+      "zone": "A4",
+      "kind": "notice",
+      "name": "排班白板",
+      "rect": [62.0, 1.0, 68.0, 1.5],
+      "elevation_m": 0,
+      "height_m": 2.0,
+      "placement": "solid",
+      "footprint_tiles": [6.0, 0.5],
+      "height_px": 40
+    },
+    {
+      "id": "archive",
+      "zone": "A4",
+      "kind": "cabinet",
+      "name": "事故密档柜",
+      "rect": [69.0, 4.0, 73.0, 7.0],
+      "elevation_m": 0,
+      "height_m": 2.05,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 3.0],
+      "height_px": 41
+    },
+    {
+      "id": "files_b",
+      "zone": "A4",
+      "kind": "cabinet",
+      "name": "旧调度档案柜",
+      "rect": [69.0, 9.0, 73.0, 12.0],
+      "elevation_m": 0,
+      "height_m": 2.05,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 3.0],
+      "height_px": 41
+    },
+    {
+      "id": "files_c",
+      "zone": "A4",
+      "kind": "cabinet",
+      "name": "档案推拉柜",
+      "rect": [69.0, 17.5, 73.0, 20.5],
+      "elevation_m": 0,
+      "height_m": 2.05,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 3.0],
+      "height_px": 41
+    },
+    {
+      "id": "duty_desk",
+      "zone": "A4",
+      "kind": "desk",
+      "name": "值班办公桌",
+      "rect": [67.0, 24.0, 72.0, 26.0],
+      "elevation_m": 0,
+      "height_m": 0.85,
+      "placement": "solid",
+      "footprint_tiles": [5.0, 2.0],
+      "height_px": 17
+    },
+    {
+      "id": "switchboard",
+      "zone": "A5",
+      "kind": "switchboard",
+      "name": "四路双选高压配电盘",
+      "rect": [4.0, 64.0, 13.0, 66.5],
+      "elevation_m": 0,
+      "height_m": 2.5,
+      "placement": "solid",
+      "footprint_tiles": [9.0, 2.5],
+      "height_px": 50
+    },
+    {
+      "id": "spare_fuse",
+      "zone": "A5",
+      "kind": "cabinet",
+      "name": "备用保险丝备件柜",
+      "rect": [29.0, 64.0, 32.0, 66.5],
+      "elevation_m": 0,
+      "height_m": 1.85,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 2.5],
+      "height_px": 37
+    },
+    {
+      "id": "tooltable",
+      "zone": "A5",
+      "kind": "workbench",
+      "name": "工务检修台与绝缘钳",
+      "rect": [36.0, 64.0, 43.0, 66.5],
+      "elevation_m": 0,
+      "height_m": 1.0,
+      "placement": "solid",
+      "footprint_tiles": [7.0, 2.5],
+      "height_px": 20
+    },
+    {
+      "id": "ground_rod",
+      "zone": "A5",
+      "kind": "rack",
+      "name": "接地铜杆架",
+      "rect": [2.0, 91.0, 4.0, 95.0],
+      "elevation_m": 0,
+      "height_m": 2.0,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 4.0],
+      "height_px": 40
+    },
+    {
+      "id": "fire_sand",
+      "zone": "A5",
+      "kind": "sandbox",
+      "name": "红漆消防沙箱",
+      "rect": [3.5, 97.0, 6.0, 99.0],
+      "elevation_m": 0,
+      "height_m": 0.9,
+      "placement": "solid",
+      "footprint_tiles": [2.5, 2.0],
+      "height_px": 18
+    },
+    {
+      "id": "fire_sand_b",
+      "zone": "A5",
+      "kind": "sandbox",
+      "name": "红漆消防沙箱",
+      "rect": [46.0, 77.0, 48.0, 79.0],
+      "elevation_m": 0,
+      "height_m": 0.9,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 2.0],
+      "height_px": 18
+    },
+    {
+      "id": "switchgear_a",
+      "zone": "A5",
+      "kind": "switchgear",
+      "name": "西墙高压开关柜",
+      "rect": [1.0, 70.0, 4.0, 76.0],
+      "elevation_m": 0,
+      "height_m": 2.25,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 6.0],
+      "height_px": 45
+    },
+    {
+      "id": "switchgear_b",
+      "zone": "A5",
+      "kind": "switchgear",
+      "name": "西墙高压开关柜",
+      "rect": [1.0, 80.0, 4.0, 86.0],
+      "elevation_m": 0,
+      "height_m": 2.25,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 6.0],
+      "height_px": 45
+    },
+    {
+      "id": "tool_wall",
+      "zone": "A5",
+      "kind": "rack",
+      "name": "绝缘工具挂板",
+      "rect": [42.0, 98.0, 48.0, 99.5],
+      "elevation_m": 0,
+      "height_m": 2.1,
+      "placement": "solid",
+      "footprint_tiles": [6.0, 1.5],
+      "height_px": 42
+    },
+    {
+      "id": "oil_pan_1",
+      "zone": "A5",
+      "kind": "oil_pan",
+      "name": "油盘",
+      "rect": [9.55, 73.55, 14.45, 78.45],
+      "elevation_m": 0,
+      "height_m": 0.16,
+      "placement": "floor",
+      "footprint_tiles": [4.9, 4.9],
+      "height_px": 3
+    },
+    {
+      "id": "transformer_1",
+      "zone": "A5",
+      "kind": "transformer",
+      "name": "油浸散热片变压器",
+      "rect": [10, 74, 14, 78],
+      "elevation_m": 0,
+      "height_m": 2.75,
+      "placement": "solid",
+      "footprint_tiles": [4, 4],
+      "height_px": 55
+    },
+    {
+      "id": "oil_pan_2",
+      "zone": "A5",
+      "kind": "oil_pan",
+      "name": "油盘",
+      "rect": [22.55, 73.55, 27.45, 78.45],
+      "elevation_m": 0,
+      "height_m": 0.16,
+      "placement": "floor",
+      "footprint_tiles": [4.9, 4.9],
+      "height_px": 3
+    },
+    {
+      "id": "transformer_2",
+      "zone": "A5",
+      "kind": "transformer",
+      "name": "油浸散热片变压器",
+      "rect": [23, 74, 27, 78],
+      "elevation_m": 0,
+      "height_m": 2.75,
+      "placement": "solid",
+      "footprint_tiles": [4, 4],
+      "height_px": 55
+    },
+    {
+      "id": "oil_pan_3",
+      "zone": "A5",
+      "kind": "oil_pan",
+      "name": "油盘",
+      "rect": [35.55, 73.55, 40.45, 78.45],
+      "elevation_m": 0,
+      "height_m": 0.16,
+      "placement": "floor",
+      "footprint_tiles": [4.9, 4.9],
+      "height_px": 3
+    },
+    {
+      "id": "transformer_3",
+      "zone": "A5",
+      "kind": "transformer",
+      "name": "油浸散热片变压器",
+      "rect": [36, 74, 40, 78],
+      "elevation_m": 0,
+      "height_m": 2.75,
+      "placement": "solid",
+      "footprint_tiles": [4, 4],
+      "height_px": 55
+    },
+    {
+      "id": "busbar_1",
+      "zone": "A5",
+      "kind": "busbar",
+      "name": "架空铜排母线",
+      "rect": [10.8, 75.7, 39.4, 76.15],
+      "elevation_m": 2.95,
+      "height_m": 0.2,
+      "placement": "overhead",
+      "footprint_tiles": [28.6, 0.45],
+      "height_px": 4
+    },
+    {
+      "id": "oil_pan_4",
+      "zone": "A5",
+      "kind": "oil_pan",
+      "name": "油盘",
+      "rect": [9.55, 88.55, 14.45, 93.45],
+      "elevation_m": 0,
+      "height_m": 0.16,
+      "placement": "floor",
+      "footprint_tiles": [4.9, 4.9],
+      "height_px": 3
+    },
+    {
+      "id": "transformer_4",
+      "zone": "A5",
+      "kind": "transformer",
+      "name": "油浸散热片变压器",
+      "rect": [10, 89, 14, 93],
+      "elevation_m": 0,
+      "height_m": 2.75,
+      "placement": "solid",
+      "footprint_tiles": [4, 4],
+      "height_px": 55
+    },
+    {
+      "id": "oil_pan_5",
+      "zone": "A5",
+      "kind": "oil_pan",
+      "name": "油盘",
+      "rect": [22.55, 88.55, 27.45, 93.45],
+      "elevation_m": 0,
+      "height_m": 0.16,
+      "placement": "floor",
+      "footprint_tiles": [4.9, 4.9],
+      "height_px": 3
+    },
+    {
+      "id": "transformer_5",
+      "zone": "A5",
+      "kind": "transformer",
+      "name": "油浸散热片变压器",
+      "rect": [23, 89, 27, 93],
+      "elevation_m": 0,
+      "height_m": 2.75,
+      "placement": "solid",
+      "footprint_tiles": [4, 4],
+      "height_px": 55
+    },
+    {
+      "id": "oil_pan_6",
+      "zone": "A5",
+      "kind": "oil_pan",
+      "name": "油盘",
+      "rect": [35.55, 88.55, 40.45, 93.45],
+      "elevation_m": 0,
+      "height_m": 0.16,
+      "placement": "floor",
+      "footprint_tiles": [4.9, 4.9],
+      "height_px": 3
+    },
+    {
+      "id": "transformer_6",
+      "zone": "A5",
+      "kind": "transformer",
+      "name": "油浸散热片变压器",
+      "rect": [36, 89, 40, 93],
+      "elevation_m": 0,
+      "height_m": 2.75,
+      "placement": "solid",
+      "footprint_tiles": [4, 4],
+      "height_px": 55
+    },
+    {
+      "id": "busbar_2",
+      "zone": "A5",
+      "kind": "busbar",
+      "name": "架空铜排母线",
+      "rect": [10.8, 90.7, 39.4, 91.15],
+      "elevation_m": 2.95,
+      "height_m": 0.2,
+      "placement": "overhead",
+      "footprint_tiles": [28.6, 0.45],
+      "height_px": 4
+    },
+    {
+      "id": "mat_1",
+      "zone": "A5",
+      "kind": "mat",
+      "name": "绝缘胶垫",
+      "rect": [8, 67, 18, 68.2],
+      "elevation_m": 0,
+      "height_m": 0.025,
+      "placement": "floor",
+      "footprint_tiles": [10, 1.2],
+      "height_px": 0
+    },
+    {
+      "id": "mat_2",
+      "zone": "A5",
+      "kind": "mat",
+      "name": "绝缘胶垫",
+      "rect": [8, 85, 18, 86.2],
+      "elevation_m": 0,
+      "height_m": 0.025,
+      "placement": "floor",
+      "footprint_tiles": [10, 1.2],
+      "height_px": 0
+    },
+    {
+      "id": "mat_3",
+      "zone": "A5",
+      "kind": "mat",
+      "name": "绝缘胶垫",
+      "rect": [8, 97, 18, 98.2],
+      "elevation_m": 0,
+      "height_m": 0.025,
+      "placement": "floor",
+      "footprint_tiles": [10, 1.2],
+      "height_px": 0
+    },
+    {
+      "id": "cable_trench",
+      "zone": "A5",
+      "kind": "cable_trench",
+      "name": "盖板电缆沟",
+      "rect": [6, 82.6, 46, 83.65],
+      "elevation_m": 0,
+      "height_m": 0.06,
+      "placement": "floor",
+      "footprint_tiles": [40, 1.05],
+      "height_px": 1
+    },
+    {
+      "id": "pump_a",
+      "zone": "A6",
+      "kind": "pump",
+      "name": "双联排水泵一",
+      "rect": [57.0, 78.5, 61.0, 81.5],
+      "elevation_m": -2.8,
+      "height_m": 1.65,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 3.0],
+      "height_px": 33
+    },
+    {
+      "id": "pump_b",
+      "zone": "A6",
+      "kind": "pump",
+      "name": "双联排水泵二",
+      "rect": [64.0, 78.5, 68.0, 81.5],
+      "elevation_m": -2.8,
+      "height_m": 1.65,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 3.0],
+      "height_px": 33
+    },
+    {
+      "id": "wheel",
+      "zone": "A6",
+      "kind": "drain_wheel",
+      "name": "红色手动泄压阀",
+      "rect": [68.5, 83.0, 70.2, 84.7],
+      "elevation_m": -2.8,
+      "height_m": 1.25,
+      "placement": "solid",
+      "footprint_tiles": [1.7, 1.7],
+      "height_px": 25
+    },
+    {
+      "id": "culvert",
+      "zone": "A6",
+      "kind": "culvert",
+      "name": "积水暗渠与格栅",
+      "rect": [65.0, 95.0, 87.0, 98.0],
+      "elevation_m": -2.8,
+      "height_m": 0.14,
+      "placement": "solid",
+      "footprint_tiles": [22.0, 3.0],
+      "height_px": 3
+    },
+    {
+      "id": "pipes",
+      "zone": "A6",
+      "kind": "pipes",
+      "name": "冷却管束",
+      "rect": [56.0, 75.0, 71.0, 77.0],
+      "elevation_m": -2.8,
+      "height_m": 2.3,
+      "placement": "solid",
+      "footprint_tiles": [15.0, 2.0],
+      "height_px": 46
+    },
+    {
+      "id": "camp",
+      "zone": "A6",
+      "kind": "camp",
+      "name": "先遣队遗骸营地与背包",
+      "rect": [91.5, 97.0, 97.5, 101.0],
+      "elevation_m": -2.8,
+      "height_m": 1.1,
+      "placement": "solid",
+      "footprint_tiles": [6.0, 4.0],
+      "height_px": 22
+    },
+    {
+      "id": "riser_mouth",
+      "zone": "A6",
+      "kind": "hatch",
+      "name": "地下电缆廊入口",
+      "rect": [96.0, 77.0, 100.0, 80.0],
+      "elevation_m": -2.8,
+      "height_m": 0.12,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 3.0],
+      "height_px": 2
+    },
+    {
+      "id": "pressure_gauge",
+      "zone": "A6",
+      "kind": "instrument",
+      "name": "泵组压力表架",
+      "rect": [72.0, 78.5, 74.0, 80.5],
+      "elevation_m": -2.8,
+      "height_m": 1.8,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 2.0],
+      "height_px": 36
+    },
+    {
+      "id": "relay_a",
+      "zone": "A7",
+      "kind": "server",
+      "name": "中继机柜组",
+      "rect": [82.0, 5.0, 85.0, 12.0],
+      "elevation_m": 1.2,
+      "height_m": 2.2,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 7.0],
+      "height_px": 44
+    },
+    {
+      "id": "relay_b",
+      "zone": "A7",
+      "kind": "server",
+      "name": "中继机柜组",
+      "rect": [87.0, 5.0, 90.0, 12.0],
+      "elevation_m": 1.2,
+      "height_m": 2.2,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 7.0],
+      "height_px": 44
+    },
+    {
+      "id": "crts",
+      "zone": "A7",
+      "kind": "console",
+      "name": "弧形CRT与43.2广播总控台",
+      "rect": [91.0, 3.0, 103.0, 8.0],
+      "elevation_m": 1.2,
+      "height_m": 2.15,
+      "placement": "solid",
+      "footprint_tiles": [12.0, 5.0],
+      "height_px": 43
+    },
+    {
+      "id": "schematic",
+      "zone": "A7",
+      "kind": "map_table",
+      "name": "发光行车沙盘",
+      "rect": [89.0, 17.0, 96.0, 22.0],
+      "elevation_m": 1.2,
+      "height_m": 1.05,
+      "placement": "solid",
+      "footprint_tiles": [7.0, 5.0],
+      "height_px": 21
+    },
+    {
+      "id": "patch",
+      "zone": "A7",
+      "kind": "cabinet",
+      "name": "机房配线柜",
+      "rect": [101.0, 24.0, 104.0, 29.0],
+      "elevation_m": 1.2,
+      "height_m": 2.0,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 5.0],
+      "height_px": 40
+    },
+    {
+      "id": "riser_top",
+      "zone": "A7",
+      "kind": "hatch",
+      "name": "服务器地板暗盖",
+      "rect": [96.0, 28.0, 100.0, 32.0],
+      "elevation_m": 1.2,
+      "height_m": 0.1,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 4.0],
+      "height_px": 2
+    },
+    {
+      "id": "pa_cab",
+      "zone": "A7",
+      "kind": "cabinet",
+      "name": "广播载波功放机柜",
+      "rect": [82.0, 22.0, 85.0, 27.0],
+      "elevation_m": 1.2,
+      "height_m": 2.05,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 5.0],
+      "height_px": 41
+    },
+    {
+      "id": "gantry",
+      "zone": "A8",
+      "kind": "gantry",
+      "name": "B2零号站台龙门与柱灯",
+      "rect": [112.0, 45.0, 119.0, 47.0],
+      "elevation_m": 0,
+      "height_m": 4.5,
+      "placement": "passage",
+      "solid_rects": [
+        [112, 45, 113.2, 46.2],
+        [117.8, 45.8, 119, 47]
+      ],
+      "footprint_tiles": [7.0, 2.0],
+      "height_px": 90
+    },
+    {
+      "id": "platform_clock",
+      "zone": "A8",
+      "kind": "clock",
+      "name": "23:59停摆站钟",
+      "rect": [112.5, 46.8, 113.6, 47.8],
+      "elevation_m": 2.8,
+      "height_m": 0.7,
+      "placement": "wall_mounted",
+      "footprint_tiles": [1.1, 1.0],
+      "height_px": 14
+    },
+    {
+      "id": "platform_bench",
+      "zone": "A8",
+      "kind": "bench",
+      "name": "候车长椅",
+      "rect": [121.0, 49.6, 123.7, 50.5],
+      "elevation_m": 0,
+      "height_m": 0.85,
+      "placement": "solid",
+      "footprint_tiles": [2.7, 0.9],
+      "height_px": 17
+    },
+    {
+      "id": "luggage",
+      "zone": "A8",
+      "kind": "suitcase",
+      "name": "贴椅端遗落箱",
+      "rect": [123.7, 49.7, 124.5, 50.35],
+      "elevation_m": 0,
+      "height_m": 0.55,
+      "placement": "solid",
+      "footprint_tiles": [0.8, 0.65],
+      "height_px": 11
+    },
+    {
+      "id": "platform_bench_b",
+      "zone": "A8",
+      "kind": "bench",
+      "name": "候车长椅",
+      "rect": [119.2, 60.0, 122.0, 60.9],
+      "elevation_m": 0,
+      "height_m": 0.85,
+      "placement": "solid",
+      "footprint_tiles": [2.8, 0.9],
+      "height_px": 17
+    },
+    {
+      "id": "signal_booth",
+      "zone": "A8",
+      "kind": "signal_booth",
+      "name": "S4信号值班亭及檐灯",
+      "rect": [112.0, 53.0, 116.0, 57.0],
+      "elevation_m": 0,
+      "height_m": 2.85,
+      "placement": "solid",
+      "footprint_tiles": [4.0, 4.0],
+      "height_px": 57
+    },
+    {
+      "id": "extinguisher",
+      "zone": "A8",
+      "kind": "fire_extinguisher",
+      "name": "S4东墙贴壁灭火器",
+      "rect": [116.0, 54.0, 116.45, 54.45],
+      "elevation_m": 0,
+      "height_m": 0.58,
+      "placement": "solid",
+      "footprint_tiles": [0.45, 0.45],
+      "height_px": 12
+    },
+    {
+      "id": "freight",
+      "zone": "A8",
+      "kind": "crates",
+      "name": "南段货运木箱",
+      "rect": [112.0, 75.0, 118.0, 78.2],
+      "elevation_m": 0,
+      "height_m": 1.5,
+      "placement": "solid",
+      "footprint_tiles": [6.0, 3.2],
+      "height_px": 30
+    },
+    {
+      "id": "dwarf_signal",
+      "zone": "A8",
+      "kind": "signal",
+      "name": "矮柱货运信号",
+      "rect": [125.0, 83.0, 126.0, 84.0],
+      "elevation_m": 0,
+      "height_m": 1.1,
+      "placement": "solid",
+      "footprint_tiles": [1.0, 1.0],
+      "height_px": 22
+    },
+    {
+      "id": "freight_relays",
+      "zone": "A8",
+      "kind": "relay",
+      "name": "南端继电箱",
+      "rect": [111.0, 82.0, 115.4, 84.0],
+      "elevation_m": 0,
+      "height_m": 1.6,
+      "placement": "solid",
+      "footprint_tiles": [4.4, 2.0],
+      "height_px": 32
+    },
+    {
+      "id": "tactile",
+      "zone": "A8",
+      "kind": "tactile_strip",
+      "name": "黄黑警戒线",
+      "rect": [128.8, 6, 130, 96],
+      "elevation_m": 0,
+      "height_m": 0.04,
+      "placement": "floor",
+      "footprint_tiles": [1.2, 90],
+      "height_px": 1
+    },
+    {
+      "id": "black_box",
+      "zone": "A9",
+      "kind": "console",
+      "name": "驾驶室黑匣子控制台",
+      "rect": [133.0, 24.4, 135.6, 25.7],
+      "elevation_m": 0,
+      "height_m": 1.25,
+      "placement": "solid",
+      "footprint_tiles": [2.6, 1.3],
+      "height_px": 25
+    },
+    {
+      "id": "cab_partition",
+      "zone": "A9",
+      "kind": "cabinet",
+      "name": "驾驶室设备柜",
+      "rect": [135.6, 26.5, 136.5, 28.3],
+      "elevation_m": 0,
+      "height_m": 1.55,
+      "placement": "solid",
+      "footprint_tiles": [0.9, 1.8],
+      "height_px": 31
+    },
+    {
+      "id": "rack_2",
+      "zone": "A9",
+      "kind": "rack",
+      "name": "第二节列车行李架",
+      "rect": [135.5, 48.0, 136.6, 49.5],
+      "elevation_m": 1.65,
+      "height_m": 0.45,
+      "placement": "overhead",
+      "footprint_tiles": [1.1, 1.5],
+      "height_px": 9
+    },
+    {
+      "id": "m04",
+      "zone": "A10",
+      "kind": "hydraulic_door",
+      "name": "M04液压防爆门与手摇接口",
+      "rect": [152.0, 14.0, 158.0, 24.0],
+      "elevation_m": 0,
+      "height_m": 3.45,
+      "placement": "solid",
+      "footprint_tiles": [6.0, 10.0],
+      "height_px": 69
+    },
+    {
+      "id": "vent_a",
+      "zone": "A10",
+      "kind": "vent",
+      "name": "应急通风井",
+      "rect": [154.0, 35.0, 157.0, 40.0],
+      "elevation_m": 0,
+      "height_m": 2.2,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 5.0],
+      "height_px": 44
+    },
+    {
+      "id": "vent_b",
+      "zone": "A10",
+      "kind": "vent",
+      "name": "应急通风井",
+      "rect": [154.0, 68.0, 157.0, 73.0],
+      "elevation_m": 0,
+      "height_m": 2.2,
+      "placement": "solid",
+      "footprint_tiles": [3.0, 5.0],
+      "height_px": 44
+    },
+    {
+      "id": "sump_cab",
+      "zone": "A10",
+      "kind": "cabinet",
+      "name": "侧台排水控制柜",
+      "rect": [155.0, 49.0, 157.0, 52.0],
+      "elevation_m": 0,
+      "height_m": 1.75,
+      "placement": "solid",
+      "footprint_tiles": [2.0, 3.0],
+      "height_px": 35
+    },
+    {
+      "id": "seats_1",
+      "zone": "A9",
+      "kind": "seats",
+      "name": "不锈钢座椅",
+      "rect": [135.5, 31.2, 136.5, 34.5],
+      "elevation_m": 0,
+      "height_m": 0.83,
+      "placement": "solid",
+      "footprint_tiles": [1.0, 3.3],
+      "height_px": 17
+    },
+    {
+      "id": "straps_1",
+      "zone": "A9",
+      "kind": "straps",
+      "name": "车厢吊环",
+      "rect": [134.3, 31, 134.6, 41],
+      "elevation_m": 1.92,
+      "height_m": 0.27,
+      "placement": "overhead",
+      "footprint_tiles": [0.3, 10],
+      "height_px": 5
+    },
+    {
+      "id": "seats_2",
+      "zone": "A9",
+      "kind": "seats",
+      "name": "不锈钢座椅",
+      "rect": [135.5, 44.2, 136.5, 47.5],
+      "elevation_m": 0,
+      "height_m": 0.83,
+      "placement": "solid",
+      "footprint_tiles": [1.0, 3.3],
+      "height_px": 17
+    },
+    {
+      "id": "straps_2",
+      "zone": "A9",
+      "kind": "straps",
+      "name": "车厢吊环",
+      "rect": [134.3, 44, 134.6, 56],
+      "elevation_m": 1.92,
+      "height_m": 0.27,
+      "placement": "overhead",
+      "footprint_tiles": [0.3, 12],
+      "height_px": 5
+    },
+    {
+      "id": "seats_3",
+      "zone": "A9",
+      "kind": "seats",
+      "name": "不锈钢座椅",
+      "rect": [135.5, 59.2, 136.5, 62.5],
+      "elevation_m": 0,
+      "height_m": 0.83,
+      "placement": "solid",
+      "footprint_tiles": [1.0, 3.3],
+      "height_px": 17
+    },
+    {
+      "id": "straps_3",
+      "zone": "A9",
+      "kind": "straps",
+      "name": "车厢吊环",
+      "rect": [134.3, 59, 134.6, 71],
+      "elevation_m": 1.92,
+      "height_m": 0.27,
+      "placement": "overhead",
+      "footprint_tiles": [0.3, 12],
+      "height_px": 5
+    }
+  ],
+  "portals": [
+    {
+      "id": "S1",
+      "name": "检票阵与锁闭边门",
+      "zones": [
+        "A1",
+        "A2"
+      ],
+      "kind": "fare_line",
+      "anchor": [21, 34, 3.2],
+      "path": [
+        [19.9, 30.5, 3.2],
+        [19.9, 34, 3.2],
+        [19.9, 35.5, 3.2]
+      ],
+      "rule": "安检后刷票／刷卡、撬边门／翻闸登记报警",
+      "axis": "z",
+      "at": 34,
+      "span": [0, 52],
+      "side_path": [
+        [46, 32, 3.2],
+        [46, 34, 3.2],
+        [46, 46, 3.2],
+        [46, 47, 3.2]
+      ],
+      "requires_screening": true,
+      "requires_any_of": [
+        [
+          "screened",
+          "K02"
+        ],
+        [
+          "screened",
+          "K10"
+        ],
+        [
+          "screened",
+          "K05"
+        ],
+        [
+          "screened",
+          "staff_badge"
+        ]
+      ],
+      "forced_crossing": {
+        "action": "vault_turnstile",
+        "requires": [
+          "screened"
+        ],
+        "produces": [
+          "alarm_vault",
+          "voiceprint_alarm"
+        ],
+        "does_not_open_gate": true
+      }
+    },
+    {
+      "id": "S2",
+      "name": "客服后室锁门",
+      "zones": [
+        "A2",
+        "A2_back_office"
+      ],
+      "kind": "staff_door",
+      "anchor": [41.5, 46, 3.2],
+      "path": [
+        [41.5, 47.5, 3.2],
+        [41.5, 44.5, 3.2]
+      ],
+      "rule": "安检台备用小钥匙／破窗锥，或断柄撬棍",
+      "axis": "z",
+      "at": 46,
+      "span": [40, 43],
+      "requires_any_of": [
+        [
+          "spare_counter_key"
+        ],
+        [
+          "glass_punch"
+        ],
+        [
+          "K05"
+        ]
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "双联扶梯与步梯",
+      "zones": [
+        "A2",
+        "A3"
+      ],
+      "kind": "escalator",
+      "anchor": [52, 53, 2],
+      "path": [
+        [45, 53, 3.2],
+        [49, 53, 3.2],
+        [56, 53, 0],
+        [60, 53, 0]
+      ],
+      "rule": "已付费可通行",
+      "axis": "x",
+      "at": 52,
+      "span": [48, 58],
+      "requires_any_of": [
+        []
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "员工专用门",
+      "zones": [
+        "A3",
+        "A4"
+      ],
+      "kind": "staff_door",
+      "anchor": [60, 34, 0],
+      "path": [
+        [60, 36, 0],
+        [60, 32, 0]
+      ],
+      "rule": "员工通用钥匙",
+      "axis": "z",
+      "at": 34,
+      "span": [58, 62],
+      "requires_any_of": [
+        [
+          "K03"
+        ]
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "高压禁入防火门",
+      "zones": [
+        "A3",
+        "A5"
+      ],
+      "kind": "fire_door",
+      "anchor": [52, 72, 0],
+      "path": [
+        [67, 72, 0],
+        [52, 72, 0],
+        [49, 72, 0]
+      ],
+      "rule": "员工通用钥匙；变电室内可推逃生杆反开",
+      "axis": "x",
+      "at": 52,
+      "span": [70, 74],
+      "requires_any_of": [
+        [
+          "K03"
+        ]
+      ],
+      "reverse_from_A5": {
+        "requires": [],
+        "action": "push_panic_bar"
+      }
+    },
+    {
+      "id": "S6",
+      "name": "电缆防爆门与工务梯",
+      "zones": [
+        "A5",
+        "A6"
+      ],
+      "kind": "cable_door",
+      "anchor": [52, 90.5, 0],
+      "path": [
+        [49, 90.5, 0],
+        [52, 90.5, 0],
+        [58, 90.5, -2.8],
+        [60, 90.5, -2.8]
+      ],
+      "rule": "高压绝缘钳剪断锈蚀铅丝",
+      "axis": "x",
+      "at": 52,
+      "span": [88, 93],
+      "requires_any_of": [
+        [
+          "K07"
+        ]
+      ]
+    },
+    {
+      "id": "S7",
+      "name": "OCC刷卡气密门",
+      "zones": [
+        "A4",
+        "A7"
+      ],
+      "kind": "airlock",
+      "anchor": [80, 16, 0],
+      "path": [
+        [78, 16, 0],
+        [80, 16, 0],
+        [83, 16, 1.2],
+        [85, 16, 1.2]
+      ],
+      "rule": "车控室门禁卡",
+      "axis": "x",
+      "at": 80,
+      "span": [14, 18],
+      "requires_any_of": [
+        [
+          "K06"
+        ]
+      ]
+    },
+    {
+      "id": "S8",
+      "name": "服务器电缆竖井",
+      "zones": [
+        "A6",
+        "A7"
+      ],
+      "kind": "riser",
+      "anchor": [98, 30, 1.2],
+      "path": [
+        [98, 79, -2.8],
+        [98, 30, -2.8],
+        [98, 30, 1.2]
+      ],
+      "rule": "排干积水后从B3电缆廊上爬",
+      "rect": [96, 28, 100, 32],
+      "buried": true,
+      "requires_any_of": [
+        [
+          "drained"
+        ]
+      ]
+    },
+    {
+      "id": "S9",
+      "name": "泵房内插销暗门",
+      "zones": [
+        "A3",
+        "A6"
+      ],
+      "kind": "bolted_door",
+      "anchor": [78, 74, 0],
+      "path": [
+        [78, 72, 0],
+        [78, 74, 0],
+        [78, 79, -2.8]
+      ],
+      "rule": "先从泵房内侧拔插销，再双向通行",
+      "axis": "z",
+      "at": 74,
+      "span": [76, 80],
+      "requires_any_of": [
+        [
+          "bolt_released"
+        ]
+      ],
+      "unlock_from_A6": {
+        "requires": [],
+        "produces": [
+          "bolt_released"
+        ]
+      }
+    },
+    {
+      "id": "S10",
+      "name": "平层站台主拱门",
+      "zones": [
+        "A3",
+        "A8"
+      ],
+      "kind": "arch",
+      "anchor": [108, 50, 0],
+      "path": [
+        [105, 50, 0],
+        [108, 50, 0],
+        [111, 50, 0]
+      ],
+      "rule": "B2平层开放",
+      "axis": "x",
+      "at": 108,
+      "span": [44, 56],
+      "requires_any_of": [
+        []
+      ]
+    },
+    {
+      "id": "S11",
+      "name": "北轨下人行地道",
+      "zones": [
+        "A8",
+        "A10"
+      ],
+      "kind": "underpass",
+      "anchor": [122, 11, 0],
+      "path": [
+        [122, 11, 0],
+        [129.4, 11, -4.2],
+        [146.4, 11, -4.2],
+        [148, 11, -4.2],
+        [148, 18.4, 0]
+      ],
+      "rule": "由北站台下穿双轨，东侧折梯登上M04门前",
+      "rect": [122, 8, 148, 14],
+      "stairs": [
+        [121.8, 8, 129.7, 14],
+        [146.4, 11, 150.1, 18.4]
+      ],
+      "buried": true,
+      "requires_any_of": [
+        []
+      ]
+    },
+    {
+      "id": "S12",
+      "name": "南轨下防爆水道",
+      "zones": [
+        "A6",
+        "A10"
+      ],
+      "kind": "underpass",
+      "anchor": [108, 89, -2.8],
+      "path": [
+        [106, 89, -2.8],
+        [108, 89, -2.8],
+        [112, 89, -4.2],
+        [146.4, 89, -4.2],
+        [148, 89, -4.2],
+        [148, 81.6, 0]
+      ],
+      "rule": "排水后由管廊直抵东侧检修台，再沿台北行",
+      "rect": [108, 86, 148, 92],
+      "stairs": [
+        [107.8, 86, 112, 92],
+        [146.4, 81.6, 150.1, 89]
+      ],
+      "buried": true,
+      "requires_any_of": [
+        [
+          "drained"
+        ]
+      ]
+    }
+  ],
+  "rails": [
+    {
+      "id": "track_1",
+      "rect": [130, 0, 138, 104],
+      "elevation_m": -1.8
+    },
+    {
+      "id": "track_2",
+      "rect": [138, 0, 146, 104],
+      "elevation_m": -1.8
+    }
+  ],
+  "train": {
+    "zone": "A9",
+    "track": "track_1",
+    "rect": [131, 24, 137, 72],
+    "support_elevation_m": -1.8,
+    "floor_m": 0,
+    "cab": {
+      "id": "cab",
+      "rect": [131, 24, 137, 29],
+      "staff_door": {
+        "rect": [132, 28.75, 133.8, 29.25],
+        "floor_m": 0,
+        "state": "ajar",
+        "connects": "car_1"
+      }
+    },
+    "cars": [
+      {
+        "id": "car_1",
+        "rect": [131, 29, 137, 42]
+      },
+      {
+        "id": "car_2",
+        "rect": [131, 42, 137, 57]
+      },
+      {
+        "id": "car_3",
+        "rect": [131, 57, 137, 72]
+      }
+    ],
+    "doors": [
+      {
+        "id": "car_1_door_1",
+        "rect": [130, 31, 131, 32.5],
+        "floor_m": 0,
+        "side": "west",
+        "kind": "door_sill"
+      },
+      {
+        "id": "car_1_door_2",
+        "rect": [130, 38, 131, 39.5],
+        "floor_m": 0,
+        "side": "west",
+        "kind": "door_sill"
+      },
+      {
+        "id": "car_2_door_1",
+        "rect": [130, 44, 131, 45.5],
+        "floor_m": 0,
+        "side": "west",
+        "kind": "door_sill"
+      },
+      {
+        "id": "car_2_door_2",
+        "rect": [130, 53, 131, 54.5],
+        "floor_m": 0,
+        "side": "west",
+        "kind": "door_sill"
+      },
+      {
+        "id": "car_3_door_1",
+        "rect": [130, 59, 131, 60.5],
+        "floor_m": 0,
+        "side": "west",
+        "kind": "door_sill"
+      },
+      {
+        "id": "car_3_door_2",
+        "rect": [130, 68, 131, 69.5],
+        "floor_m": 0,
+        "side": "west",
+        "kind": "door_sill"
+      }
+    ],
+    "boarding": "车门西面与站台同高。打开的车门各自展开 1 m 渡板，只到达本车门槛。",
+    "gangways": [
+      {
+        "rect": [133, 41.5, 135, 42.5],
+        "floor_m": 0
+      },
+      {
+        "rect": [133, 56.5, 135, 57.5],
+        "floor_m": 0
+      }
+    ]
+  },
+  "security": {
+    "funnel_z": 21,
+    "paid_z": 34,
+    "funnel_barrier": [
+      {
+        "span": [0, 10],
+        "kind": "glass"
+      },
+      {
+        "span": [10, 13],
+        "kind": "xray_belt",
+        "fixture": "xray"
+      },
+      {
+        "span": [13, 16.5],
+        "kind": "detector",
+        "fixture": "detector"
+      },
+      {
+        "span": [16.5, 20],
+        "kind": "security_desk",
+        "fixture": "security_desk"
+      },
+      {
+        "span": [20, 34],
+        "kind": "glass"
+      },
+      {
+        "span": [34, 44],
+        "kind": "sealed_booth",
+        "fixture": "ticket_booth"
+      },
+      {
+        "span": [44, 52],
+        "kind": "glass"
+      }
+    ],
+    "paid_barrier": [
+      {
+        "span": [0, 8],
+        "kind": "glass"
+      },
+      {
+        "span": [8, 34],
+        "kind": "turnstile_array"
+      },
+      {
+        "span": [34, 44],
+        "kind": "sealed_booth",
+        "fixture": "ticket_booth"
+      },
+      {
+        "span": [44, 48],
+        "kind": "locked_gate",
+        "fixture": "staff_gate"
+      },
+      {
+        "span": [48, 52],
+        "kind": "concrete"
+      }
+    ],
+    "turnstile_lane_count": 12,
+    "passenger_lane_x": [13, 16.5],
+    "spawn": [20.5, 3, 3.2],
+    "serpentine_path": [
+      [20.5, 3],
+      [20.5, 7.5],
+      [6.5, 7.5],
+      [6.5, 11.8],
+      [20.5, 11.8],
+      [20.5, 16],
+      [14.8, 16],
+      [14.8, 25]
+    ],
+    "barrier_contact": "full-width closed frontage including booth footprint; X-ray luggage opening does not admit pedestrians",
+    "first_visit": {
+      "initial_power": [
+        "xray"
+      ],
+      "load_limit": 2,
+      "side_gate_locked": true,
+      "service_counter_token": "备用小钥匙（S2 环境交互）",
+      "alarmed_alternative": "检票阻挡上主动翻越，登记声纹警报"
+    },
+    "booth_envelope": [34, 18, 44, 34],
+    "screening_event": {
+      "trigger_rect": [13.3, 20.9, 16.2, 21.1],
+      "zone": "A1",
+      "one_way": "south",
+      "on_exit": "screened"
+    },
+    "staff_sleeve": {
+      "rect": [44, 34, 48, 46],
+      "exit": [46, 46, 3.2],
+      "separate_from": "A2_back_office"
+    }
+  },
+  "puzzle_stations": [
+    {
+      "id": "Q1",
+      "zone": "A1",
+      "name": "X光安检机",
+      "fixture": "xray",
+      "anchor": [11.5, 20.5, 4.3],
+      "approach": [13.5, 17.5, 3.2],
+      "detail": "安检供电后透视 K01 夹层，取 K02 与一枚黄神越章泥封。",
+      "requires": [
+        "power:xray",
+        "K01"
+      ],
+      "produces": [
+        "K02",
+        "case_opened"
+      ]
+    },
+    {
+      "id": "Q2",
+      "zone": "A5",
+      "name": "全站双路配电总控盘",
+      "fixture": "switchboard",
+      "anchor": [9, 65.5, 2.0],
+      "approach": [9, 67.5, 0],
+      "detail": "四路负载任选最多两路；绝缘手套可避免操作时受电击。",
+      "loads": [
+        "xray",
+        "occ",
+        "platform_light",
+        "m04"
+      ],
+      "maximum_active": 2,
+      "protection": "K04"
+    },
+    {
+      "id": "Q3",
+      "zone": "A6",
+      "name": "泵房手动泄压阀",
+      "fixture": "wheel",
+      "anchor": [69.4, 83.8, -1.7],
+      "approach": [70.5, 85.5, -2.8],
+      "detail": "手动泄压排水，暗渠底的 K09、南侧穿轨暗道及竖井底道可达。",
+      "produces": [
+        "drained"
+      ]
+    },
+    {
+      "id": "Q4",
+      "zone": "A7",
+      "name": "43.2Hz广播总控台",
+      "fixture": "crts",
+      "anchor": [96, 7, 2.8],
+      "approach": [96, 9.5, 1.2],
+      "detail": "插入 K08、给 OCC 供电后可逆频、播放诱饵或用停运证据和磁带解职。",
+      "requires": [
+        "K08",
+        "power:occ"
+      ],
+      "modes": {
+        "invert": [
+          "calibrated"
+        ],
+        "decoy": [
+          "decoy_transmitted"
+        ],
+        "dismiss": {
+          "requires": [
+            "E02",
+            "E04",
+            "K11"
+          ],
+          "produces": [
+            "dismissed",
+            "ending:IF"
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q5",
+      "zone": "A10",
+      "name": "M04液压防爆逃生门",
+      "fixture": "m04",
+      "anchor": [152, 18.7, 1.1],
+      "approach": [150.5, 19.5, 0],
+      "detail": "检票员封锁解除后电动开启，或使用 K09 摇柄持续防守八秒。",
+      "modes": {
+        "electric": [
+          "power:m04",
+          "inspector_defeated"
+        ],
+        "manual": [
+          "K09",
+          "defend_8_seconds"
+        ]
+      }
+    }
+  ],
+  "key_items": [
+    {
+      "id": "K01",
+      "zone": "A1",
+      "name": "1999血迹行李箱",
+      "fixture": "blood_case",
+      "anchor": [11.5, 19.0, 4.3],
+      "approach": [13.5, 17.5, 3.2],
+      "detail": "安检带卡住的箱体，透视可开启夹层与备用封泥。"
+    },
+    {
+      "id": "K02",
+      "zone": "A1",
+      "name": "旧单程票",
+      "fixture": "blood_case",
+      "anchor": [11.6, 19.1, 4.45],
+      "approach": [13.5, 17.5, 3.2],
+      "detail": "夹层显影后取得，刷闸合法进入付费区。",
+      "alternative_sources": [
+        {
+          "zone": "A2",
+          "fixture": "lost_lockers",
+          "anchor": [2, 41.5, 4.3]
+        }
+      ]
+    },
+    {
+      "id": "K03",
+      "zone": "A2",
+      "name": "员工通用钥匙",
+      "fixture": "office_desk",
+      "anchor": [38.3, 37, 4],
+      "approach": [38.5, 39.5, 3.2],
+      "detail": "后室值班桌抽屉，开启员工门及高压防火门。"
+    },
+    {
+      "id": "K04",
+      "zone": "A2",
+      "name": "防静电绝缘手套",
+      "fixture": "lost_lockers",
+      "anchor": [2, 40, 4.45],
+      "approach": [4.5, 40.5, 3.2],
+      "detail": "失物招领04号柜，隔离高压盘与带电电缆。"
+    },
+    {
+      "id": "K05",
+      "zone": "A3",
+      "name": "断柄撬棍",
+      "fixture": "cistern",
+      "anchor": [54.5, 68, 0.75],
+      "approach": [57.5, 67.5, 0],
+      "detail": "公厕水箱后，撬开员工边门、卷帘门或锈柜会制造声纹。"
+    },
+    {
+      "id": "K06",
+      "zone": "A4",
+      "name": "车控室门禁卡",
+      "fixture": "locker03",
+      "anchor": [55.6, 8, 1.1],
+      "approach": [58.5, 8.5, 0],
+      "detail": "陈国栋03号更衣柜，刷开S7气密门。"
+    },
+    {
+      "id": "K07",
+      "zone": "A5",
+      "name": "高压绝缘钳",
+      "fixture": "tooltable",
+      "anchor": [39, 65, 1.05],
+      "approach": [39.5, 67.5, 0],
+      "detail": "剪开S6锈链，也可剪断S4亭外异常馈线。"
+    },
+    {
+      "id": "K08",
+      "zone": "A5",
+      "name": "大功率备用保险丝",
+      "fixture": "spare_fuse",
+      "anchor": [30, 65, 1.1],
+      "approach": [30.5, 67.5, 0],
+      "detail": "带回OCC插入广播主控台，恢复逆频发射。"
+    },
+    {
+      "id": "K09",
+      "zone": "A6",
+      "name": "M04机械应急摇柄",
+      "fixture": "culvert",
+      "anchor": [83, 96, -2.65],
+      "approach": [83.5, 94.5, -2.8],
+      "detail": "泄水后在渠底发现，可机械开启M04。"
+    },
+    {
+      "id": "K10",
+      "zone": "A9",
+      "name": "1999.11.29已打孔旧月票",
+      "fixture": "seats_1",
+      "anchor": [136, 32, 0.65],
+      "approach": [134.7, 32.5, 0],
+      "detail": "一号车厢座椅缝；抵消前两次检票打孔，并可刷闸。"
+    },
+    {
+      "id": "K11",
+      "zone": "A9",
+      "name": "黑匣子行车记录磁带",
+      "fixture": "black_box",
+      "anchor": [134.3, 25, 1.15],
+      "approach": [134, 26.3, 0],
+      "detail": "车头驾驶台，IF线正式停运播报录音。"
+    },
+    {
+      "id": "K12",
+      "zone": "A7",
+      "name": "S4亭道岔覆写钥匙",
+      "fixture": "crts",
+      "anchor": [100, 7, 2.25],
+      "approach": [100, 9.5, 1.2],
+      "detail": "调度抽屉，配合站台应急强光打断检票员处决。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "zone": "A1",
+      "name": "B1停运应急封站通知",
+      "fixture": "ticket_booth",
+      "anchor": [34.1, 26.5, 4.7],
+      "approach": [33, 26.5, 3.2],
+      "detail": "末班禁越黄线、无票三孔处决。"
+    },
+    {
+      "id": "E02",
+      "zone": "A2",
+      "name": "1999.11.29末班调度签收单",
+      "fixture": "office_desk",
+      "anchor": [36.8, 37, 4.17],
+      "approach": [37, 39.5, 3.2],
+      "detail": "23:59紧急制动与老站长陈国栋签名。"
+    },
+    {
+      "id": "E03",
+      "zone": "A3",
+      "name": "先遣考生洗手间血字笔记",
+      "fixture": "washbasins",
+      "anchor": [55.7, 61.3, 1.65],
+      "approach": [55.5, 63.5, 0],
+      "detail": "假播报缺少腕表震动，警示强拆配电箱。"
+    },
+    {
+      "id": "E04",
+      "zone": "A4",
+      "name": "零号站台封站事故密档",
+      "fixture": "archive",
+      "anchor": [71, 5.5, 1.45],
+      "approach": [71, 8.3, 0],
+      "detail": "误发43.2Hz载波、越线踩踏与封门窒息。"
+    },
+    {
+      "id": "E05",
+      "zone": "A5",
+      "name": "高压配电双路负荷铭牌",
+      "fixture": "switchboard",
+      "anchor": [12, 65.5, 1.8],
+      "approach": [12, 67.5, 0],
+      "detail": "记录四种负载与双路上限。"
+    },
+    {
+      "id": "E06",
+      "zone": "A6",
+      "name": "先遣队43.2Hz逆频实录录音笔",
+      "fixture": "camp",
+      "anchor": [93.5, 99, -2.05],
+      "approach": [94.5, 96.5, -2.8],
+      "detail": "现场记录证实电磁／剑印或调度逆频可破伪播报。"
+    },
+    {
+      "id": "E07",
+      "zone": "A7",
+      "name": "OCC 43.2Hz频段校准日志",
+      "fixture": "crts",
+      "anchor": [94.5, 7.5, 2.55],
+      "approach": [94.5, 9.5, 1.2],
+      "detail": "记录逆频参数与回放正式停运指令步骤。"
+    },
+    {
+      "id": "E08",
+      "zone": "A8",
+      "name": "S4信号亭值班交接簿",
+      "fixture": "signal_booth",
+      "anchor": [114.7, 55, 1.0],
+      "approach": [116.8, 56.2, 0],
+      "detail": "标出北地道和M04液压门。"
+    },
+    {
+      "id": "E09",
+      "zone": "A9",
+      "name": "0号车厢乘客遗书残页",
+      "fixture": "car_2",
+      "anchor": [133.5, 56.5, 0.2],
+      "approach": [133.5, 56.4, 0],
+      "detail": "二号车连接处，侧证锁门后仍有诱导越线播报。"
+    },
+    {
+      "id": "E10",
+      "zone": "A10",
+      "name": "M04防爆竖井检修铭牌",
+      "fixture": "m04",
+      "anchor": [152.1, 17.3, 1.6],
+      "approach": [150.5, 17.5, 0],
+      "detail": "列出电动开启和机械脱出两种机制。"
+    }
+  ],
+  "loot_caches": [
+    {
+      "id": "L01",
+      "zone": "A2",
+      "name": "饮料售货机",
+      "fixture": "vending",
+      "anchor": [2, 50, 4.45],
+      "approach": [4, 50, 3.2],
+      "detail": "功能饮料，回满体力"
+    },
+    {
+      "id": "L02",
+      "zone": "A3",
+      "name": "半落闸便利店",
+      "fixture": "store",
+      "anchor": [73, 61.3, 0.8],
+      "approach": [73, 60, 0],
+      "detail": "应急干粮、手电电池"
+    },
+    {
+      "id": "L03",
+      "zone": "A3",
+      "name": "药店卷帘货架",
+      "fixture": "pharmacy",
+      "anchor": [83, 61.4, 1.05],
+      "approach": [83, 60, 0],
+      "detail": "纳米急救喷雾×2"
+    },
+    {
+      "id": "L04",
+      "zone": "A4",
+      "name": "员工茶水间药包",
+      "fixture": "tea_counter",
+      "anchor": [58.5, 24, 1.05],
+      "approach": [59, 25.8, 0],
+      "detail": "止血绷带、便携急救包"
+    },
+    {
+      "id": "L05",
+      "zone": "A5",
+      "name": "工务工具墙",
+      "fixture": "tool_wall",
+      "anchor": [45, 98.5, 1.45],
+      "approach": [45, 97.2, 0],
+      "detail": "电弧声学诱饵×1、绝缘胶带"
+    },
+    {
+      "id": "L06",
+      "zone": "A6",
+      "name": "先遣小队背包",
+      "fixture": "camp",
+      "anchor": [96.3, 99, -2.35],
+      "approach": [96.7, 96.4, -2.8],
+      "detail": "纳米急救喷雾×1、电弧声学诱饵×1"
+    },
+    {
+      "id": "L07",
+      "zone": "A8",
+      "name": "贴椅端遗落行李",
+      "fixture": "luggage",
+      "anchor": [124.1, 50.1, 0.58],
+      "approach": [124.5, 51.1, 0],
+      "detail": "黄神越章泥封×1"
+    },
+    {
+      "id": "L08",
+      "zone": "A9",
+      "name": "二号车厢行李架",
+      "fixture": "rack_2",
+      "anchor": [136, 48.7, 1.85],
+      "approach": [135, 48.5, 0],
+      "detail": "停摆时刻表·红鬼烛×1、黄神越章泥封×1"
+    }
+  ],
+  "routes": [
+    {
+      "id": "M1",
+      "name": "逆频斩杀离站",
+      "color": "#ebae68",
+      "path": [
+        [20.5, 3, 3.2],
+        [20.5, 7.5, 3.2],
+        [6.5, 7.5, 3.2],
+        [6.5, 11.8, 3.2],
+        [20.5, 11.8, 3.2],
+        [20.5, 16, 3.2],
+        [14.8, 16, 3.2],
+        [14.5, 15.5, 3.2],
+        [13.5, 15.5, 3.2],
+        [13.5, 17.5, 3.2],
+        [17.5, 17.5, 3.2],
+        [14.8, 17.5, 3.2],
+        [14.8, 25, 3.2],
+        [14.5, 24.5, 3.2],
+        [13.5, 24.5, 3.2],
+        [13.5, 25, 3.2],
+        [13.5, 30.5, 3.2],
+        [19.9, 30.5, 3.2],
+        [19.9, 34, 3.2],
+        [19.9, 35.5, 3.2],
+        [19.5, 35.5, 3.2],
+        [19.5, 47.5, 3.2],
+        [41.5, 47.5, 3.2],
+        [41.5, 44.5, 3.2],
+        [38.5, 44.5, 3.2],
+        [38.5, 39.5, 3.2],
+        [37, 39.5, 3.2],
+        [37.5, 39.5, 3.2],
+        [37.5, 44.5, 3.2],
+        [41.5, 44.5, 3.2],
+        [41.5, 47.5, 3.2],
+        [4.5, 47.5, 3.2],
+        [4.5, 40.5, 3.2],
+        [4.5, 52.5, 3.2],
+        [44.5, 52.5, 3.2],
+        [45, 53, 3.2],
+        [49, 53, 3.2],
+        [56, 53, 0],
+        [60, 53, 0],
+        [59.5, 52.5, 0],
+        [59.5, 59.5, 0],
+        [66.5, 59.5, 0],
+        [66.5, 71.5, 0],
+        [67, 72, 0],
+        [52, 72, 0],
+        [49, 72, 0],
+        [48.5, 71.5, 0],
+        [30.5, 71.5, 0],
+        [30.5, 67.5, 0],
+        [9, 67.5, 0],
+        [8.5, 67.5, 0],
+        [8.5, 71.5, 0],
+        [48.5, 71.5, 0],
+        [49, 72, 0],
+        [52, 72, 0],
+        [67, 72, 0],
+        [66.5, 71.5, 0],
+        [66.5, 59.5, 0],
+        [59.5, 59.5, 0],
+        [59.5, 35.5, 0],
+        [60, 36, 0],
+        [60, 32, 0],
+        [59.5, 31.5, 0],
+        [59.5, 25.5, 0],
+        [61.5, 25.5, 0],
+        [61.5, 22.5, 0],
+        [58.5, 22.5, 0],
+        [58.5, 8.5, 0],
+        [58.5, 15.5, 0],
+        [77.5, 15.5, 0],
+        [78, 16, 0],
+        [80, 16, 0],
+        [83, 16, 1.2],
+        [85, 16, 1.2],
+        [84.5, 15.5, 1.2],
+        [84.5, 12.5, 1.2],
+        [90.5, 12.5, 1.2],
+        [90.5, 9.5, 1.2],
+        [94.5, 9.5, 1.2],
+        [96, 9.5, 1.2],
+        [90.5, 9.5, 1.2],
+        [90.5, 12.5, 1.2],
+        [84.5, 12.5, 1.2],
+        [84.5, 15.5, 1.2],
+        [85, 16, 1.2],
+        [83, 16, 1.2],
+        [80, 16, 0],
+        [78, 16, 0],
+        [77.5, 15.5, 0],
+        [61.5, 15.5, 0],
+        [61.5, 25.5, 0],
+        [59.5, 25.5, 0],
+        [59.5, 31.5, 0],
+        [60, 32, 0],
+        [60, 36, 0],
+        [59.5, 35.5, 0],
+        [59.5, 49.5, 0],
+        [104.5, 49.5, 0],
+        [105, 50, 0],
+        [108, 50, 0],
+        [111, 50, 0],
+        [110.5, 49.5, 0],
+        [110.5, 52.5, 0],
+        [116.5, 52.5, 0],
+        [116.5, 53.5, 0],
+        [117.5, 53.5, 0],
+        [117.5, 55.5, 0],
+        [120.5, 55.5, 0],
+        [117.5, 55.5, 0],
+        [117.5, 53.5, 0],
+        [116.5, 53.5, 0],
+        [116.5, 52.5, 0],
+        [110.5, 52.5, 0],
+        [110.5, 49.5, 0],
+        [111, 50, 0],
+        [108, 50, 0],
+        [105, 50, 0],
+        [104.5, 49.5, 0],
+        [66.5, 49.5, 0],
+        [66.5, 71.5, 0],
+        [67, 72, 0],
+        [52, 72, 0],
+        [49, 72, 0],
+        [48.5, 71.5, 0],
+        [8.5, 71.5, 0],
+        [8.5, 67.5, 0],
+        [9, 67.5, 0],
+        [8.5, 67.5, 0],
+        [8.5, 71.5, 0],
+        [48.5, 71.5, 0],
+        [49, 72, 0],
+        [52, 72, 0],
+        [67, 72, 0],
+        [66.5, 71.5, 0],
+        [66.5, 49.5, 0],
+        [104.5, 49.5, 0],
+        [105, 50, 0],
+        [108, 50, 0],
+        [111, 50, 0],
+        [110.5, 49.5, 0],
+        [110.5, 10.5, 0],
+        [121.5, 10.5, 0],
+        [122, 11, 0],
+        [129.4, 11, -4.2],
+        [146.4, 11, -4.2],
+        [148, 11, -4.2],
+        [148, 18.4, 0],
+        [147.5, 18.5, 0],
+        [147.5, 19.5, 0],
+        [150.5, 19.5, 0]
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "action": "case",
+          "zone_after": "A1",
+          "name": "确认卡滞血迹箱并送检",
+          "at": [13.5, 17.5, 3.2],
+          "path_range": [0, 9],
+          "requires": [],
+          "produces": [
+            "K01"
+          ]
+        },
+        {
+          "n": 2,
+          "action": "spare",
+          "zone_after": "A1",
+          "name": "安检台取客服后室备用小钥匙",
+          "at": [17.5, 17.5, 3.2],
+          "path_range": [9, 10],
+          "requires": [],
+          "produces": [
+            "spare_counter_key"
+          ]
+        },
+        {
+          "n": 3,
+          "action": "screen",
+          "zone_after": "A1",
+          "name": "经探测门完成人身检查",
+          "at": [14.8, 25, 3.2],
+          "path_range": [10, 12],
+          "requires": [],
+          "produces": [
+            "screened"
+          ]
+        },
+        {
+          "n": 4,
+          "action": "ticket",
+          "zone_after": "A1",
+          "name": "从安检带出口领取显影单程票",
+          "at": [13.5, 25, 3.2],
+          "path_range": [12, 15],
+          "requires": [
+            "K01",
+            "power:xray"
+          ],
+          "produces": [
+            "K02"
+          ]
+        },
+        {
+          "n": 5,
+          "action": "S1",
+          "zone_after": "A2",
+          "name": "检票阵与锁闭边门",
+          "at": [19.9, 35.5, 3.2],
+          "path_range": [15, 19],
+          "requires": [
+            "screened",
+            "K02"
+          ],
+          "produces": [],
+          "via": "S1"
+        },
+        {
+          "n": 6,
+          "action": "S2",
+          "zone_after": "A2",
+          "name": "客服后室锁门",
+          "at": [41.5, 44.5, 3.2],
+          "path_range": [19, 23],
+          "requires": [
+            "spare_counter_key"
+          ],
+          "produces": [],
+          "via": "S2"
+        },
+        {
+          "n": 7,
+          "action": "K03",
+          "zone_after": "A2",
+          "name": "员工通用钥匙",
+          "at": [38.5, 39.5, 3.2],
+          "path_range": [23, 25],
+          "requires": [],
+          "produces": [
+            "K03"
+          ]
+        },
+        {
+          "n": 8,
+          "action": "E02",
+          "zone_after": "A2",
+          "name": "1999.11.29末班调度签收单",
+          "at": [37, 39.5, 3.2],
+          "path_range": [25, 26],
+          "requires": [],
+          "produces": [
+            "E02"
+          ]
+        },
+        {
+          "n": 9,
+          "action": "S2~",
+          "zone_after": "A2",
+          "name": "客服后室锁门",
+          "at": [41.5, 47.5, 3.2],
+          "path_range": [26, 30],
+          "requires": [
+            "spare_counter_key"
+          ],
+          "produces": [],
+          "via": "S2"
+        },
+        {
+          "n": 10,
+          "action": "K04",
+          "zone_after": "A2",
+          "name": "防静电绝缘手套",
+          "at": [4.5, 40.5, 3.2],
+          "path_range": [30, 32],
+          "requires": [],
+          "produces": [
+            "K04"
+          ]
+        },
+        {
+          "n": 11,
+          "action": "S3",
+          "zone_after": "A3",
+          "name": "双联扶梯与步梯",
+          "at": [60, 53, 0],
+          "path_range": [32, 38],
+          "requires": [],
+          "produces": [],
+          "via": "S3"
+        },
+        {
+          "n": 12,
+          "action": "S5",
+          "zone_after": "A5",
+          "name": "高压禁入防火门",
+          "at": [49, 72, 0],
+          "path_range": [38, 45],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 13,
+          "action": "K08",
+          "zone_after": "A5",
+          "name": "大功率备用保险丝",
+          "at": [30.5, 67.5, 0],
+          "path_range": [45, 48],
+          "requires": [],
+          "produces": [
+            "K08"
+          ]
+        },
+        {
+          "n": 14,
+          "action": "set_occ_light",
+          "zone_after": "A5",
+          "name": "双选OCC与站台强光",
+          "at": [9, 67.5, 0],
+          "path_range": [48, 49],
+          "requires": [
+            "K04"
+          ],
+          "produces": [
+            "power:occ",
+            "power:platform_light"
+          ],
+          "replace_power": [
+            "occ",
+            "platform_light"
+          ]
+        },
+        {
+          "n": 15,
+          "action": "S5~",
+          "zone_after": "A3",
+          "name": "高压禁入防火门",
+          "at": [67, 72, 0],
+          "path_range": [49, 55],
+          "requires": [],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 16,
+          "action": "S4",
+          "zone_after": "A4",
+          "name": "员工专用门",
+          "at": [60, 32, 0],
+          "path_range": [55, 61],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S4"
+        },
+        {
+          "n": 17,
+          "action": "K06",
+          "zone_after": "A4",
+          "name": "车控室门禁卡",
+          "at": [58.5, 8.5, 0],
+          "path_range": [61, 67],
+          "requires": [],
+          "produces": [
+            "K06"
+          ]
+        },
+        {
+          "n": 18,
+          "action": "S7",
+          "zone_after": "A7",
+          "name": "OCC刷卡气密门",
+          "at": [85, 16, 1.2],
+          "path_range": [67, 73],
+          "requires": [
+            "K06"
+          ],
+          "produces": [],
+          "via": "S7"
+        },
+        {
+          "n": 19,
+          "action": "E07",
+          "zone_after": "A7",
+          "name": "OCC 43.2Hz频段校准日志",
+          "at": [94.5, 9.5, 1.2],
+          "path_range": [73, 78],
+          "requires": [],
+          "produces": [
+            "E07"
+          ]
+        },
+        {
+          "n": 20,
+          "action": "invert",
+          "zone_after": "A7",
+          "name": "装保险丝，依校准日志逆频",
+          "at": [96, 9.5, 1.2],
+          "path_range": [78, 79],
+          "requires": [
+            "K08",
+            "power:occ",
+            "E07"
+          ],
+          "produces": [
+            "calibrated"
+          ]
+        },
+        {
+          "n": 21,
+          "action": "S7~",
+          "zone_after": "A4",
+          "name": "OCC刷卡气密门",
+          "at": [78, 16, 0],
+          "path_range": [79, 87],
+          "requires": [
+            "K06"
+          ],
+          "produces": [],
+          "via": "S7"
+        },
+        {
+          "n": 22,
+          "action": "S4~",
+          "zone_after": "A3",
+          "name": "员工专用门",
+          "at": [60, 36, 0],
+          "path_range": [87, 94],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S4"
+        },
+        {
+          "n": 23,
+          "action": "S10",
+          "zone_after": "A8",
+          "name": "平层站台主拱门",
+          "at": [111, 50, 0],
+          "path_range": [94, 100],
+          "requires": [],
+          "produces": [],
+          "via": "S10"
+        },
+        {
+          "n": 24,
+          "action": "fight",
+          "zone_after": "A8",
+          "name": "协同陆烬击破检票员",
+          "at": [120.5, 55.5, 0],
+          "path_range": [100, 107],
+          "requires": [
+            "calibrated"
+          ],
+          "produces": [
+            "inspector_defeated"
+          ]
+        },
+        {
+          "n": 25,
+          "action": "S10~",
+          "zone_after": "A3",
+          "name": "平层站台主拱门",
+          "at": [105, 50, 0],
+          "path_range": [107, 116],
+          "requires": [],
+          "produces": [],
+          "via": "S10"
+        },
+        {
+          "n": 26,
+          "action": "S5",
+          "zone_after": "A5",
+          "name": "高压禁入防火门",
+          "at": [49, 72, 0],
+          "path_range": [116, 122],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 27,
+          "action": "set_exit",
+          "zone_after": "A5",
+          "name": "战后回配电间，改送M04与站台强光",
+          "at": [9, 67.5, 0],
+          "path_range": [122, 126],
+          "requires": [
+            "K04",
+            "inspector_defeated"
+          ],
+          "produces": [
+            "power:m04",
+            "power:platform_light"
+          ],
+          "replace_power": [
+            "m04",
+            "platform_light"
+          ]
+        },
+        {
+          "n": 28,
+          "action": "S5~",
+          "zone_after": "A3",
+          "name": "高压禁入防火门",
+          "at": [67, 72, 0],
+          "path_range": [126, 132],
+          "requires": [],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 29,
+          "action": "S10",
+          "zone_after": "A8",
+          "name": "平层站台主拱门",
+          "at": [111, 50, 0],
+          "path_range": [132, 138],
+          "requires": [],
+          "produces": [],
+          "via": "S10"
+        },
+        {
+          "n": 30,
+          "action": "S11",
+          "zone_after": "A10",
+          "name": "北轨下人行地道",
+          "at": [148, 18.4, 0],
+          "path_range": [138, 146],
+          "requires": [],
+          "produces": [],
+          "via": "S11"
+        },
+        {
+          "n": 31,
+          "action": "electric",
+          "zone_after": "A10",
+          "name": "通电开启M04，正面离站",
+          "at": [150.5, 19.5, 0],
+          "path_range": [146, 149],
+          "requires": [
+            "power:m04",
+            "inspector_defeated"
+          ],
+          "produces": [
+            "ending:M1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "工务潜行·手摇脱出",
+      "color": "#72d1a5",
+      "path": [
+        [20.5, 3, 3.2],
+        [20.5, 7.5, 3.2],
+        [6.5, 7.5, 3.2],
+        [6.5, 11.8, 3.2],
+        [20.5, 11.8, 3.2],
+        [20.5, 16, 3.2],
+        [14.8, 16, 3.2],
+        [14.5, 15.5, 3.2],
+        [13.5, 15.5, 3.2],
+        [13.5, 17.5, 3.2],
+        [17.5, 17.5, 3.2],
+        [14.8, 17.5, 3.2],
+        [14.8, 25, 3.2],
+        [14.5, 24.5, 3.2],
+        [13.5, 24.5, 3.2],
+        [13.5, 25, 3.2],
+        [13.5, 30.5, 3.2],
+        [19.9, 30.5, 3.2],
+        [19.9, 34, 3.2],
+        [19.9, 35.5, 3.2],
+        [19.5, 35.5, 3.2],
+        [19.5, 47.5, 3.2],
+        [41.5, 47.5, 3.2],
+        [41.5, 44.5, 3.2],
+        [38.5, 44.5, 3.2],
+        [38.5, 39.5, 3.2],
+        [37, 39.5, 3.2],
+        [37.5, 39.5, 3.2],
+        [37.5, 44.5, 3.2],
+        [41.5, 44.5, 3.2],
+        [41.5, 47.5, 3.2],
+        [4.5, 47.5, 3.2],
+        [4.5, 40.5, 3.2],
+        [4.5, 52.5, 3.2],
+        [44.5, 52.5, 3.2],
+        [45, 53, 3.2],
+        [49, 53, 3.2],
+        [56, 53, 0],
+        [60, 53, 0],
+        [59.5, 52.5, 0],
+        [59.5, 59.5, 0],
+        [66.5, 59.5, 0],
+        [66.5, 71.5, 0],
+        [67, 72, 0],
+        [52, 72, 0],
+        [49, 72, 0],
+        [48.5, 71.5, 0],
+        [39.5, 71.5, 0],
+        [39.5, 67.5, 0],
+        [39.5, 72.5, 0],
+        [41.5, 72.5, 0],
+        [41.5, 90.5, 0],
+        [49, 90.5, 0],
+        [52, 90.5, 0],
+        [58, 90.5, -2.8],
+        [60, 90.5, -2.8],
+        [59.5, 90.5, -2.8],
+        [59.5, 85.5, -2.8],
+        [70.5, 85.5, -2.8],
+        [70.5, 94.5, -2.8],
+        [83.5, 94.5, -2.8],
+        [83.5, 88.5, -2.8],
+        [105.5, 88.5, -2.8],
+        [106, 89, -2.8],
+        [108, 89, -2.8],
+        [112, 89, -4.2],
+        [146.4, 89, -4.2],
+        [148, 89, -4.2],
+        [148, 81.6, 0],
+        [147.5, 81.5, 0],
+        [147.5, 19.5, 0],
+        [150.5, 19.5, 0]
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "action": "case",
+          "zone_after": "A1",
+          "name": "确认卡滞血迹箱并送检",
+          "at": [13.5, 17.5, 3.2],
+          "path_range": [0, 9],
+          "requires": [],
+          "produces": [
+            "K01"
+          ]
+        },
+        {
+          "n": 2,
+          "action": "spare",
+          "zone_after": "A1",
+          "name": "安检台取客服后室备用小钥匙",
+          "at": [17.5, 17.5, 3.2],
+          "path_range": [9, 10],
+          "requires": [],
+          "produces": [
+            "spare_counter_key"
+          ]
+        },
+        {
+          "n": 3,
+          "action": "screen",
+          "zone_after": "A1",
+          "name": "经探测门完成人身检查",
+          "at": [14.8, 25, 3.2],
+          "path_range": [10, 12],
+          "requires": [],
+          "produces": [
+            "screened"
+          ]
+        },
+        {
+          "n": 4,
+          "action": "ticket",
+          "zone_after": "A1",
+          "name": "从安检带出口领取显影单程票",
+          "at": [13.5, 25, 3.2],
+          "path_range": [12, 15],
+          "requires": [
+            "K01",
+            "power:xray"
+          ],
+          "produces": [
+            "K02"
+          ]
+        },
+        {
+          "n": 5,
+          "action": "S1",
+          "zone_after": "A2",
+          "name": "检票阵与锁闭边门",
+          "at": [19.9, 35.5, 3.2],
+          "path_range": [15, 19],
+          "requires": [
+            "screened",
+            "K02"
+          ],
+          "produces": [],
+          "via": "S1"
+        },
+        {
+          "n": 6,
+          "action": "S2",
+          "zone_after": "A2",
+          "name": "客服后室锁门",
+          "at": [41.5, 44.5, 3.2],
+          "path_range": [19, 23],
+          "requires": [
+            "spare_counter_key"
+          ],
+          "produces": [],
+          "via": "S2"
+        },
+        {
+          "n": 7,
+          "action": "K03",
+          "zone_after": "A2",
+          "name": "员工通用钥匙",
+          "at": [38.5, 39.5, 3.2],
+          "path_range": [23, 25],
+          "requires": [],
+          "produces": [
+            "K03"
+          ]
+        },
+        {
+          "n": 8,
+          "action": "E02",
+          "zone_after": "A2",
+          "name": "1999.11.29末班调度签收单",
+          "at": [37, 39.5, 3.2],
+          "path_range": [25, 26],
+          "requires": [],
+          "produces": [
+            "E02"
+          ]
+        },
+        {
+          "n": 9,
+          "action": "S2~",
+          "zone_after": "A2",
+          "name": "客服后室锁门",
+          "at": [41.5, 47.5, 3.2],
+          "path_range": [26, 30],
+          "requires": [
+            "spare_counter_key"
+          ],
+          "produces": [],
+          "via": "S2"
+        },
+        {
+          "n": 10,
+          "action": "K04",
+          "zone_after": "A2",
+          "name": "防静电绝缘手套",
+          "at": [4.5, 40.5, 3.2],
+          "path_range": [30, 32],
+          "requires": [],
+          "produces": [
+            "K04"
+          ]
+        },
+        {
+          "n": 11,
+          "action": "S3",
+          "zone_after": "A3",
+          "name": "双联扶梯与步梯",
+          "at": [60, 53, 0],
+          "path_range": [32, 38],
+          "requires": [],
+          "produces": [],
+          "via": "S3"
+        },
+        {
+          "n": 12,
+          "action": "S5",
+          "zone_after": "A5",
+          "name": "高压禁入防火门",
+          "at": [49, 72, 0],
+          "path_range": [38, 45],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 13,
+          "action": "K07",
+          "zone_after": "A5",
+          "name": "高压绝缘钳",
+          "at": [39.5, 67.5, 0],
+          "path_range": [45, 48],
+          "requires": [],
+          "produces": [
+            "K07"
+          ]
+        },
+        {
+          "n": 14,
+          "action": "S6",
+          "zone_after": "A6",
+          "name": "电缆防爆门与工务梯",
+          "at": [60, 90.5, -2.8],
+          "path_range": [48, 55],
+          "requires": [
+            "K07"
+          ],
+          "produces": [],
+          "via": "S6"
+        },
+        {
+          "n": 15,
+          "action": "drain",
+          "zone_after": "A6",
+          "name": "旋转手轮，释放渠水",
+          "at": [70.5, 85.5, -2.8],
+          "path_range": [55, 58],
+          "requires": [],
+          "produces": [
+            "drained"
+          ]
+        },
+        {
+          "n": 16,
+          "action": "K09",
+          "zone_after": "A6",
+          "name": "M04机械应急摇柄",
+          "at": [83.5, 94.5, -2.8],
+          "path_range": [58, 60],
+          "requires": [
+            "drained"
+          ],
+          "produces": [
+            "K09"
+          ]
+        },
+        {
+          "n": 17,
+          "action": "S12",
+          "zone_after": "A10",
+          "name": "南轨下防爆水道",
+          "at": [148, 81.6, 0],
+          "path_range": [60, 68],
+          "requires": [
+            "drained"
+          ],
+          "produces": [],
+          "via": "S12"
+        },
+        {
+          "n": 18,
+          "action": "manual",
+          "zone_after": "A10",
+          "name": "插摇柄并守住8秒高噪窗口",
+          "at": [150.5, 19.5, 0],
+          "path_range": [68, 71],
+          "requires": [
+            "K09",
+            "drained"
+          ],
+          "produces": [
+            "defend_8_seconds",
+            "ending:M2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IF",
+      "name": "1999黑匣子对质",
+      "color": "#a4c1fa",
+      "path": [
+        [20.5, 3, 3.2],
+        [20.5, 7.5, 3.2],
+        [6.5, 7.5, 3.2],
+        [6.5, 11.8, 3.2],
+        [20.5, 11.8, 3.2],
+        [20.5, 16, 3.2],
+        [14.8, 16, 3.2],
+        [14.5, 15.5, 3.2],
+        [13.5, 15.5, 3.2],
+        [13.5, 17.5, 3.2],
+        [17.5, 17.5, 3.2],
+        [14.8, 17.5, 3.2],
+        [14.8, 25, 3.2],
+        [14.5, 24.5, 3.2],
+        [13.5, 24.5, 3.2],
+        [13.5, 25, 3.2],
+        [13.5, 30.5, 3.2],
+        [19.9, 30.5, 3.2],
+        [19.9, 34, 3.2],
+        [19.9, 35.5, 3.2],
+        [19.5, 35.5, 3.2],
+        [19.5, 47.5, 3.2],
+        [41.5, 47.5, 3.2],
+        [41.5, 44.5, 3.2],
+        [38.5, 44.5, 3.2],
+        [38.5, 39.5, 3.2],
+        [37, 39.5, 3.2],
+        [37.5, 39.5, 3.2],
+        [37.5, 44.5, 3.2],
+        [41.5, 44.5, 3.2],
+        [41.5, 47.5, 3.2],
+        [4.5, 47.5, 3.2],
+        [4.5, 40.5, 3.2],
+        [4.5, 52.5, 3.2],
+        [44.5, 52.5, 3.2],
+        [45, 53, 3.2],
+        [49, 53, 3.2],
+        [56, 53, 0],
+        [60, 53, 0],
+        [59.5, 52.5, 0],
+        [59.5, 59.5, 0],
+        [66.5, 59.5, 0],
+        [66.5, 71.5, 0],
+        [67, 72, 0],
+        [52, 72, 0],
+        [49, 72, 0],
+        [48.5, 71.5, 0],
+        [30.5, 71.5, 0],
+        [30.5, 67.5, 0],
+        [9, 67.5, 0],
+        [8.5, 67.5, 0],
+        [8.5, 71.5, 0],
+        [48.5, 71.5, 0],
+        [49, 72, 0],
+        [52, 72, 0],
+        [67, 72, 0],
+        [66.5, 71.5, 0],
+        [66.5, 59.5, 0],
+        [59.5, 59.5, 0],
+        [59.5, 35.5, 0],
+        [60, 36, 0],
+        [60, 32, 0],
+        [59.5, 31.5, 0],
+        [59.5, 25.5, 0],
+        [61.5, 25.5, 0],
+        [61.5, 22.5, 0],
+        [58.5, 22.5, 0],
+        [58.5, 8.5, 0],
+        [70.5, 8.5, 0],
+        [71, 8.3, 0],
+        [70.5, 8.5, 0],
+        [61.5, 8.5, 0],
+        [61.5, 25.5, 0],
+        [59.5, 25.5, 0],
+        [59.5, 31.5, 0],
+        [60, 32, 0],
+        [60, 36, 0],
+        [59.5, 35.5, 0],
+        [59.5, 49.5, 0],
+        [104.5, 49.5, 0],
+        [105, 50, 0],
+        [108, 50, 0],
+        [111, 50, 0],
+        [110.5, 49.5, 0],
+        [110.5, 31.5, 0],
+        [129.5, 31.5, 0],
+        [129.2, 31.75, 0],
+        [130, 31.75, 0],
+        [131, 31.75, 0],
+        [132.4, 31.75, 0],
+        [132.5, 31.5, 0],
+        [132.5, 26.5, 0],
+        [133.5, 26.5, 0],
+        [134, 26.3, 0],
+        [133.5, 26.5, 0],
+        [132.5, 26.5, 0],
+        [132.5, 31.5, 0],
+        [132.4, 31.75, 0],
+        [131, 31.75, 0],
+        [130, 31.75, 0],
+        [129.2, 31.75, 0],
+        [129.5, 31.5, 0],
+        [110.5, 31.5, 0],
+        [110.5, 49.5, 0],
+        [111, 50, 0],
+        [108, 50, 0],
+        [105, 50, 0],
+        [104.5, 49.5, 0],
+        [59.5, 49.5, 0],
+        [59.5, 35.5, 0],
+        [60, 36, 0],
+        [60, 32, 0],
+        [59.5, 31.5, 0],
+        [59.5, 25.5, 0],
+        [61.5, 25.5, 0],
+        [61.5, 15.5, 0],
+        [77.5, 15.5, 0],
+        [78, 16, 0],
+        [80, 16, 0],
+        [83, 16, 1.2],
+        [85, 16, 1.2],
+        [84.5, 15.5, 1.2],
+        [84.5, 12.5, 1.2],
+        [90.5, 12.5, 1.2],
+        [90.5, 9.5, 1.2],
+        [96, 9.5, 1.2]
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "action": "case",
+          "zone_after": "A1",
+          "name": "确认卡滞血迹箱并送检",
+          "at": [13.5, 17.5, 3.2],
+          "path_range": [0, 9],
+          "requires": [],
+          "produces": [
+            "K01"
+          ]
+        },
+        {
+          "n": 2,
+          "action": "spare",
+          "zone_after": "A1",
+          "name": "安检台取客服后室备用小钥匙",
+          "at": [17.5, 17.5, 3.2],
+          "path_range": [9, 10],
+          "requires": [],
+          "produces": [
+            "spare_counter_key"
+          ]
+        },
+        {
+          "n": 3,
+          "action": "screen",
+          "zone_after": "A1",
+          "name": "经探测门完成人身检查",
+          "at": [14.8, 25, 3.2],
+          "path_range": [10, 12],
+          "requires": [],
+          "produces": [
+            "screened"
+          ]
+        },
+        {
+          "n": 4,
+          "action": "ticket",
+          "zone_after": "A1",
+          "name": "从安检带出口领取显影单程票",
+          "at": [13.5, 25, 3.2],
+          "path_range": [12, 15],
+          "requires": [
+            "K01",
+            "power:xray"
+          ],
+          "produces": [
+            "K02"
+          ]
+        },
+        {
+          "n": 5,
+          "action": "S1",
+          "zone_after": "A2",
+          "name": "检票阵与锁闭边门",
+          "at": [19.9, 35.5, 3.2],
+          "path_range": [15, 19],
+          "requires": [
+            "screened",
+            "K02"
+          ],
+          "produces": [],
+          "via": "S1"
+        },
+        {
+          "n": 6,
+          "action": "S2",
+          "zone_after": "A2",
+          "name": "客服后室锁门",
+          "at": [41.5, 44.5, 3.2],
+          "path_range": [19, 23],
+          "requires": [
+            "spare_counter_key"
+          ],
+          "produces": [],
+          "via": "S2"
+        },
+        {
+          "n": 7,
+          "action": "K03",
+          "zone_after": "A2",
+          "name": "员工通用钥匙",
+          "at": [38.5, 39.5, 3.2],
+          "path_range": [23, 25],
+          "requires": [],
+          "produces": [
+            "K03"
+          ]
+        },
+        {
+          "n": 8,
+          "action": "E02",
+          "zone_after": "A2",
+          "name": "1999.11.29末班调度签收单",
+          "at": [37, 39.5, 3.2],
+          "path_range": [25, 26],
+          "requires": [],
+          "produces": [
+            "E02"
+          ]
+        },
+        {
+          "n": 9,
+          "action": "S2~",
+          "zone_after": "A2",
+          "name": "客服后室锁门",
+          "at": [41.5, 47.5, 3.2],
+          "path_range": [26, 30],
+          "requires": [
+            "spare_counter_key"
+          ],
+          "produces": [],
+          "via": "S2"
+        },
+        {
+          "n": 10,
+          "action": "K04",
+          "zone_after": "A2",
+          "name": "防静电绝缘手套",
+          "at": [4.5, 40.5, 3.2],
+          "path_range": [30, 32],
+          "requires": [],
+          "produces": [
+            "K04"
+          ]
+        },
+        {
+          "n": 11,
+          "action": "S3",
+          "zone_after": "A3",
+          "name": "双联扶梯与步梯",
+          "at": [60, 53, 0],
+          "path_range": [32, 38],
+          "requires": [],
+          "produces": [],
+          "via": "S3"
+        },
+        {
+          "n": 12,
+          "action": "S5",
+          "zone_after": "A5",
+          "name": "高压禁入防火门",
+          "at": [49, 72, 0],
+          "path_range": [38, 45],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 13,
+          "action": "K08",
+          "zone_after": "A5",
+          "name": "大功率备用保险丝",
+          "at": [30.5, 67.5, 0],
+          "path_range": [45, 48],
+          "requires": [],
+          "produces": [
+            "K08"
+          ]
+        },
+        {
+          "n": 14,
+          "action": "set_occ",
+          "zone_after": "A5",
+          "name": "给OCC和安检供电",
+          "at": [9, 67.5, 0],
+          "path_range": [48, 49],
+          "requires": [
+            "K04"
+          ],
+          "produces": [
+            "power:occ",
+            "power:xray"
+          ],
+          "replace_power": [
+            "occ",
+            "xray"
+          ]
+        },
+        {
+          "n": 15,
+          "action": "S5~",
+          "zone_after": "A3",
+          "name": "高压禁入防火门",
+          "at": [67, 72, 0],
+          "path_range": [49, 55],
+          "requires": [],
+          "produces": [],
+          "via": "S5"
+        },
+        {
+          "n": 16,
+          "action": "S4",
+          "zone_after": "A4",
+          "name": "员工专用门",
+          "at": [60, 32, 0],
+          "path_range": [55, 61],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S4"
+        },
+        {
+          "n": 17,
+          "action": "K06",
+          "zone_after": "A4",
+          "name": "车控室门禁卡",
+          "at": [58.5, 8.5, 0],
+          "path_range": [61, 67],
+          "requires": [],
+          "produces": [
+            "K06"
+          ]
+        },
+        {
+          "n": 18,
+          "action": "E04",
+          "zone_after": "A4",
+          "name": "零号站台封站事故密档",
+          "at": [71, 8.3, 0],
+          "path_range": [67, 69],
+          "requires": [],
+          "produces": [
+            "E04"
+          ]
+        },
+        {
+          "n": 19,
+          "action": "S4~",
+          "zone_after": "A3",
+          "name": "员工专用门",
+          "at": [60, 36, 0],
+          "path_range": [69, 76],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S4"
+        },
+        {
+          "n": 20,
+          "action": "S10",
+          "zone_after": "A8",
+          "name": "平层站台主拱门",
+          "at": [111, 50, 0],
+          "path_range": [76, 82],
+          "requires": [],
+          "produces": [],
+          "via": "S10"
+        },
+        {
+          "n": 21,
+          "action": "board",
+          "zone_after": "A9",
+          "name": "一号车西侧第一扇门",
+          "at": [132.4, 31.75, 0],
+          "path_range": [82, 89],
+          "requires": [],
+          "produces": [],
+          "via": "car_1_door_1"
+        },
+        {
+          "n": 22,
+          "action": "K11",
+          "zone_after": "A9",
+          "name": "黑匣子行车记录磁带",
+          "at": [134, 26.3, 0],
+          "path_range": [89, 93],
+          "requires": [],
+          "produces": [
+            "K11"
+          ]
+        },
+        {
+          "n": 23,
+          "action": "disembark",
+          "zone_after": "A8",
+          "name": "一号车西侧第一扇门",
+          "at": [129.2, 31.75, 0],
+          "path_range": [93, 100],
+          "requires": [],
+          "produces": [],
+          "via": "car_1_door_1"
+        },
+        {
+          "n": 24,
+          "action": "S10~",
+          "zone_after": "A3",
+          "name": "平层站台主拱门",
+          "at": [105, 50, 0],
+          "path_range": [100, 106],
+          "requires": [],
+          "produces": [],
+          "via": "S10"
+        },
+        {
+          "n": 25,
+          "action": "S4",
+          "zone_after": "A4",
+          "name": "员工专用门",
+          "at": [60, 32, 0],
+          "path_range": [106, 111],
+          "requires": [
+            "K03"
+          ],
+          "produces": [],
+          "via": "S4"
+        },
+        {
+          "n": 26,
+          "action": "S7",
+          "zone_after": "A7",
+          "name": "OCC刷卡气密门",
+          "at": [85, 16, 1.2],
+          "path_range": [111, 120],
+          "requires": [
+            "K06"
+          ],
+          "produces": [],
+          "via": "S7"
+        },
+        {
+          "n": 27,
+          "action": "dismiss",
+          "zone_after": "A7",
+          "name": "插入保险丝与原始磁带，播出停运解职指令",
+          "at": [96, 9.5, 1.2],
+          "path_range": [120, 125],
+          "requires": [
+            "K08",
+            "E02",
+            "E04",
+            "K11",
+            "power:occ"
+          ],
+          "produces": [
+            "dismissed",
+            "ending:IF"
+          ]
+        }
+      ]
+    }
+  ],
+  "compartments": [
+    {
+      "id": "A2_back_office",
+      "zone": "A2",
+      "rect": [34, 34, 52, 46],
+      "internal": {
+        "office": [34, 34, 44, 46],
+        "staff_gate_sleeve": [44, 34, 48, 46],
+        "service_cupboard": [48, 34, 52, 46]
+      }
+    },
+    {
+      "id": "A3_restroom",
+      "zone": "A3",
+      "rect": [52, 60, 66, 74],
+      "internal": {
+        "public": [52, 60, 66, 70],
+        "service_return": [52, 70, 66, 74]
+      }
+    },
+    {
+      "id": "A6_riser_spur",
+      "zone": "A6",
+      "rect": [96, 28, 100, 80],
+      "elevation_m": -2.8,
+      "ceiling_m": -0.6
+    }
+  ],
+  "envelope": {
+    "service_ends": [
+      [108, 0, 130, 6],
+      [108, 96, 130, 104],
+      [146, 0, 160, 6],
+      [146, 96, 160, 104]
+    ],
+    "tunnel_mouths": [
+      [130, 0, 138, 1],
+      [138, 0, 146, 1],
+      [130, 103, 138, 104],
+      [138, 103, 146, 104]
+    ],
+    "signal_mount": "每个洞口侧壁的嵌入式双色信号灯",
+    "track_section": {
+      "railhead_m": -1.8,
+      "formation_underside_m": -1.95,
+      "underpass_floor_m": -4.2,
+      "underpass_ceiling_m": -2.15,
+      "usable_headroom_m": 2.05,
+      "lining_thickness_m": 0.2
+    }
+  },
+  "progression": {
+    "start": {
+      "zone": "A1",
+      "anchor": [20.5, 3, 3.2],
+      "inventory": [],
+      "states": [],
+      "powered": [
+        "xray"
+      ]
+    },
+    "common_rules": {
+      "surface": "00:00前持有效凭证登乘或自M04离站，禁越黄线，无票三个孔处决",
+      "false_broadcast": "43.2Hz伪播报不会触发腕表物理震动",
+      "power_capacity": 2
+    },
+    "ancillary_access": [
+      "spare_counter_key",
+      "glass_punch",
+      "staff_badge"
+    ],
+    "endings": {
+      "M1": {
+        "zone": "A10",
+        "requires": [
+          "calibrated",
+          "inspector_defeated",
+          "power:m04"
+        ]
+      },
+      "M2": {
+        "zone": "A10",
+        "requires": [
+          "K09",
+          "defend_8_seconds"
+        ],
+        "boss_kill_required": false
+      },
+      "IF": {
+        "zone": "A7",
+        "requires": [
+          "power:occ",
+          "K08",
+          "K11",
+          "E02",
+          "E04"
+        ],
+        "produces": [
+          "dismissed",
+          "S+"
+        ]
+      }
+    },
+    "ancillary_hosts": {
+      "spare_counter_key": {
+        "zone": "A1",
+        "fixture": "security_desk",
+        "anchor": [17.4, 18.3, 4.35]
+      },
+      "glass_punch": {
+        "zone": "A1",
+        "fixture": "security_desk",
+        "anchor": [19.0, 18.4, 4.2]
+      },
+      "staff_badge": {
+        "zone": "A4",
+        "fixture": "duty_desk",
+        "anchor": [68.2, 24.7, 0.9]
+      }
+    }
+  }
+}
